@@ -1,32 +1,3 @@
-Let’s do it! I’ve bundled all 5 improvements plus the 4 technical seam fixes
-into a clean update:
-
-  - Action (1/1) & Bonus Action (1/1) Tracking: Visual economy pills + an End
-    Turn → button in the Initiative bar, [ACTION] / [BONUS] / [FREE] / [DAMAGE]
-    badges on suggested buttons, and Second Wind / Bonus Actions no longer
-    prematurely trigger enemy counter-attacks when your main Action is still
-    open.
-  - Post-Roll Bonus Die Timing + Auto-Spend: Rolling a d20 with a Bonus Die
-    (+1d8) armed now pauses after the d20 lands so you only tap Roll d8 if you
-    actually need the boost—and automatically deducts 1 from Superiority Dice /
-    Bardic Inspiration when used.
-  - Optional Fast Roll Toggle: Checkbox right in the dice tray that auto-submits
-    after a short pause so you can admire your roll (pausing automatically if a
-    Bonus Die or Advantage Die 2 is waiting).
-  - Consumables & Gear Tracker: Tracks countable items (Potion of Healing,
-    Javelins, Rations, etc.) with +/- buttons, syncs loot/usage from Gemini
-    (inventory_updates) to GitHub, and hides Drink Potion buttons if you have 0
-    left.
-  - Rest Buttons, Compact Defeated Bar & Seam Fixes: Added Short Rest / Long
-    Rest buttons on the Character Sheet (disabled in combat), collapsed defeated
-    enemies into a single muted line in Initiative, fixed the
-    charFullName.split(/\s+/) echo typo, prioritized Damage before Initiative on
-    ambush hits, and tagged [R1]/[R2] round markers on enemy attacks.
-
-Paste Part 1 into a blank index.html, then reply "Part 2"!
-
-Part 1 of 3
-
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -125,7 +96,10 @@ Part 1 of 3
                 <span id="econ-action-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">Action 1/1</span>
                 <span id="econ-bonus-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">Bonus 1/1</span>
               </div>
-              <button id="btn-end-combat-turn" type="button" class="px-2.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">End Turn →</button>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-action-surge" type="button" class="hidden px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-semibold transition">Action Surge</button>
+                <button id="btn-end-combat-turn" type="button" class="px-2.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">End Turn →</button>
+              </div>
             </div>
             <ol id="initiative-list" class="space-y-1"></ol>
             <div id="initiative-defeated-row" class="hidden text-[11px] text-stone-500 pt-0.5"></div>
@@ -836,8 +810,9 @@ Part 1 of 3
       syncRestButtonsUI();
       const win = document.getElementById('initiative-window'), listEl = document.getElementById('initiative-list'), defRow = document.getElementById('initiative-defeated-row'), roundEl = document.getElementById('initiative-round-label'), intentsEl = document.getElementById('initiative-enemy-intents');
       if (!win || !listEl || !roundEl) return;
-      if (!state.combatState?.active) {
-        state.initiativeBoard = []; state.initiativeCollapsed = false; win.classList.add('hidden'); listEl.innerHTML = ''; if (defRow) { defRow.classList.add('hidden'); defRow.textContent = ''; } if (intentsEl) intentsEl.innerHTML = '';
+      if (!state.combatState?.active || state.combatState?.awaitingInitiative) {
+        if (!state.combatState?.active) { state.initiativeBoard = []; state.initiativeCollapsed = false; }
+        win.classList.add('hidden'); listEl.innerHTML = ''; if (defRow) { defRow.classList.add('hidden'); defRow.textContent = ''; } if (intentsEl) intentsEl.innerHTML = '';
         return;
       }
       if (!Array.isArray(state.initiativeBoard) || state.initiativeBoard.length === 0) state.initiativeBoard = extractCombatantInitiatives(state.combatState);
@@ -849,7 +824,7 @@ Part 1 of 3
       roundEl.textContent = currentTurnRaw ? `Round ${roundNum} · ${currentTurnRaw}` : `Round ${roundNum}`;
 
       const econ = state.combatState?.economy || {};
-      const actPill = document.getElementById('econ-action-pill'), bonPill = document.getElementById('econ-bonus-pill');
+      const actPill = document.getElementById('econ-action-pill'), bonPill = document.getElementById('econ-bonus-pill'), surgeBtn = document.getElementById('btn-action-surge');
       if (actPill) {
         actPill.textContent = econ.actionUsed ? 'Action 0/1' : 'Action 1/1';
         actPill.className = econ.actionUsed ? 'px-2 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold';
@@ -858,16 +833,21 @@ Part 1 of 3
         bonPill.textContent = econ.bonusActionUsed ? 'Bonus 0/1' : 'Bonus 1/1';
         bonPill.className = econ.bonusActionUsed ? 'px-2 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold';
       }
+      if (surgeBtn) {
+        const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name));
+        const canSurge = Boolean(surgeRes && (Number(surgeRes.cur) || 0) > 0 && !econ.actionSurgeUsed);
+        surgeBtn.classList.toggle('hidden', !canSurge);
+      }
 
       const actedSet = new Set((Array.isArray(state.combatState?.roundActorsActed) ? state.combatState.roundActorsActed : []).map((x) => String(x).toLowerCase()));
       const currentTurn = currentTurnRaw.toLowerCase();
       const enemies = Array.isArray(state.combatState?.enemies) ? state.combatState.enemies : [];
-      const defeatedNames = [];
-      const activeRows = [];
+      const collapseDead = enemies.length >= 6;
+      const defeatedNames = [], activeRows = [];
 
       board.forEach((item, idx) => {
         const isCurrent = currentTurn && (item.name.toLowerCase().includes(currentTurn) || currentTurn.includes(item.name.toLowerCase()));
-        let statusHtml = '', hasActed = false;
+        let statusHtml = '', hasActed = false, isDefeated = false;
         if (item.isPlayer) {
           hasActed = actedSet.has('player');
           const hp = state.parsedChar?.hp, maxHp = state.parsedChar?.maxHp, ac = state.parsedChar?.ac;
@@ -878,18 +858,18 @@ Part 1 of 3
           const matchedEnemy = enemies.find((e) => e && e.name && (e.name.toLowerCase() === item.name.toLowerCase() || e.name.toLowerCase().includes(item.name.toLowerCase()) || item.name.toLowerCase().includes(e.name.toLowerCase())));
           if (matchedEnemy) {
             const hp = Number(matchedEnemy.hp) || 0, maxHp = Math.max(hp, Number(matchedEnemy.max_hp) || 0), st = String(matchedEnemy.status || '').trim();
-            if (hp <= 0 || /defeated|dead|slain|fled/i.test(st)) {
-              defeatedNames.push(`${item.name}${/fled/i.test(st) ? ' (Fled)' : ''}`);
-              return;
-            }
-            const stTag = st && !/^active|healthy|alive$/i.test(st) ? ` (${st})` : '';
-            statusHtml = `<span class="text-[11px] text-rose-200">AC ${Number(matchedEnemy.ac) || '?'} · <strong class="text-emerald-300">${hp}/${maxHp}</strong>${escapeHtml(stTag)}${hasActed ? ' · Acted' : ''}</span>`;
+            isDefeated = hp <= 0 || /defeated|dead|slain|fled/i.test(st);
+            if (isDefeated && collapseDead) { defeatedNames.push(`${item.name}${/fled/i.test(st) ? ' (Fled)' : ''}`); return; }
+            const stTag = st && !/^active|healthy|alive|defeated|dead|slain|fled$/i.test(st) ? ` (${st})` : '';
+            statusHtml = isDefeated
+              ? `<span class="text-[11px] text-stone-500 font-semibold">0/${maxHp} HP · ${/fled/i.test(st) ? 'Fled' : 'Dead'}</span>`
+              : `<span class="text-[11px] text-rose-200">AC ${Number(matchedEnemy.ac) || '?'} · <strong class="text-emerald-300">${hp}/${maxHp}</strong>${escapeHtml(stTag)}${hasActed ? ' · Acted' : ''}</span>`;
           }
         }
-        const badgeClass = item.isPlayer ? 'bg-amber-500/20 border-amber-400/60 text-amber-200' : 'bg-rose-500/15 border-rose-500/40 text-rose-200';
-        const activeRing = isCurrent ? 'ring-1 ring-amber-300/80 bg-amber-500/15' : 'bg-black/25';
-        const nameClass = hasActed ? 'text-stone-300' : 'text-stone-100';
-        activeRows.push(`<li class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-stone-800/90 ${activeRing}"><div class="flex items-center gap-2 min-w-0"><span class="text-[10px] font-bold text-stone-400 w-4">${idx + 1}.</span><span class="font-medium truncate ${nameClass}">${isCurrent ? '► ' : (hasActed ? '✓ ' : '')}${escapeHtml(item.name)}</span></div><div class="flex items-center gap-2 shrink-0">${statusHtml}<span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeClass}">Init ${item.initiative}</span></div></li>`);
+        const badgeClass = isDefeated ? 'bg-stone-900/60 border-stone-800 text-stone-500' : (item.isPlayer ? 'bg-amber-500/20 border-amber-400/60 text-amber-200' : 'bg-rose-500/15 border-rose-500/40 text-rose-200');
+        const activeRing = isCurrent && !isDefeated ? 'ring-1 ring-amber-300/80 bg-amber-500/15' : (isDefeated ? 'bg-black/15 opacity-55' : 'bg-black/25');
+        const nameClass = isDefeated ? 'line-through text-stone-500' : (hasActed ? 'text-stone-300' : 'text-stone-100');
+        activeRows.push(`<li class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-stone-800/90 ${activeRing}"><div class="flex items-center gap-2 min-w-0"><span class="text-[10px] font-bold text-stone-500 w-4">${idx + 1}.</span><span class="font-medium truncate ${nameClass}">${isCurrent && !isDefeated ? '► ' : (hasActed && !isDefeated ? '✓ ' : '')}${escapeHtml(item.name)}</span></div><div class="flex items-center gap-2 shrink-0">${statusHtml}<span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeClass}">Init ${item.initiative}</span></div></li>`);
       });
 
       listEl.innerHTML = activeRows.join('');
@@ -1130,7 +1110,7 @@ Part 1 of 3
       if (!md) return [];
       const items = [], seen = new Set();
       const resSet = new Set((resourceNames || []).map((n) => String(n).toLowerCase()));
-      const skipRx = /^(?:current\s+)?(?:hp|hit\s*points|ac|armor\s*class|gold|currency|xp|experience|level|lvl|save\s*dc|initiative|speed|session\s*note|turn\s*update|arc\s*note|weapon|weapons)$/i;
+      const skipRx = /^(?:current\s+)?(?:hp|hit\s*points|ac|armor\s*class|gold|gp|sp|cp|ep|pp|coins?|credits?|currency|xp|experience|level|lvl|save\s*dc|initiative|speed|session\s*note|turn\s*update|arc\s*note|weapon|weapons)$/i;
       const addItem = (rawName, count) => {
         const clean = rawName.replace(/[*_`]/g, '').replace(/\s*\([^)]*\)$/, '').trim();
         const cnt = Math.max(0, Math.min(99, Number(count) || 0));
@@ -1812,6 +1792,9 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           const dmgLine = `${playerName} Damage -> ${target.name}: ${dmg} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
           engineRollLines.push(dmgLine);
           engineLog.push(dmgLine);
+          engineLog.push(target.hp <= 0
+            ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).`
+            : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`);
         }
       }
 
@@ -1929,9 +1912,12 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false };
     }
 
-    function applyGeminiCombatEvents(parsed, rollObj) {
+    function applyGeminiCombatEvents(parsed, rollObj, actionText = '') {
       const incoming = parsed.combat, events = parsed.combat_events || {}, prevActive = Boolean(state.combatState?.active);
-      if (!prevActive && incoming && incoming.active) {
+      const isPeacefulTurn = !rollObj
+        && !/\b(attack|strike|slash|charge|kick|open|enter|step|cross|ambush|throw|javelin|shoot|shout|challenge)\b/i.test(actionText || '')
+        && /\b(where\s+am\s+i|short\s+rest|long\s+rest|drink\s+(?:a\s+)?(?:healing\s+)?potion|loot|search|tend\s+(?:to\s+)?wounds)\b/i.test(actionText || '');
+      if (!prevActive && incoming && incoming.active && !isPeacefulTurn) {
         const enemies = (Array.isArray(incoming.enemies) ? incoming.enemies : []).filter((e) => e && String(e.name || '').trim()).map((e) => {
           const maxHp = Math.max(1, Number(e.max_hp) || Number(e.hp) || 7), hp = Math.max(1, Math.min(maxHp, Number(e.hp) || maxHp));
           return {
@@ -2224,14 +2210,16 @@ NO AUTO-SUCCESS ON UNROLLED CHECKS:
 - Whenever ${activeChar} types an unrolled risky action (checking traps, disarming, lockpicking, sneaking, persuading, attacking), NEVER auto-succeed or disarm for free—stop right before the check and prompt the roll in "suggested_rolls".
 
 CODE-OWNED COMBAT ENGINE & INVENTORY RULES:
-- IF COMBAT HAS NOT STARTED YET (combat.active is false in STATE) and an encounter begins now: set "combat.active": true and populate "combat.enemies" with { name, ac, hp, max_hp, init_mod, atk_mod, dmg_dice, xp, status, intent }. Prompt "Roll Initiative" (dc: 0).
+- DO NOT START COMBAT ON PEACEFUL TURNS: Keep "combat.active": false while ${activeChar} is asking "where am i", resting, drinking a potion, looting, or standing outside an unentered gate. Only set "combat.active": true once ${activeChar} crosses into danger or engages an enemy.
+- IF COMBAT STARTS NOW (combat.active was false): set "combat.active": true and populate "combat.enemies" with { name, ac, hp, max_hp, init_mod, atk_mod, dmg_dice, xp, status, intent }. Prompt "Roll Initiative" (dc: 0).
 - ONCE COMBAT IS ACTIVE: JavaScript owns enemy HP, enemy dice, round number, and turn order!
   * Read "ENGINE ALREADY ROLLED & RESOLVED THIS TURN" above—narrate EVERY event in it vividly (do NOT invent extra enemy attacks or contradict engine totals!).
+  * NEVER KILL A LIVING ENEMY: Only narrate an enemy dying if the engine log explicitly says "CONFIRMED KILL" or "Defeated!". If it says "STILL ALIVE", the enemy is still fighting!
   * If ${activeChar} used a Bonus Action (like Second Wind) and still has Action 1/1 open, enemies do NOT act yet—prompt ${activeChar}'s main Action!
   * Use "combat_events" only for reinforcements, fleeing enemies, or status effects (like "Prone").
   * Enemy HP damage, enemy kill XP, and enemy-attack damage to ${activeChar} are ALREADY applied by JS -> set "hp_delta": 0, "current_hp": -1, and "xp_delta": 0 unless non-combat/trap/milestone changes occurred.
-- INVENTORY & LOOT ("inventory_updates"): Whenever ${activeChar} finds, buys, drops, or uses a countable item (e.g. Potion of Healing, Javelins, Rations), log it in "inventory_updates" (e.g. [{"name": "Potion of Healing", "delta": 1}]). Never suggest drinking a Potion if Inventory shows 0 left.
-- PLAYER ATTACKS & HITS: If ${activeChar} HIT -> prompt ONLY Damage options in "suggested_rolls". Weapon/spell attacks MUST name the weapon/spell in "skill" ("Longsword Attack", "Javelin Attack"), NEVER "Athletics" (unless Grapple/Shove). Stealth/Surprise attacks MUST use "mode": "advantage". Potion of Healing is ALWAYS 2d4+2.
+- INVENTORY & LOOT ("inventory_updates"): Whenever ${activeChar} finds, buys, drops, or uses a countable item (e.g. Potion of Healing, Javelins, Rations), log it in "inventory_updates". Never suggest drinking a Potion if Inventory shows 0 left, and NEVER heal ${activeChar} with a potion in prose unless a Potion roll was actually rolled this turn!
+- PLAYER ATTACKS & HITS: If ${activeChar} HIT -> prompt ONLY Damage options in "suggested_rolls". Weapon/spell attacks MUST name the weapon or spell in "skill" ("Longsword Attack", "Javelin Attack"), NEVER "Athletics" (unless Grapple/Shove). Stealth/Surprise attacks MUST use "mode": "advantage". Potion of Healing is ALWAYS 2d4+2.
 - DO NOT REPEAT ENGINE MATH BRACKETS OR "What does ${activeChar} do next?" IN PROSE.
 - Treat ${hpStatusLine || 'the character sheet'} as current state. Log spent/recharged resources in "resource_updates" (unless already noted as auto-spent in Dice Roll).
 
@@ -2321,8 +2309,8 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
 
           const data = await res.json(), parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
           if (activeModel !== startingModel) { const store = loadStore(); store.geminiModel = activeModel; saveStore(store); updateModelButton(); parsed._autoSwitchedFrom = startingModel; parsed._autoSwitchedTo = activeModel; }
-          if (!engineSummary?.combatEndedNow) applyGeminiCombatEvents(parsed, rollObj);
-          parsed._turnRound = engineSummary?.displayRound > 0 ? engineSummary.displayRound : (state.combatState?.active ? Math.max(1, Number(state.combatState.round) || 1) : 0);
+          if (!engineSummary?.combatEndedNow) applyGeminiCombatEvents(parsed, rollObj, actionText);
+          parsed._turnRound = engineSummary?.displayRound > 0 ? engineSummary.displayRound : (state.combatState?.active && !state.combatState?.awaitingInitiative ? Math.max(1, Number(state.combatState.round) || 1) : 0);
           parsed._engineRollLines = engineSummary?.engineRollLines || [];
 
           state.turnHistory.push({
@@ -3171,6 +3159,28 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
     });
 
     document.getElementById('btn-clear-roll').addEventListener('click', () => { state.pendingRoll = null; const p = document.getElementById('pending-roll-pill'); p.classList.add('hidden'); p.classList.remove('flex'); });
+
+    document.getElementById('btn-action-surge')?.addEventListener('click', () => {
+      if (!state.combatState?.active) return;
+      const econ = ensureCombatEconomy();
+      if (econ.actionSurgeUsed) return;
+      const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name) && (Number(r.cur) || 0) > 0);
+      if (!surgeRes) return;
+      surgeRes.cur = Math.max(0, surgeRes.cur - 1);
+      if (state.files.character.content) {
+        state.files.character.content = replaceResourceInMarkdown(state.files.character.content, surgeRes.name, surgeRes.cur, surgeRes.max);
+      }
+      econ.actionSurgeUsed = true;
+      econ.actionUsed = false;
+      econ.phase = 'player_turn';
+      renderCharacterUI(state.parsedChar);
+      renderCombatTrackerUI();
+      saveCampaignMemory();
+      scheduleCharacterStatCommit();
+      state.pendingRoll = null;
+      const p = document.getElementById('pending-roll-pill'); if (p) { p.classList.add('hidden'); p.classList.remove('flex'); }
+      executeTurnSubmission({ actionText: 'Use Action Surge to gain an extra Action this turn!', rollObj: null, isRetry: false });
+    });
 
     document.getElementById('btn-end-combat-turn')?.addEventListener('click', () => {
       if (!state.combatState?.active) return;
