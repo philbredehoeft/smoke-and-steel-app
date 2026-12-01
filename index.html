@@ -2568,8 +2568,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       if (/\battack\s*roll\b|\bto\s*hit\b|\bvs\.?\s*ac\b|\b-\s*ac\s*\d*\b/i.test(combined)) return false;
       return /\bdamage\b|\bdmg\b|\bhealing\b|\bhit\s*die\b/i.test(combined);
     }
-    function hasProneEnemyTarget() { return (Array.isArray(state.combatState?.enemies) ? state.combatState.enemies : []).some((e) => (Number(e.hp) || 0) > 0 && /\bprone\b/i.test(String(e.status || ''))); }
-
+    function hasProneEnemyTarget() { return (Array.isArray(state.combatState?.enemies) ? state.combatState.enemies : []).some((e) => (Number(e.hp) || 0) > 0 && /\b(prone|surprised)\b/i.test(String(e.status || ''))); }
     function renderSuggestedButtons(cardEl, suggestions, autoScroll = true) {
       if (!cardEl || !Array.isArray(suggestions) || suggestions.length === 0) return;
       const btnRow = document.createElement('div');
