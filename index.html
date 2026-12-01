@@ -2997,7 +2997,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
     document.getElementById('btn-clear-chat-only').addEventListener('click', () => {
       clearModal.classList.add('hidden');
       state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = [];
-      state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 };
+      state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; syncOocModeUI();
       state.lastFailedRequest = null; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
       saveCampaignMemory(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStoryLogFromState();
     });
@@ -3152,9 +3152,45 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       return `${r.label}: ${diceTag}${modStr}${bonusStr} = ${r.total}${outcomePart}${poolStr}`;
     }
 
+    document.getElementById('btn-toggle-ooc')?.addEventListener('click', () => setOocMode(!state.oocMode));
+    document.getElementById('btn-exit-ooc')?.addEventListener('click', () => setOocMode(false));
+
+    async function executeOocQuestion(questionText) {
+      const cfg = getConfig(), cleanQ = String(questionText || '').trim();
+      if (!cleanQ) return;
+      if (!cfg.geminiKey) { appendSystemMessage('Add your Gemini API key in Settings to ask the DM OOC questions.', 'warn'); return; }
+      const sendBtn = document.getElementById('btn-send-turn'); sendBtn.disabled = true;
+      await beginBusyState('Asking DM (OOC)...', 'Game state paused — no changes will be made');
+      try {
+        const answer = await callGeminiOOC(cfg, cleanQ);
+        pushStoryEntry({ type: 'ooc', question: cleanQ, answer }, true);
+      } catch (err) {
+        appendSystemMessage(`OOC error: ${err.message}`, 'error');
+      } finally {
+        sendBtn.disabled = false; await endBusyState();
+      }
+    }
+
     async function executeTurnSubmission({ actionText, rollObj, isRetry = false }) {
       const cfg = getConfig(), hasRoll = Boolean(rollObj);
       if (!actionText && !hasRoll) return;
+
+      if (!hasRoll && /^\/ooc\b/i.test(actionText)) {
+        setOocMode(true);
+        const rest = actionText.replace(/^\/ooc\b\s*/i, '').trim();
+        if (rest) await executeOocQuestion(rest);
+        return;
+      }
+      if (!hasRoll && (/^\/ic\b/i.test(actionText) || (state.oocMode && /^(?:return\s+to\s+game|back\s+to\s+game|exit\s+ooc)$/i.test(actionText)))) {
+        setOocMode(false);
+        const rest = actionText.replace(/^\/ic\b\s*/i, '').trim();
+        if (!rest || /^(?:return\s+to\s+game|back\s+to\s+game|exit\s+ooc)$/i.test(rest)) return;
+        actionText = rest;
+      }
+      if (state.oocMode && !hasRoll) {
+        await executeOocQuestion(actionText);
+        return;
+      }
 
       if (!isRetry) {
         if (!hasRoll) recordTextActionEconomy(actionText);
