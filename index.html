@@ -922,7 +922,6 @@
       }
       return el;
     }
-
     function renderStoryLogFromState() {
       const log = document.getElementById('story-log'); log.innerHTML = '';
       const hasDmStory = state.storyEntries.some((e) => e.type === 'dm');
@@ -1975,7 +1974,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         .map((item) => {
           const copy = { ...item }, combined = `${copy.label || ''} ${copy.skill || ''} ${copy.action || ''}`.toLowerCase();
           const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
-          const isPureUtilityAction = /^\s*(?:dodge|disengage|dash|stand\s*up|end\s*turn)\b/i.test(copy.action || '') && !/\b(attack|strike|slash|shoot|throw|javelin)\b/i.test(copy.action || '');
+          const tacticalOrUtilityPattern = /\b(?:dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge|cover|conceal|hide|flank|high\s*ground|reposition|terrain|hazard|climb|jump|shove|grapple|help|ready|potion|heal|healing|ward|retreat|fall\s*back|break\s*line\s*of\s*sight|misty|teleport|step)\b/i;
+          const isPureUtilityAction = tacticalOrUtilityPattern.test(copy.action || '') && !/\b(attack|strike|slash|shoot|throw|javelin|smite)\b/i.test(copy.action || '');
           let kind = isPureUtilityAction ? 'other' : classifySuggestedRoll(copy);
           if (awaitingDamage && isOnHitRider) kind = 'damage';
           if (kind === 'healing' || kind === 'damage' || kind === 'initiative') copy.dc = 0;
@@ -1997,7 +1997,7 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
             copy.skill = 'Second Wind'; copy.dice_count = 1; copy.sides = 10; copy.mod = lvl; copy.dc = 0;
           }
 
-          const isUnrolledCombatUtility = (isPureUtilityAction || /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge)\b/.test(combined)) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
+          const isUnrolledCombatUtility = (isPureUtilityAction || /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge|cover|hide|flank|reposition|retreat|fall\s*back)\b/.test(combined)) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
           const mustRoll = kind === 'attack' || kind === 'damage' || kind === 'save' || kind === 'healing' || kind === 'initiative';
 
           if (inActiveCombat) {
@@ -2037,11 +2037,15 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       }
 
       const playerAskedToAttack = /\b(attack|strike|slash|shoot|throw|javelin|kill|hit|swing|stab|smite|cast)\b/i.test(String(actionText || ''));
+      const charMd = String(state.files.character.content || '');
+      const spellAtkM = charMd.match(/Spell\s*Attack[^\n\d+-]{0,12}([+-]\d+)/i) || charMd.match(/Fire\s*Bolt[^\n\d+-]{0,16}([+-]\d+)/i);
+      const isCaster = Boolean(spellAtkM) || /wizard|sorcerer|warlock|cleric|druid|bard/i.test(state.parsedChar?.subtitle || '');
+      const curHp = Number(state.parsedChar?.hp);
+      const maxHp = Number(state.parsedChar?.maxHp);
+      const isLowHp = Number.isFinite(curHp) && Number.isFinite(maxHp) && maxHp > 0 && curHp <= maxHp * 0.5;
+
       if (inActiveCombat && !awaitingDamage && (cleaned.length === 0 || (playerAskedToAttack && !cleaned.some((c) => classifySuggestedRoll(c) === 'attack')))) {
         const targetEnemy = (state.combatState?.enemies || []).find((e) => (Number(e.hp) || 0) > 0);
-        const charMd = String(state.files.character.content || '');
-        const spellAtkM = charMd.match(/Spell\s*Attack[^\n\d+-]{0,12}([+-]\d+)/i) || charMd.match(/Fire\s*Bolt[^\n\d+-]{0,16}([+-]\d+)/i);
-        const isCaster = Boolean(spellAtkM) || /wizard|sorcerer|warlock|cleric|druid|bard/i.test(state.parsedChar?.subtitle || '');
         const atkSkill = isCaster ? 'Fire Bolt Attack' : `${weap.name} Attack`;
         const atkMod = spellAtkM ? Number(spellAtkM[1]) : weap.atkMod;
         cleaned.unshift({
@@ -2050,6 +2054,26 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           requires_roll: true, skill: atkSkill, mod: atkMod, dc: Number(targetEnemy?.ac) || enemyAc,
           mode: hasProneEnemyTarget() ? 'advantage' : 'normal', sides: 20, dice_count: 1, _forceAttackAc: true,
         });
+      }
+
+      if (inActiveCombat && !awaitingDamage && cleaned.length < 3) {
+        const hasTacticalOrDefense = cleaned.some((c) => {
+          const t = `${c.action || ''} ${c.skill || ''}`.toLowerCase();
+          return tacticalOrUtilityPattern.test(t) || classifySuggestedRoll(c) === 'healing';
+        });
+        if (!hasTacticalOrDefense) {
+          if (isLowHp && !econ.dodging) {
+            cleaned.push({
+              action: isCaster ? 'Dodge & seek cover/distance to protect low HP' : 'Dodge & brace behind cover to protect low HP',
+              _actionCost: 'ACTION', requires_roll: false, skill: '', mod: 0, dc: 0, mode: 'normal', sides: 20, dice_count: 1
+            });
+          } else if (!econ.disengaged) {
+            cleaned.push({
+              action: isCaster ? 'Reposition to high ground / cover & cast or ready' : 'Reposition to flank or use terrain/cover to set advantage',
+              _actionCost: 'ACTION', requires_roll: false, skill: '', mod: 0, dc: 0, mode: 'normal', sides: 20, dice_count: 1
+            });
+          }
+        }
       }
 
     return cleaned.slice(0, 3);
@@ -2105,6 +2129,7 @@ CODE-OWNED COMBAT ENGINE & INVENTORY RULES:
   * Enemy HP damage, enemy kill XP, and enemy-attack damage to ${activeChar} are ALREADY applied by JS -> set "hp_delta": 0, "current_hp": -1, and "xp_delta": 0 unless non-combat/trap/milestone changes occurred.
 - INVENTORY & LOOT ("inventory_updates"): Whenever ${activeChar} finds, buys, drops, or uses a countable item (e.g. Potion of Healing, Javelins, Rations), log it in "inventory_updates". Never suggest drinking a Potion if Inventory shows 0 left, and NEVER auto-roll or heal Second Wind / Potions in prose unless the player actually rolled for it this turn (prompt it in "suggested_rolls" instead!).
 - PLAYER ATTACKS & HITS: Weapon/spell attacks MUST name the weapon or spell in "skill" ("Longsword Attack", "Javelin Attack"), NEVER "Athletics" (unless Grapple/Shove). Stealth/Surprise attacks MUST use "mode": "advantage". Potion of Healing is ALWAYS skill "Potion of Healing" (2d4+2). Second Wind is ALWAYS skill "Second Wind" (1d10+level).
+- TACTICAL, POSITIONAL, ENVIRONMENTAL & LOW-HP SURVIVAL CHOICES: In combat turns (when not awaiting Initiative or an immediate damage roll), always pair direct offensive choices with at least one tactical, positional, or environmental option (cover, high ground, flanking, shifting out of reach/line of fire, or interacting with terrain/hazards/objects) tailored to ${activeChar}'s class and strengths. When ${activeChar}'s HP is low (at or below 50% max HP) or danger is steep, include a clear survival/defensive/utility choice (Dodge, Disengage, potion/healing/ward, or seeking cover/retreat) and do NOT filter out non-attack tactical or bonus/utility actions.
 - NEVER copy internal tags ("STILL ALIVE", "CONFIRMED KILL", "[R1]") or write enemy HP math ("14 -> 5") in "narrative"—JavaScript renders all roll & HP math. Never write "What does ${activeChar} do next?" in prose.
 - Treat ${hpStatusLine || 'the character sheet'} as current state. Log spent/recharged resources in "resource_updates" (unless already auto-spent).
 
@@ -2130,7 +2155,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
         properties: {
           player_beat: { type: 'STRING', description: `1-2 vivid third-person sentences dramatizing ${activeChar}'s action and spoken quotes ("..."). NEVER copy raw input or button text verbatim.` },
           narrative: { type: 'STRING', description: `DM prose (1-3 vivid paragraphs) narrating the scene and EVERY event from ENGINE ALREADY ROLLED & RESOLVED THIS TURN, with NPC/enemy spoken banter in quotes.` },
-          suggested_rolls: { type: 'ARRAY', description: `Up to 3 player-only choices for ${activeChar} (only Initiative if awaiting Initiative).`, items: { type: 'OBJECT', properties: { action: { type: 'STRING' }, requires_roll: { type: 'BOOLEAN' }, skill: { type: 'STRING' }, mod: { type: 'INTEGER' }, dc: { type: 'INTEGER' }, mode: { type: 'STRING' }, sides: { type: 'INTEGER' }, dice_count: { type: 'INTEGER' } }, required: ['action', 'requires_roll', 'skill', 'mod', 'dc', 'mode', 'sides', 'dice_count'] } },
+          suggested_rolls: { type: 'ARRAY', description: `Up to 3 player-only choices for ${activeChar} (only Initiative if awaiting Initiative). In combat, include direct attacks alongside a tactical/positional/environmental option (cover, high ground, flanking, terrain/hazard) and, when HP is low, a survival/defensive/utility option (including non-attack tactical/bonus/utility actions).`, items: { type: 'OBJECT', properties: { action: { type: 'STRING' }, requires_roll: { type: 'BOOLEAN' }, skill: { type: 'STRING' }, mod: { type: 'INTEGER' }, dc: { type: 'INTEGER' }, mode: { type: 'STRING' }, sides: { type: 'INTEGER' }, dice_count: { type: 'INTEGER' } }, required: ['action', 'requires_roll', 'skill', 'mod', 'dc', 'mode', 'sides', 'dice_count'] } },
           auto_roll: { type: 'OBJECT', properties: { trigger: { type: 'BOOLEAN' }, skill: { type: 'STRING' }, mod: { type: 'INTEGER' }, dc: { type: 'INTEGER' }, stakes: { type: 'STRING' } }, required: ['trigger', 'skill', 'mod', 'dc', 'stakes'] },
           combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'init_mod', 'atk_mod', 'dmg_dice', 'xp', 'status', 'intent'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] },
           combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'init_mod', 'atk_mod', 'dmg_dice', 'xp', 'status', 'intent'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } }, required: ['spawn_enemies', 'remove_enemies', 'apply_statuses'] },
@@ -2747,7 +2772,6 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
         maybeScheduleFastRoll();
       }
     }
-
     document.getElementById('bonus-die-select').addEventListener('change', (e) => {
       cancelFastRollTimer();
       const sides = Number(e.target.value) || 0; state.bonusDieSides = sides; state.bonusRoll = null;
