@@ -579,17 +579,20 @@
     function buildStructuredDmProse(dmResult, displayRound = 0) {
       const charFullName = String(state.characterName || 'Adventurer').trim(), charFirstName = charFullName.split(/\s+/)[0] || 'Adventurer', charLastName = charFullName.split(/\s+/)[1] || '';
       const rawNarrative = String(dmResult.narrative || '').trim(), roundNum = displayRound > 0 ? displayRound : (state.combatState?.active && !state.combatState?.awaitingInitiative ? Math.max(1, Number(state.combatState?.round) || 1) : 0);
+      const engineLines = Array.isArray(dmResult._engineRollLines) ? dmResult._engineRollLines : [];
       const playerEchoRx = new RegExp(`^${escapeRegex(charFirstName)}(?:\\s+${escapeRegex(charLastName)})?\\s+(?:[A-Za-z]+\\s+)?(?:Attack|Damage)`, 'i');
-      const bracketMath = extractBracketMathLines(rawNarrative).filter((line) => !(playerEchoRx.test(line) && !/->|→|\bHP:/i.test(line)));
+      const bracketMath = engineLines.length > 0 ? [] : extractBracketMathLines(rawNarrative).filter((line) => !(playerEchoRx.test(line) && !/->|→|\bHP:/i.test(line)) && !/\b(?:STILL ALIVE|CONFIRMED KILL)\b/i.test(line));
       const cleanedNarrative = stripDuplicateRollLines(rawNarrative)
-        .replace(/\[[^\]]*(?:Attack|Damage|Slam|Hit|Miss|HP|Initiative|Save|DC|AC)[^\]]*\]/gi, '').replace(/\*\*\s*ROUND\s+\d+[^*\n]*\*\*/gi, '')
+        .replace(/\[[^\]]*(?:Attack|Damage|Slam|Hit|Miss|HP|Initiative|Save|DC|AC|STILL ALIVE|CONFIRMED KILL)[^\]]*\]/gi, '')
+        .replace(/\b(?:STILL ALIVE|CONFIRMED KILL):\s*[^\n.!?]*[.!]?/gi, '')
+        .replace(/\*\*\s*ROUND\s+\d+[^*\n]*\*\*/gi, '')
         .replace(/\bROUND\s+\d+\s*[—–-]\s*Turn\s+\d+\s*\([^)]+\)\s*/gi, '').replace(/\bROUND\s+\d+\s*:?\s*/gi, '')
         .replace(new RegExp(`^.*\\bwhat\\s+does\\s+${escapeRegex(charFirstName)}(?:\\s+[A-Za-z'-]+)?\\s+do\\s+next\\??.*$`, 'gim'), '')
         .replace(/^\*{3,}\s*$/gm, '').replace(/^[ \t]*[.,;:]+[ \t]*/gm, '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       const parts = [];
       if (roundNum > 0) parts.push(`ROUND ${roundNum}`);
       if (cleanedNarrative) parts.push(cleanedNarrative);
-      const engineLines = Array.isArray(dmResult._engineRollLines) ? dmResult._engineRollLines : [], mergedMath = [...engineLines, ...bracketMath.filter((l) => !engineLines.includes(l))];
+      const mergedMath = [...engineLines, ...bracketMath.filter((l) => !engineLines.includes(l))];
       if (mergedMath.length > 0) parts.push(mergedMath.map((l) => l.replace(/\s*\u00b7\s*(?=[A-Za-z0-9_' -]+\s+Initiative:)/gi, '\n')).join('\n'));
       parts.push(`What does ${charFirstName} do next?`);
       return parts.join('\n\n').trim();
@@ -1429,31 +1432,40 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
     function prepareEngineCombatTurn(actionText, rollObj) {
       const engineLog = [], engineRollLines = [];
       let enginePlayerHpDelta = 0, engineKillXp = 0, potionAutoDeducted = false;
-      const combat = state.combatState, playerName = String(state.characterName || 'Adventurer').trim(), playerAc = Number(state.parsedChar?.ac) || 15;
+      const combat = state.combatState, wasInCombat = Boolean(combat && combat.active);
+      const playerName = String(state.characterName || 'Adventurer').trim(), playerAc = Number(state.parsedChar?.ac) || 15;
       const rollLabel = String(rollObj?.label || '').toLowerCase(), combinedAct = `${actionText || ''} ${rollObj?.label || ''}`.toLowerCase();
+      const isHealRoll = Boolean(rollObj && (
+        /\bhealing\b|\bsecond\s*wind\b|\bhit\s*die\b|\bpotion\b/i.test(rollLabel)
+        || (Number(rollObj.sides) !== 20 && /\bpotion\b|\bsecond\s*wind\b|\bheal\b/i.test(combinedAct))
+      ));
 
-      if (rollObj && /\bhealing\b|\bsecond\s*wind\b|\bhit\s*die\b|\bpotion\b/i.test(rollLabel)) {
+      if (isHealRoll) {
         const healAmt = Math.max(0, Number(rollObj.total) || 0);
         if (healAmt > 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
           const oldHp = state.parsedChar.hp; state.parsedChar.hp = Math.min(state.parsedChar.maxHp, oldHp + healAmt);
           const actualHeal = state.parsedChar.hp - oldHp; enginePlayerHpDelta += actualHeal;
           if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${state.parsedChar.hp} / ${state.parsedChar.maxHp}`);
-          engineLog.push(`${playerName} healed +${actualHeal} HP (${oldHp} -> ${state.parsedChar.hp}).`);
+          const healMsg = `${playerName} healed +${actualHeal} HP (${oldHp} -> ${state.parsedChar.hp})`;
+          engineRollLines.push(healMsg); engineLog.push(`${healMsg}.`);
         }
-        if (/\bpotion\b/i.test(combinedAct) && adjustInventoryItemCount('Potion of Healing', -1)) { potionAutoDeducted = true; engineLog.push(`${playerName} consumed 1 Potion of Healing.`); }
+        if (/\bpotion\b/i.test(combinedAct) && adjustInventoryItemCount('Potion of Healing', -1)) {
+          potionAutoDeducted = true;
+          engineRollLines.push(`${playerName} consumed 1 Potion of Healing`);
+          engineLog.push(`${playerName} consumed 1 Potion of Healing.`);
+        }
       }
 
       if (!combat || !combat.active || !Array.isArray(combat.enemies) || combat.enemies.length === 0) {
-        if (potionAutoDeducted) renderCharacterUI(state.parsedChar);
-        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound: 0, combatEndedNow: false };
+        if (potionAutoDeducted || enginePlayerHpDelta !== 0) renderCharacterUI(state.parsedChar);
+        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound: 0, combatEndedNow: false, wasInCombat };
       }
 
       const econ = ensureCombatEconomy();
       const isInitRoll = Boolean(rollObj && /\binitiative\b/.test(rollLabel));
       const isChainedDmg = Boolean(rollObj?.chainedAttack);
-      const isDmgRoll = isChainedDmg || Boolean(rollObj && (/\bdamage\b|\bdmg\b/.test(rollLabel) || (econ.lastRollType === 'damage' && Number(rollObj.sides) !== 20)));
-      const isAtkRoll = !isChainedDmg && Boolean(rollObj && (rollObj.isAttack || (/\b(attack|strike|slash|shot|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow|bolt|ray)\b/.test(rollLabel) && !/\bdamage\b/.test(rollLabel))));
-      const isHealRoll = Boolean(rollObj && /\bhealing\b|\bsecond\s*wind\b|\bhit\s*die\b|\bpotion\b/i.test(rollLabel));
+      const isDmgRoll = isChainedDmg || (!isHealRoll && Boolean(rollObj && (/\bdamage\b|\bdmg\b/.test(rollLabel) || (econ.lastRollType === 'damage' && Number(rollObj.sides) !== 20))));
+      const isAtkRoll = !isChainedDmg && !isHealRoll && Boolean(rollObj && (rollObj.isAttack || (/\b(attack|strike|slash|shot|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow|bolt|ray)\b/.test(rollLabel) && !/\bdamage\b/.test(rollLabel))));
       const isBonusHeal = isHealRoll && isBonusActionText(combinedAct);
       const isEndTurnCmd = !rollObj && /\b(end\s*turn|hold\s*position|wait)\b/i.test(String(actionText || ''));
       const isMainNoRollAction = !rollObj && /\b(dodge|disengage|dash)\b/i.test(String(actionText || '')) && !isBonusActionText(actionText);
@@ -1487,11 +1499,11 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         Object.assign(econ, { phase: 'story', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, dodging: false, disengaged: false });
         engineLog.push('ALL ENEMIES DEFEATED! Combat has ended — return to Story Mode (combat.active: false).');
         renderCharacterUI(state.parsedChar); renderCombatTrackerUI();
-        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: true };
+        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: true, wasInCombat };
       }
 
       if (combat.awaitingInitiative && !isInitRoll) {
-        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound: 0, combatEndedNow: false };
+        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound: 0, combatEndedNow: false, wasInCombat };
       }
 
       if (isInitRoll) {
@@ -1517,7 +1529,7 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         if (bonusActionKeepsTurn) engineLog.push(`${playerName} used a Bonus Action and still has Action ${actionsLeft}/1 remaining this turn.`);
         else if (hasActionSurgeLeft && (isDmgRoll || isAtkRoll || isMainNoRollAction)) engineLog.push(`${playerName} still has Action ${actionsLeft}/1 remaining via Action Surge — enemies wait until ${playerName} finishes!`);
         renderCharacterUI(state.parsedChar); renderCombatTrackerUI();
-        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false };
+        return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false, wasInCombat };
       }
 
       if (!Array.isArray(state.initiativeBoard) || state.initiativeBoard.length === 0) {
@@ -1574,7 +1586,7 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
       if (state.parsedChar.hp !== null && state.parsedChar.hp <= 0) engineLog.push(`WARNING: ${playerName} dropped to 0 HP and is unconscious! Next turn prompt MUST be a Death Saving Throw (d20, DC 10).`);
       renderCharacterUI(state.parsedChar); renderCombatTrackerUI();
-      return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false };
+      return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false, wasInCombat };
     }
 
     function applyGeminiCombatEvents(parsed, rollObj, actionText = '') {
@@ -1612,14 +1624,40 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           state.initiativeBoard.sort((a, b) => (b.initiative - a.initiative) || (b.initMod - a.initMod));
         });
       }
-      if (Array.isArray(events.remove_enemies)) events.remove_enemies.forEach((rN) => { const t = state.combatState.enemies.find((e) => e.name.toLowerCase().includes(String(rN || '').trim().toLowerCase())); if (t) { t.hp = 0; t.status = 'Fled'; t.intent = ''; } });
-      if (Array.isArray(events.apply_statuses)) events.apply_statuses.forEach((st) => { const t = state.combatState.enemies.find((e) => e.name.toLowerCase().includes(String(st?.target || '').trim().toLowerCase())); if (t && (Number(t.hp) || 0) > 0 && st.status) t.status = String(st.status).trim(); });
-      if (state.combatState.enemies.every((e) => (Number(e.hp) || 0) <= 0)) { state.combatState.active = false; state.initiativeBoard = []; }
-      renderCombatTrackerUI();
-    }
 
-    function applyRestAndConditionRules(actionText, dmNarrative = '') {
-      const combined = `${actionText || ''} ${dmNarrative || ''}`, isLongRest = /\blong\s+rest\b/i.test(combined), isShortRest = !isLongRest && /\bshort\s+rest\b/i.test(combined);
+      .map((item) => {
+          const copy = { ...item }, combined = `${copy.label || ''} ${copy.skill || ''} ${copy.action || ''}`.toLowerCase();
+          const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
+          let kind = classifySuggestedRoll(copy);
+          if (awaitingDamage && isOnHitRider) kind = 'damage';
+          if (kind === 'healing' || kind === 'damage' || kind === 'initiative') copy.dc = 0;
+
+          if (kind === 'damage' && awaitingDamage && isOnHitRider) {
+            const bonusSides = extractBonusDieSidesFromText(combined) || 8;
+            copy.sides = weap.sides; copy.dice_count = weap.count + (bonusSides === weap.sides ? 1 : 0);
+            copy.mod = weap.dmgMod; copy.requires_roll = true; copy.dc = 0; copy._actionCost = 'DAMAGE';
+            const modLabel = weap.dmgMod === 0 ? '' : (weap.dmgMod > 0 ? `+${weap.dmgMod}` : `${weap.dmgMod}`);
+            copy.skill = bonusSides === weap.sides ? `${weap.name} Damage + Rider (${copy.dice_count}d${weap.sides}${modLabel})` : `${weap.name} Damage (${weap.count}d${weap.sides}${modLabel}) + 1d${bonusSides}`;
+            return copy;
+          }
+
+          if (/\bpotion\s+of\s+healing\b/i.test(combined)) { copy.dice_count = 2; copy.sides = 4; copy.mod = 2; }
+
+          const isUnrolledCombatUtility = /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge)\b/.test(combined) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
+          const mustRoll = kind === 'attack' || kind === 'damage' || kind === 'save' || kind === 'healing' || kind === 'initiative';
+
+          if (inActiveCombat) {
+            if (kind === 'damage') copy._actionCost = 'DAMAGE';
+            else if (kind === 'initiative') copy._actionCost = 'INIT';
+            else if (isBonusActionText(combined)) copy._actionCost = 'BONUS';
+            else if (/\b(end\s*turn|stand\s*up|drop\s*concentration|action\s*surge|speak|save|saving\s*throw)\b/.test(combined)) copy._actionCost = 'FREE';
+            else copy._actionCost = 'ACTION';
+          }
+
+          if (!mustRoll && (copy.requires_roll === false || isUnrolledCombatUtility)) { copy.requires_roll = false; copy.dc = 0; return copy; }
+          copy.requires_roll = true;
+      
+      
       if (!isLongRest && !isShortRest) return false;
       let changed = false; const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar;
       if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) { state.parsedChar.hp = parsed.maxHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`); changed = true; }
@@ -1729,7 +1767,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         .map((item) => {
           const copy = { ...item }, combined = `${copy.label || ''} ${copy.skill || ''} ${copy.action || ''}`.toLowerCase();
           const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
-          let kind = classifySuggestedRoll(copy);
+          const isPureUtilityAction = /^\s*(?:dodge|disengage|dash|stand\s*up|end\s*turn)\b/i.test(copy.action || '') && !/\b(attack|strike|slash|shoot|throw|javelin)\b/i.test(copy.action || '');
+          let kind = isPureUtilityAction ? 'other' : classifySuggestedRoll(copy);
           if (awaitingDamage && isOnHitRider) kind = 'damage';
           if (kind === 'healing' || kind === 'damage' || kind === 'initiative') copy.dc = 0;
 
@@ -1742,9 +1781,15 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
             return copy;
           }
 
-          if (/\bpotion\s+of\s+healing\b/i.test(combined)) { copy.dice_count = 2; copy.sides = 4; copy.mod = 2; }
+          if (/\bpotion\s+of\s+healing\b|\bhealing\s+potion\b/i.test(combined)) {
+            copy.skill = 'Potion of Healing'; copy.dice_count = 2; copy.sides = 4; copy.mod = 2; copy.dc = 0;
+          } else if (/\bsecond\s*wind\b/i.test(combined)) {
+            const lvlMatch = String(state.parsedChar?.subtitle || '').match(/(?:Level|Lvl)\s*(\d+)/i);
+            const lvl = lvlMatch ? Math.max(1, Number(lvlMatch[1])) : 1;
+            copy.skill = 'Second Wind'; copy.dice_count = 1; copy.sides = 10; copy.mod = lvl; copy.dc = 0;
+          }
 
-          const isUnrolledCombatUtility = /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge)\b/.test(combined) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
+          const isUnrolledCombatUtility = (isPureUtilityAction || /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge)\b/.test(combined)) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
           const mustRoll = kind === 'attack' || kind === 'damage' || kind === 'save' || kind === 'healing' || kind === 'initiative';
 
           if (inActiveCombat) {
@@ -1757,6 +1802,11 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
           if (!mustRoll && (copy.requires_roll === false || isUnrolledCombatUtility)) { copy.requires_roll = false; copy.dc = 0; return copy; }
           copy.requires_roll = true;
+
+          if (kind === 'other') {
+            const matchedSk = (state.parsedChar?.skills || []).find((s) => s.name.toLowerCase() === String(copy.skill || '').trim().toLowerCase());
+            if (matchedSk) { copy.sides = 20; copy.dice_count = 1; copy.mod = Number(matchedSk.mod) || 0; }
+          }
 
           if (kind === 'attack') {
             if (/^(?:athletics|acrobatics)$/i.test(String(copy.skill || '').trim()) && !/\b(grapple|shove|trip|push|climb|leap)\b/i.test(combined)) {
@@ -1838,11 +1888,11 @@ CODE-OWNED COMBAT ENGINE & INVENTORY RULES:
   * Read "ENGINE ALREADY ROLLED & RESOLVED THIS TURN" above—narrate EVERY event in it vividly (scale intensity to the damage rolled: small scrape vs devastating critical/kill!).
   * NEVER KILL A LIVING ENEMY: Only narrate an enemy dying if the engine log explicitly says "CONFIRMED KILL" or "Defeated!". If it says "STILL ALIVE", the enemy is still fighting!
   * If ${activeChar} still has Action 1/1 open (from Bonus Action or Action Surge), enemies do NOT act yet—prompt ${activeChar}'s next Action!
-  * Use "combat_events" only for reinforcements, fleeing enemies, or status effects (like "Prone").
+  * Use "combat_events" only for reinforcements, truly fleeing/surrendering enemies, or status effects (like "Prone")—NEVER put a slain enemy in "remove_enemies".
   * Enemy HP damage, enemy kill XP, and enemy-attack damage to ${activeChar} are ALREADY applied by JS -> set "hp_delta": 0, "current_hp": -1, and "xp_delta": 0 unless non-combat/trap/milestone changes occurred.
-- INVENTORY & LOOT ("inventory_updates"): Whenever ${activeChar} finds, buys, drops, or uses a countable item (e.g. Potion of Healing, Javelins, Rations), log it in "inventory_updates". Never suggest drinking a Potion if Inventory shows 0 left, and NEVER heal ${activeChar} with a potion in prose unless a Potion roll was actually rolled this turn!
-- PLAYER ATTACKS & HITS: Weapon/spell attacks MUST name the weapon or spell in "skill" ("Longsword Attack", "Javelin Attack"), NEVER "Athletics" (unless Grapple/Shove). Stealth/Surprise attacks MUST use "mode": "advantage". Potion of Healing is ALWAYS 2d4+2.
-- DO NOT REPEAT ENGINE MATH BRACKETS OR "What does ${activeChar} do next?" IN PROSE.
+- INVENTORY & LOOT ("inventory_updates"): Whenever ${activeChar} finds, buys, drops, or uses a countable item (e.g. Potion of Healing, Javelins, Rations), log it in "inventory_updates". Never suggest drinking a Potion if Inventory shows 0 left, and NEVER auto-roll or heal Second Wind / Potions in prose unless the player actually rolled for it this turn (prompt it in "suggested_rolls" instead!).
+- PLAYER ATTACKS & HITS: Weapon/spell attacks MUST name the weapon or spell in "skill" ("Longsword Attack", "Javelin Attack"), NEVER "Athletics" (unless Grapple/Shove). Stealth/Surprise attacks MUST use "mode": "advantage". Potion of Healing is ALWAYS skill "Potion of Healing" (2d4+2). Second Wind is ALWAYS skill "Second Wind" (1d10+level).
+- NEVER copy internal tags ("STILL ALIVE", "CONFIRMED KILL", "[R1]") or write enemy HP math ("14 -> 5") in "narrative"—JavaScript renders all roll & HP math. Never write "What does ${activeChar} do next?" in prose.
 - Treat ${hpStatusLine || 'the character sheet'} as current state. Log spent/recharged resources in "resource_updates" (unless already auto-spent).
 
 Return ONLY valid JSON matching schema.
@@ -2001,7 +2051,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       ['campaign', 'story', 'character', 'sessionLog'].forEach((key) => { if (applySingleFileUpdate(key, dmResult, cfg, rollObj, engineSummary)) dirtyKeys.add(key); });
       if (state.files.character.content) renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); else renderCharacterUI(state.parsedChar);
 
-      const engineXp = Number(engineSummary?.engineKillXp) || 0, inCombatTurn = Boolean(state.combatState?.active || engineSummary?.combatEndedNow);
+      const engineXp = Number(engineSummary?.engineKillXp) || 0, inCombatTurn = Boolean(state.combatState?.active || engineSummary?.combatEndedNow || engineSummary?.wasInCombat);
       const dmXp = inCombatTurn ? 0 : Math.max(0, Number(dmResult?.xp_delta) || 0), totalXpGain = engineXp > 0 ? engineXp : dmXp, newXp = Number(state.parsedChar?.xp) || 0;
       if (totalXpGain > 0 && newXp > prevXpBeforeTurn) {
         const xpInfo = get5eLevelFromXp(newXp), declaredLvlMatch = String(state.parsedChar?.subtitle || '').match(/(?:Level|Lvl)\s*(\d+)/i), declaredLvl = declaredLvlMatch ? Number(declaredLvlMatch[1]) : get5eLevelFromXp(prevXpBeforeTurn).level;
