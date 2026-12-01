@@ -322,26 +322,28 @@
           <button type="button" data-die="20" class="die-select py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-semibold">d20</button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-between gap-1">
-          <div class="flex items-center gap-1">
-            <button type="button" data-roll-mode="normal" class="mode-select px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-medium">Norm</button>
-            <button type="button" data-roll-mode="advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Adv</button>
-            <button type="button" data-roll-mode="disadvantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Dis</button>
-            <button type="button" data-roll-mode="super_advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">3d20</button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
-              <button id="btn-count-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
-              <span id="roll-count-value" class="min-w-[18px] text-stone-200 font-semibold">1d</span>
-              <button id="btn-count-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
-            </div>
-            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
-              <span class="text-stone-400">Mod</span>
-              <button id="btn-mod-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
-              <span id="roll-mod-value" class="min-w-[20px] text-amber-300 font-semibold">+0</span>
-              <button id="btn-mod-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
-            </div>
-          </div>
+        <div class="flex flex-wrap items-center justify-center gap-2">
+        <div id="roll-bonus-card" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-500/50 shadow-md">
+          <span id="bonus-card-val" class="font-display text-sm font-bold text-amber-300">+0</span>
+          <span class="h-4 w-px bg-amber-500/30"></span>
+          <span id="bonus-card-label" class="text-[11px] text-stone-200 font-medium">Roll Modifier</span>
+        </div>
+
+        <div id="maneuver-cards-tray" class="contents"></div>
+
+        <div id="bonus-die-card" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md">
+          <select id="bonus-die-select" aria-label="Add other bonus die" title="Add outside buff die (Bless, Guidance, Bardic Inspiration, etc.)" class="bg-transparent text-stone-300 font-display text-[11px] font-semibold focus:outline-none cursor-pointer">
+            <option value="0" class="bg-surface text-stone-300">+Other</option>
+            <option value="4" class="bg-surface text-amber-200">+1d4</option>
+            <option value="6" class="bg-surface text-amber-200">+1d6</option>
+            <option value="8" class="bg-surface text-amber-200">+1d8</option>
+            <option value="10" class="bg-surface text-amber-200">+1d10</option>
+            <option value="12" class="bg-surface text-amber-200">+1d12</option>
+          </select>
+          <button id="btn-roll-bonus-die" type="button" class="hidden px-2 py-0.5 rounded-md bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-semibold">Roll</button>
+          <span id="bonus-die-result" class="hidden text-xs font-bold text-emerald-300"></span>
+        </div>
+      </div>
         </div>
       </div>
 
@@ -643,7 +645,7 @@
       activePage: 'story', dieSides: 20, diceCount: 1, modifier: 0, dc: 0, isAttackRoll: false, isCritDamageOverlay: false,
       skillLabel: 'd20 Check', rollDisplayName: 'd20 Roll', rollSubtitle: 'Ability Check', rollMode: 'normal',
       lastRoll: null, rollPool: null, bonusDieSides: 0, bonusRoll: null, pendingRoll: null, fastRollTimer: null,
-      chainedAttack: null, dmgSpec: null,
+      chainedAttack: null, dmgSpec: null, armedManeuver: null,
       fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, wakeLock: null,
       characterName: 'Player', concentrationSpell: '', deathSaves: { successes: 0, failures: 0 },
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
@@ -1550,10 +1552,18 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           const oldHp = Number(target.hp) || 0; target.hp = Math.max(0, oldHp - dmg);
           const statusNote = target.hp <= 0 ? ' — Defeated!' : '';
           if (target.hp <= 0) { target.status = 'Defeated'; target.intent = ''; if (!target.xpAwarded) { target.xpAwarded = true; engineKillXp += Math.max(0, Number(target.xp) || 50); } }
-          const dmgLine = `${playerName} Damage -> ${target.name}: ${dmg} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
+         const dmgLine = `${playerName} Damage -> ${target.name}: ${dmg} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
           engineRollLines.push(dmgLine); engineLog.push(dmgLine);
-          engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`);
-        }
+          if (target.hp > 0 && rollObj?.bonus?.effect) {
+            const dcVal = Number(rollObj.bonus.saveDc) || 13, svStat = rollObj.bonus.saveStat || 'STR';
+            const svMod = Number.isFinite(Number(target.str_mod)) ? Number(target.str_mod) : 0;
+            const sv = rollEngineD20(svMod, 'normal');
+            const failed = sv.total < dcVal;
+            if (failed) target.status = rollObj.bonus.effect;
+            const svLine = `${rollObj.bonus.name}: ${target.name} ${svStat} Save d20 (${sv.raw})${svMod >= 0 ? ` + ${svMod}` : ` - ${Math.abs(svMod)}`} = ${sv.total} vs DC ${dcVal} — ${failed ? `Failed! ${target.name} is ${rollObj.bonus.effect}!` : 'Saved!'}`;
+            engineRollLines.push(svLine); engineLog.push(svLine);
+          }
+          engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`); }
       }
 
       if (combat.enemies.every((e) => (Number(e.hp) || 0) <= 0)) {
@@ -1888,14 +1898,13 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       if (rollObj) {
         if (rollObj.chainedAttack) {
           const ca = rollObj.chainedAttack;
-          const caMod = ca.mod >= 0 ? `+${ca.mod}` : `${ca.mod}`, caBonus = ca.bonus ? ` + bonus 1d${ca.bonus.sides} (${ca.bonus.val})` : '';
-          const dMod = rollObj.mod >= 0 ? `+${rollObj.mod}` : `${rollObj.mod}`, dBonus = rollObj.bonus ? ` + bonus 1d${rollObj.bonus.sides} (${rollObj.bonus.val})` : '';
+          const caMod = ca.mod >= 0 ? `+${ca.mod}` : `${ca.mod}`, caBonus = ca.bonus ? ` + bonus 1d${ca.bonus.sides}${ca.bonus.name ? ` ${ca.bonus.name}` : ''} (${ca.bonus.val})` : '';
+          const dMod = rollObj.mod >= 0 ? `+${rollObj.mod}` : `${rollObj.mod}`, dBonus = rollObj.bonus ? ` + bonus 1d${rollObj.bonus.sides}${rollObj.bonus.name ? ` ${rollObj.bonus.name}` : ''} (${rollObj.bonus.val})` : '';
           rollLine = `Chained Attack + Damage: ${ca.label} -> ${ca.total} (d20 raw ${ca.raw}, mod ${caMod}${caBonus}) [${ca.isCrit ? 'CRITICAL HIT' : 'HIT'} vs AC ${ca.targetAc}] | Damage: ${rollObj.total} (${rollObj.diceCount}d${rollObj.sides} raw ${rollObj.raw}, mod ${dMod}${dBonus})`;
         } else {
           const dicePrefix = rollObj.diceCount > 1 ? `${rollObj.diceCount}d${rollObj.sides}` : `d${rollObj.sides}`;
           const rawPart = Array.isArray(rollObj.rolls) && rollObj.rolls.length > 1 ? (rollObj.diceCount > 1 ? `${dicePrefix} [${rollObj.rolls.join('+')}] = ${rollObj.raw}` : `kept ${rollObj.raw} from [${rollObj.rolls.join(', ')}]`) : `${dicePrefix} raw ${rollObj.raw}`;
-          const bonusPart = rollObj.bonus ? ` + bonus 1d${rollObj.bonus.sides} (${rollObj.bonus.val})` : '', modPart = rollObj.mod >= 0 ? `+${rollObj.mod}` : `${rollObj.mod}`;
-          const atkCheck = evaluateAttackOutcome(rollObj);
+          const bonusPart = rollObj.bonus ? ` + bonus 1d${rollObj.bonus.sides}${rollObj.bonus.name ? ` ${rollObj.bonus.name}` : ''} (${rollObj.bonus.val})` : '', modPart = rollObj.mod >= 0 ? `+${rollObj.mod}` : `${rollObj.mod}`;const atkCheck = evaluateAttackOutcome(rollObj);
           let verifiedTag = '';
           if (atkCheck.isAttack) verifiedTag = atkCheck.isCrit ? ` [VERIFIED: CRITICAL HIT vs AC ${atkCheck.targetAc} — 2x DAMAGE DICE]` : atkCheck.isFumble ? ` [VERIFIED: CRITICAL MISS / FUMBLE on natural 1 vs AC ${atkCheck.targetAc}]` : atkCheck.hit ? ` [VERIFIED: HIT vs AC ${atkCheck.targetAc}]` : ` [VERIFIED: MISS vs AC ${atkCheck.targetAc}]`;
           rollLine = `Dice Roll: ${rollObj.label} -> Total ${rollObj.total} (${rawPart}, mod ${modPart}${bonusPart})${verifiedTag}`;
@@ -2153,10 +2162,93 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
     }
 
+    function getRollTrayPhase() {
+      if (state.isAttackRoll && !state.chainedAttack) return 'attack';
+      if (state.chainedAttack || /\bdamage\b|\bdmg\b/i.test(`${state.rollDisplayName || ''} ${state.rollSubtitle || ''}`)) return 'damage';
+      return 'other';
+    }
+
+    function getCharacterManeuverOptions(phase = getRollTrayPhase()) {
+      const md = String(state.files?.character?.content || '');
+      const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [];
+      const opts = [];
+      const supRes = resources.find((r) => /superiority/i.test(r.name) && (Number(r.cur) || 0) > 0);
+      if (supRes) {
+        const dieM = md.match(/Superiority\s*Dice[^\n]*?\bd(6|8|10|12)\b/i) || md.match(/\+\s*1d(6|8|10|12)\s*to\s*attack/i);
+        const supSides = dieM ? Number(dieM[1]) : 8;
+        const dcM = md.match(/\b(?:Maneuver\s*(?:Save\s*)?)?DC\s*(\d+)/i);
+        const saveDc = dcM ? Number(dcM[1]) : 13;
+        if (phase === 'attack' && (/\bprecision\s*attack\b/i.test(md) || !/\btrip|menacing|disarming|pushing\b/i.test(md))) {
+          opts.push({ id: 'precision', name: 'Precision Attack', sides: supSides, phase: 'attack', resourceName: supRes.name, cur: supRes.cur, max: supRes.max, sub: `Sup. Die (${supRes.cur}/${supRes.max})` });
+        }
+        if (phase === 'damage') {
+          if (/\btrip\s*attack\b/i.test(md)) opts.push({ id: 'trip', name: 'Trip Attack', sides: supSides, phase: 'damage', saveDc, saveStat: 'STR', effect: 'Prone', resourceName: supRes.name, cur: supRes.cur, max: supRes.max, sub: `DC ${saveDc} STR · Prone (${supRes.cur}/${supRes.max})` });
+          if (/\bmenacing\s*attack\b/i.test(md)) opts.push({ id: 'menacing', name: 'Menacing Attack', sides: supSides, phase: 'damage', saveDc, saveStat: 'WIS', effect: 'Frightened', resourceName: supRes.name, cur: supRes.cur, max: supRes.max, sub: `DC ${saveDc} WIS · Fear (${supRes.cur}/${supRes.max})` });
+          if (/\b(?:disarming|pushing|goading)\s*attack\b/i.test(md)) {
+            const mName = md.match(/\b(Disarming|Pushing|Goading)\s*Attack\b/i)[1];
+            opts.push({ id: mName.toLowerCase(), name: `${mName} Attack`, sides: supSides, phase: 'damage', saveDc, saveStat: 'STR', effect: '', resourceName: supRes.name, cur: supRes.cur, max: supRes.max, sub: `DC ${saveDc} (${supRes.cur}/${supRes.max})` });
+          }
+        }
+      }
+      const inspRes = resources.find((r) => /bardic\s*inspiration/i.test(r.name) && (Number(r.cur) || 0) > 0);
+      if (inspRes && phase !== 'damage') {
+        const inspDie = md.match(/Bardic\s*Inspiration[^\n]*?\bd(6|8|10|12)\b/i);
+        opts.push({ id: 'inspiration', name: 'Bardic Inspiration', sides: inspDie ? Number(inspDie[1]) : 6, phase, resourceName: inspRes.name, cur: inspRes.cur, max: inspRes.max, sub: `Insp. (${inspRes.cur}/${inspRes.max})` });
+      }
+      return opts;
+    }
+
+    function renderManeuverCardsTray() {
+      const tray = document.getElementById('maneuver-cards-tray');
+      if (!tray) return;
+      const phase = getRollTrayPhase();
+      const opts = getCharacterManeuverOptions(phase);
+      if (opts.length === 0) { tray.innerHTML = ''; return; }
+      const rolledMissingAttack = phase === 'attack' && state.lastRoll && !state.lastRoll.hit && !state.bonusRoll;
+      const usedName = state.bonusRoll?.name || '';
+      const armedId = state.armedManeuver?.id || '';
+
+      tray.innerHTML = opts.map((opt) => {
+        const isUsed = usedName === opt.name;
+        const isArmed = !state.lastRoll && armedId === opt.id;
+        const isDmg = phase === 'damage';
+        const ringClass = isUsed
+          ? 'border-emerald-400/80 bg-emerald-950/40'
+          : isArmed
+            ? 'border-2 border-amber-300 bg-amber-500/20 shadow-lg shadow-amber-500/20'
+            : rolledMissingAttack
+              ? 'border-2 border-amber-400 bg-amber-500/20 animate-bonus-pop shadow-lg shadow-amber-500/25 cursor-pointer hover:bg-amber-500/30'
+              : isDmg
+                ? 'border-rose-400/60 bg-gradient-to-b from-[#2a1c29] to-[#18121d] hover:border-rose-300 cursor-pointer'
+                : 'border-amber-500/55 bg-gradient-to-b from-[#231e31] to-[#161320] hover:border-amber-300 cursor-pointer';
+        const valText = isUsed ? `+${state.bonusRoll.val}` : `+1d${opt.sides}`;
+        const valColor = isUsed ? 'text-emerald-300' : (isDmg ? 'text-rose-300' : 'text-amber-300');
+        const subText = isUsed ? 'Applied ✓' : isArmed ? 'Armed ✓' : opt.sub;
+        return `<button type="button" data-maneuver-id="${escapeHtml(opt.id)}" ${isUsed || (state.bonusRoll && !isUsed) ? 'disabled' : ''} class="maneuver-tray-btn flex items-center gap-2 px-2.5 py-1.5 rounded-xl border shadow-md transition disabled:opacity-50 ${ringClass}"><span class="font-display text-xs font-bold ${valColor}">${valText}</span><span class="h-5 w-px bg-amber-500/25"></span><div class="text-left leading-tight"><div class="text-[11px] font-semibold text-stone-100">${escapeHtml(opt.name)}</div><div class="text-[9px] text-stone-300">${escapeHtml(subText)}</div></div></button>`;
+      }).join('');
+    }
+
+    document.getElementById('maneuver-cards-tray')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.maneuver-tray-btn');
+      if (!btn || btn.disabled) return;
+      const opt = getCharacterManeuverOptions().find((o) => o.id === btn.dataset.maneuverId);
+      if (!opt) return;
+      if (!state.lastRoll) {
+        state.armedManeuver = state.armedManeuver?.id === opt.id ? null : opt;
+        renderManeuverCardsTray();
+        if (dieSubEl) dieSubEl.textContent = state.armedManeuver ? `${opt.name} (+1d${opt.sides}) armed! Tap die to roll.` : `Tap die to roll ${state.diceCount}d${state.dieSides}`;
+        return;
+      }
+      if (!state.bonusRoll) {
+        applyBonusDieRoll(opt.sides, opt);
+      }
+    });
+
     function maybeScheduleFastRoll() {
       cancelFastRollTimer();
       if (!state.fastRoll || !state.lastRoll || useRollBtn.disabled) return;
       if (state.bonusDieSides > 0 && !state.bonusRoll) return;
+      if (state.isAttackRoll && !state.chainedAttack && !state.lastRoll.hit && !state.bonusRoll && getCharacterManeuverOptions('attack').length > 0) return;
       state.fastRollTimer = setTimeout(() => {
         state.fastRollTimer = null;
         if (!rollOverlay.classList.contains('hidden') && !useRollBtn.disabled && state.lastRoll) {
@@ -2368,9 +2460,8 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       if (bonusDieCard && bonusObj) { bonusDieCard.classList.remove('animate-bonus-pop'); void bonusDieCard.offsetWidth; bonusDieCard.classList.add('animate-bonus-pop'); }
       const rawLabel = diceCount > 1 ? `${rawVal} (${diceCount}d${state.dieSides})` : `${rawVal}`;
       const modPart = mod === 0 ? '' : (mod > 0 ? ` + ${mod}` : ` - ${Math.abs(mod)}`);
-      const bonusPart = bonusObj ? ` + ${bonusObj.val} (1d${bonusObj.sides})` : '';
+      const bonusPart = bonusObj ? ` + ${bonusObj.val} (${bonusObj.name || `1d${bonusObj.sides}`})` : '';
       const mathText = (mod === 0 && !bonusObj) ? `Result: ${total}` : `${rawLabel}${modPart}${bonusPart} = ${total}`;
-
       let verdict = '', styleClass = 'bg-amber-500/15 border-amber-500/50 text-amber-200';
       if (state.dieSides === 20 && diceCount === 1 && rawVal === 20) {
         verdict = state.isAttackRoll ? ' · CRITICAL HIT (2x)!' : ' · CRITICAL SUCCESS!';
@@ -2407,21 +2498,51 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       if (dieSubEl) dieSubEl.textContent = `See your roll! Tap "Roll d${state.bonusDieSides}" only if you want to boost it.`;
     }
 
-    function applyBonusDieRoll(sides) {
+    function resetBonusDieUI() {
+      state.bonusDieSides = 0; state.bonusRoll = null; state.armedManeuver = null;
+      const sel = document.getElementById('bonus-die-select'), rollBtn = document.getElementById('btn-roll-bonus-die'), resSpan = document.getElementById('bonus-die-result'), card = document.getElementById('bonus-die-card');
+      if (sel) sel.value = '0'; if (rollBtn) { rollBtn.classList.add('hidden'); rollBtn.classList.remove('animate-bonus-pop'); }
+      if (resSpan) { resSpan.classList.add('hidden'); resSpan.textContent = ''; }
+      if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md';
+    }
+
+    function revealBonusDiePromptAfterRoll() {
+      if (state.bonusDieSides <= 0 || !state.lastRoll) return;
+      const rollBtn = document.getElementById('btn-roll-bonus-die'), card = document.getElementById('bonus-die-card');
+      if (rollBtn) {
+        rollBtn.textContent = `Roll d${state.bonusDieSides}`;
+        rollBtn.classList.remove('hidden', 'animate-bonus-pop');
+        void rollBtn.offsetWidth;
+        rollBtn.classList.add('animate-bonus-pop');
+      }
+      if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border-2 border-amber-400 shadow-lg shadow-amber-500/20';
+      if (dieSubEl) dieSubEl.textContent = `See your roll! Tap "Roll d${state.bonusDieSides}" only if you want to boost it.`;
+    }
+
+    function applyBonusDieRoll(sides, maneuverOpt = null) {
       if (!sides || sides <= 0 || !state.lastRoll) return;
       cancelFastRollTimer();
       const val = Math.floor(Math.random() * sides) + 1;
-      state.bonusRoll = { sides, val }; state.lastRoll.bonus = state.bonusRoll; state.lastRoll.total = state.lastRoll.raw + state.lastRoll.mod + val;
+      state.bonusRoll = maneuverOpt
+        ? { sides, val, name: maneuverOpt.name, saveDc: maneuverOpt.saveDc || 0, saveStat: maneuverOpt.saveStat || '', effect: maneuverOpt.effect || '', resourceName: maneuverOpt.resourceName || '' }
+        : { sides, val };
+      state.armedManeuver = null;
+      state.lastRoll.bonus = state.bonusRoll; state.lastRoll.total = state.lastRoll.raw + state.lastRoll.mod + val;
       const atkEval = evaluateAttackOutcome(state.lastRoll);
       state.lastRoll.hit = atkEval.hit;
       state.lastRoll.isCrit = atkEval.isCrit;
       state.lastRoll.isFumble = atkEval.isFumble;
       state.lastRoll.targetAc = atkEval.targetAc;
 
-      const rollBtn = document.getElementById('btn-roll-bonus-die'), resSpan = document.getElementById('bonus-die-result'), card = document.getElementById('bonus-die-card');
-      if (rollBtn) { rollBtn.textContent = 'Re-roll'; rollBtn.classList.remove('hidden', 'animate-bonus-pop'); }
-      if (resSpan) { resSpan.textContent = `= +${val}`; resSpan.classList.remove('hidden'); }
-      if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-400/70 shadow-md';
+      if (maneuverOpt) {
+        renderManeuverCardsTray();
+        if (dieSubEl) dieSubEl.textContent = `${maneuverOpt.name} added +${val} (1d${sides})!`;
+      } else {
+        const rollBtn = document.getElementById('btn-roll-bonus-die'), resSpan = document.getElementById('bonus-die-result'), card = document.getElementById('bonus-die-card');
+        if (rollBtn) { rollBtn.textContent = 'Re-roll'; rollBtn.classList.remove('hidden', 'animate-bonus-pop'); }
+        if (resSpan) { resSpan.textContent = `= +${val}`; resSpan.classList.remove('hidden'); }
+        if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-400/70 shadow-md';
+      }
       showOutcomeBanner(state.lastRoll.raw, state.lastRoll.mod, state.lastRoll.total, state.bonusRoll, state.lastRoll.diceCount || 1);
 
       if (state.isAttackRoll && !state.chainedAttack) {
@@ -2503,9 +2624,9 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       document.getElementById('overlay-label').textContent = label;
       document.getElementById('overlay-subtitle').textContent = state.rollSubtitle;
       document.getElementById('multi-roll-strip').innerHTML = '';
-      hideOutcomeBanner(); highlightDieSelect(sides); updateRollMetaUI();
-      buildMultiDiePool(state.dieSides, state.diceCount, state.rollMode || 'normal');
-      setIdleDie(sides); rollOverlay.classList.remove('hidden');
+      hideOutcomeBanner(); highlightDieSelect(dmgSides); updateRollMetaUI();
+      buildMultiDiePool(dmgSides, effectiveCount, 'normal');
+      setIdleDie(dmgSides);
     }
 
     function flipOverlayToChainedDamage(attackRoll) {
@@ -2558,6 +2679,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       useRollBtn.disabled = true;
       useRollBtn.textContent = 'Submit Hit + Damage';
       hideOutcomeBanner(); highlightDieSelect(dmgSides); updateRollMetaUI();
+      renderManeuverCardsTray();
       buildMultiDiePool(dmgSides, effectiveCount, 'normal');
       setIdleDie(dmgSides);
     }
@@ -2727,12 +2849,21 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
     function finishRollOutcomeFlow(rawVal, total, count) {
       showOutcomeBanner(rawVal, state.modifier, total, null, count);
       useRollBtn.disabled = false;
+      if (state.armedManeuver) {
+        const armed = state.armedManeuver;
+        useRollBtn.textContent = state.isAttackRoll ? (state.lastRoll.hit ? 'Roll Damage →' : 'Send Miss') : (state.chainedAttack ? 'Submit Hit + Damage' : 'Use Roll');
+        applyBonusDieRoll(armed.sides, armed);
+        return;
+      }
+      renderManeuverCardsTray();
       if (state.isAttackRoll && !state.chainedAttack) {
         useRollBtn.textContent = state.lastRoll.hit ? 'Roll Damage →' : 'Send Miss';
         if (state.bonusDieSides > 0) {
           revealBonusDiePromptAfterRoll();
         } else if (state.lastRoll.hit) {
           scheduleAutoChainFlipToDamage();
+        } else if (getCharacterManeuverOptions('attack').length > 0) {
+          if (dieSubEl) dieSubEl.textContent = 'Missed! Tap "+1d8 Precision Attack" below to boost, or "Send Miss".';
         } else {
           maybeScheduleFastRoll();
         }
@@ -2868,11 +2999,16 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       if (!rollObj || !rollObj.bonus || !rollObj.bonus.val) return '';
       const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [];
       const lbl = String(rollObj.label || '').toLowerCase();
-      let res = resources.find((r) => (Number(r.cur) || 0) > 0 && (
-        (/inspiration|bardic/.test(lbl) && /inspiration/i.test(r.name))
-        || (/precision|maneuver|superiority/.test(lbl) && /superiority/i.test(r.name))
-        || (/guided|channel/.test(lbl) && /channel/i.test(r.name))
-      ));
+      let res = rollObj.bonus.resourceName
+        ? resources.find((r) => (Number(r.cur) || 0) > 0 && r.name.toLowerCase() === String(rollObj.bonus.resourceName).toLowerCase())
+        : null;
+      if (!res) {
+        res = resources.find((r) => (Number(r.cur) || 0) > 0 && (
+          (/inspiration|bardic/.test(lbl) && /inspiration/i.test(r.name))
+          || (/precision|maneuver|superiority/.test(lbl) && /superiority/i.test(r.name))
+          || (/guided|channel/.test(lbl) && /channel/i.test(r.name))
+        ));
+      }
       if (!res && rollObj.bonus.sides === 8) {
         res = resources.find((r) => (Number(r.cur) || 0) > 0 && /superiority/i.test(r.name));
       }
@@ -2888,7 +3024,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
     function closeRollModalAndResetChain() {
       cancelFastRollTimer();
       if (die3d.animId) cancelAnimationFrame(die3d.animId);
-      state.chainedAttack = null; state.dmgSpec = null;
+      state.chainedAttack = null; state.dmgSpec = null; state.armedManeuver = null;
       if (chainBannerEl) { chainBannerEl.classList.add('hidden'); chainBannerEl.textContent = ''; }
       useRollBtn.textContent = 'Use Roll';
       rollOverlay.classList.add('hidden');
@@ -3136,8 +3272,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
     function formatSingleRollSummary(r) {
       const sides = Number(r.sides) || 20, modVal = Number(r.mod) || 0, baseDie = Number(r.raw) || 0;
       const modStr = modVal !== 0 ? ` ${modVal >= 0 ? '+' : '-'} ${Math.abs(modVal)}` : '';
-      const bonusStr = r.bonus ? ` + 1d${r.bonus.sides} (${Number(r.bonus.val) || 0})` : '';
-      const poolStr = Array.isArray(r.rolls) && r.rolls.length > 1 ? ` · pool [${r.rolls.join(', ')}]` : '';
+      const bonusStr = r.bonus ? ` + 1d${r.bonus.sides}${r.bonus.name ? ` ${r.bonus.name}` : ''} (${Number(r.bonus.val) || 0})` : '';const poolStr = Array.isArray(r.rolls) && r.rolls.length > 1 ? ` · pool [${r.rolls.join(', ')}]` : '';
       const diceTag = (Number(r.diceCount) || 1) > 1 ? `${r.diceCount}d${sides} (${baseDie})` : `d${sides} (${baseDie})`;
       const dcVal = Number(r.dc) || 0;
       let outcomePart = '';
