@@ -44,9 +44,12 @@
 <body class="bg-canvas text-stone-100 font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200">
   <div id="app" class="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col max-w-6xl w-full mx-auto">
     <header class="sticky top-0 z-20 flex items-center justify-between gap-2 px-3 sm:px-4 py-3 bg-surface/95 backdrop-blur border-b border-stone-800">
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-2.5 min-w-0">
         <span class="h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0"></span>
-        <h1 id="app-title" class="font-display text-sm sm:text-base tracking-wider text-amber-400 font-bold truncate uppercase">SOLO CAMPAIGN</h1>
+        <div class="min-w-0">
+          <h1 id="app-title" class="font-display text-sm sm:text-base tracking-wider text-amber-400 font-bold truncate uppercase leading-tight">SOLO CAMPAIGN</h1>
+          <p id="app-subtitle" class="hidden text-[11px] text-stone-400 truncate"></p>
+        </div>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <button id="btn-cycle-model" type="button" title="Switch Gemini model" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700 text-amber-200 text-xs font-medium min-h-[38px] max-w-[140px] sm:max-w-[180px] truncate">
@@ -67,10 +70,11 @@
     <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-4 p-3 sm:p-4 pb-20 lg:pb-4 lg:overflow-hidden">
       <!-- PAGE 1: STORY -->
       <section id="view-story" class="page-view lg:flex lg:col-span-6 min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden">
-        <div class="px-4 py-3 border-b border-stone-800/80 flex items-center justify-between gap-2">
+        <div class="px-4 py-3 border-b border-stone-800/80 flex items-start justify-between gap-2">
           <div class="min-w-0">
             <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Current Scene</p>
             <h2 id="scene-location" class="font-display text-base text-stone-100 truncate">Opening Scene</h2>
+            <p id="scene-description" class="hidden font-serif italic text-xs text-stone-300/85 mt-1 leading-snug"></p>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <button id="btn-toggle-ooc" type="button" title="Talk to the DM out-of-character without advancing the game" class="text-[11px] px-2.5 py-1 rounded-full bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 transition">
@@ -658,6 +662,7 @@
       logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
       parsedChar: { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], details: [] },
       repoCharacters: [], repoAssets: [], repoImageFiles: [], assetCache: {}, activePortraitKey: '', activePortraitAsset: null,
+      campaignMeta: { tagline: '', sceneDesc: '', openingIntro: '' },
       files: { rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null }, character: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null } }
     };
 
@@ -903,7 +908,12 @@
     function renderStoryLogFromState() {
       const log = document.getElementById('story-log'); log.innerHTML = '';
       if (state.storyEntries.length === 0) {
-        log.innerHTML = `<article class="p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90"><p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">Dungeon Master</p><div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3"><p>Your campaign log is ready. Open <strong>Settings</strong> to connect a GitHub campaign repository and Gemini API key, or describe an opening scene below to begin in Local Mode.</p></div></article>`;
+        const intro = state.campaignMeta?.openingIntro || state.campaignMeta?.sceneDesc;
+        const firstName = String(state.characterName || 'Adventurer').split(/\s+/)[0];
+        const bodyHtml = intro
+          ? `${formatProseHtml(intro)}<p>What does ${escapeHtml(firstName)} do next?</p>`
+          : `<p>Your campaign log is ready. Open <strong>Settings</strong> to connect a GitHub campaign repository and Gemini API key, or describe an opening scene below to begin in Local Mode.</p>`;
+        log.innerHTML = `<article class="p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90"><p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">Dungeon Master</p><div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${bodyHtml}</div></article>`;
         return;
       }
       let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
@@ -1145,11 +1155,12 @@
           || imgs.find((f) => f.path.split('/').pop().toLowerCase() === hintBase);
       }
       if (!match && charPath) {
-        const fileStem = charPath.split('/').pop().replace(/\.md$/i, '').toLowerCase();
-        const nameStem = String(parsed?.name || '').trim().toLowerCase().replace(/\s+/g, '_');
+        const norm = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, '');
+        const fileStem = norm(charPath.split('/').pop().replace(/\.md$/i, ''));
+        const nameStem = norm(parsed?.name || '');
         match = imgs.find((f) => {
-          const imgStem = f.path.split('/').pop().replace(/\.[^.]+$/, '').toLowerCase();
-          return imgStem === fileStem || (nameStem && (imgStem === nameStem || imgStem === nameStem.replace(/_/g, '-')));
+          const imgStem = norm(f.path.split('/').pop().replace(/\.[^.]+$/, ''));
+          return imgStem === fileStem || (nameStem && imgStem === nameStem);
         });
       }
       if (!match) { hidePortrait(); return; }
@@ -1257,19 +1268,29 @@
     document.getElementById('btn-gold-plus').addEventListener('click', () => adjustCharacterStat('gold', 1));
 
     function parseCampaignTracker(campaignMd, storyMd) {
-      const combined = [campaignMd, storyMd].filter(Boolean).join('\n\n'); if (!combined.trim()) return { location: null, clocks: [], milestones: [] };
-      const location = extractStatValue(combined, 'Current\\s*Location|Location|Current\\s*Scene'), clocks = [], seenClocks = new Set();
+      const combined = [campaignMd, storyMd].filter(Boolean).join('\n\n'); if (!combined.trim()) return { location: null, tagline: '', sceneDesc: '', openingIntro: '', clocks: [], milestones: [] };
+      const location = extractStatValue(combined, 'Current\\s*Location|Location|Current\\s*Scene');
+      const tagline = extractStatValue(combined, 'Campaign\\s*Description|Campaign\\s*Subtitle|Tagline|Adventure\\s*Type|Summary|Premise') || '';
+      const sceneDesc = extractStatValue(combined, 'Scene\\s*Description|Current\\s*Scene\\s*Description|Location\\s*Description|Atmosphere|Setting') || '';
+      const introSec = combined.match(/#{2,3}\s*(?:Opening\s*(?:Scene|Intro|Introduction)|Introduction)\s*\n+([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      const openingIntro = extractStatValue(combined, 'Opening\\s*(?:Intro|Introduction|Scene)|Introduction|Intro') || (introSec ? introSec[1].replace(/^\s*[-*]\s*/gm, '').trim() : '');
+      const clocks = [], seenClocks = new Set();
       const addClock = (label, cur, max) => { const clean = label.replace(/[*_`]/g, '').replace(/[:\-–]+$/, '').trim(); if (!clean || max < 2 || max > 24 || cur < 0 || cur > max || /^(?:hp|hit points|ac|gold|slots|pact|level|turn|session|xp)$/i.test(clean)) return; const key = clean.toLowerCase(); if (!seenClocks.has(key)) { seenClocks.add(key); clocks.push({ label: clean, cur, max }); } };
       const clockSection = combined.match(/#{2,3}\s*[^\n]*Clocks?[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
       (clockSection ? clockSection[1] : combined).split('\n').forEach((rawLine) => { const line = rawLine.replace(/[*_`]/g, '').trim(); if (!line || /https?:\/\//i.test(line)) return; const tblM = line.match(/^\|\s*([^|]+?)\s*\|\s*(\d+)\s*\/\s*(\d+)\s*\|?/); if (tblM) { addClock(tblM[1], Number(tblM[2]), Number(tblM[3])); return; } const kvM = line.match(/^(?:[-*]\s*)?([^:[\]()|]{3,50}?)\s*(?::|\[|\()\s*(\d+)\s*(?:\/|of)\s*(\d+)\s*(?:\]|\))?/i); if (kvM) addClock(kvM[1], Number(kvM[2]), Number(kvM[3])); });
       const milestones = [], seenMilestones = new Set(), addMilestone = (status, text) => { const clean = text.replace(/[*_`]/g, '').trim(); if (clean && !seenMilestones.has(clean.toLowerCase())) { seenMilestones.add(clean.toLowerCase()); milestones.push({ status, text: clean }); } };
       const milestoneSection = combined.match(/#{2,3}\s*[^\n]*(?:Milestone|Quest|Objective|Mission|Goal|Arc)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
       (milestoneSection ? milestoneSection[1] : combined).split('\n').forEach((rawLine) => { const line = rawLine.trim(); if (!line) return; const tagM = line.match(/^(?:[-*]|\d+\.)?\s*\[(ACTIVE|UPCOMING|COMPLETED|DONE|FAILED|IN PROGRESS)\]\s*(.+)/i); if (tagM) { addMilestone(tagM[1].toUpperCase(), tagM[2]); return; } const chkM = line.match(/^(?:[-*]|\d+\.)?\s*\[([ xX])\]\s*(.+)/); if (chkM) { addMilestone(chkM[1].trim().toLowerCase() === 'x' ? 'COMPLETED' : 'ACTIVE', chkM[2]); return; } if (milestoneSection) { const bM = line.match(/^(?:[-*]|\d+\.)\s+(.+)/); if (bM && !/^\d+\s*\/\s*\d+$/.test(bM[1])) addMilestone('ACTIVE', bM[1]); } });
-      return { location, clocks: clocks.slice(0, 6), milestones: milestones.slice(0, 8) };
+      return { location, tagline, sceneDesc, openingIntro, clocks: clocks.slice(0, 6), milestones: milestones.slice(0, 8) };
     }
 
     function renderCampaignTrackerUI(parsed) {
+      state.campaignMeta = { tagline: parsed.tagline || '', sceneDesc: parsed.sceneDesc || '', openingIntro: parsed.openingIntro || '' };
+      const subEl = document.getElementById('app-subtitle'), descEl = document.getElementById('scene-description');
+      if (subEl) { subEl.textContent = state.campaignMeta.tagline; subEl.classList.toggle('hidden', !state.campaignMeta.tagline); }
+      if (descEl) { descEl.textContent = state.campaignMeta.sceneDesc; descEl.classList.toggle('hidden', !state.campaignMeta.sceneDesc); }
       if (parsed.location) document.getElementById('scene-location').textContent = parsed.location;
+      if (state.storyEntries.length === 0) renderStoryLogFromState();
       document.getElementById('clocks-box').innerHTML = parsed.clocks.length > 0 ? parsed.clocks.map((c) => `<div class="p-3 rounded-xl bg-surfaceAlt border border-stone-800"><div class="flex justify-between gap-2 mb-1.5"><span class="font-medium text-stone-200 truncate">${escapeHtml(c.label)}</span><span class="text-amber-400 font-semibold shrink-0">${c.cur} / ${c.max}</span></div><div class="h-2 rounded-full bg-canvas overflow-hidden"><div class="h-full bg-amber-500 rounded-full transition-all" style="width: ${Math.max(0, Math.min(100, Math.round((c.cur / c.max) * 100)))}%"></div></div></div>`).join('') : '<p class="text-stone-400">No clocks found in campaign files.</p>';
       document.getElementById('milestones-box').innerHTML = parsed.milestones.length > 0 ? `<p class="font-semibold text-stone-300">Milestones &amp; Quests</p>` + parsed.milestones.map((m, idx) => `<p class="${(m.status === 'COMPLETED' || m.status === 'DONE') ? 'text-emerald-400/80 line-through' : (m.status === 'ACTIVE' || m.status === 'IN PROGRESS') ? 'text-amber-300' : 'text-stone-400'}">${idx + 1}. [${escapeHtml(m.status)}] ${escapeHtml(m.text)}</p>`).join('') : '<p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">No milestones found in campaign files.</p>';
     }
@@ -1299,6 +1320,9 @@
     function resetLoadedFilesState() {
       state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
       state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = '';state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null;
+      state.campaignMeta = { tagline: '', sceneDesc: '', openingIntro: '' };
+      document.getElementById('app-subtitle')?.classList.add('hidden');
+      document.getElementById('scene-description')?.classList.add('hidden');
       document.getElementById('scene-location').textContent = 'Opening Scene';
       renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
       renderCampaignTrackerUI({ location: null, clocks: [], milestones: [] }); renderAssetsUI();
@@ -2009,12 +2033,12 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
           auto_roll: { type: 'OBJECT', properties: { trigger: { type: 'BOOLEAN' }, skill: { type: 'STRING' }, mod: { type: 'INTEGER' }, dc: { type: 'INTEGER' }, stakes: { type: 'STRING' } }, required: ['trigger', 'skill', 'mod', 'dc', 'stakes'] },
           combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'init_mod', 'atk_mod', 'dmg_dice', 'xp', 'status', 'intent'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] },
           combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'init_mod', 'atk_mod', 'dmg_dice', 'xp', 'status', 'intent'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } }, required: ['spawn_enemies', 'remove_enemies', 'apply_statuses'] },
-          location: { type: 'STRING' }, current_hp: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, current_gold: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' },
+          location: { type: 'STRING' }, scene_description: { type: 'STRING', description: '1 concise atmospheric sentence describing the current location shown in the scene header.' }, current_hp: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, current_gold: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' },
           resource_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, delta: { type: 'INTEGER' } }, required: ['name', 'delta'] } },
           inventory_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, delta: { type: 'INTEGER' } }, required: ['name', 'delta'] } },
           campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }
         },
-        required: ['player_beat', 'narrative', 'suggested_rolls', 'auto_roll', 'combat', 'combat_events', 'location', 'current_hp', 'hp_delta', 'current_gold', 'gold_delta', 'xp_delta', 'resource_updates', 'inventory_updates', 'campaign_note', 'story_note', 'character_note']
+        required: ['player_beat', 'narrative', 'suggested_rolls', 'auto_roll', 'combat', 'combat_events', 'location', 'scene_description', 'current_hp', 'hp_delta', 'current_gold', 'gold_delta', 'xp_delta', 'resource_updates', 'inventory_updates', 'campaign_note', 'story_note', 'character_note']
       };
 
       const currentUserText = `Player Action: ${actionText || 'Continue scene.'}\n${rollLine}${hpStatusLine ? `\n${hpStatusLine}` : ''}`;
@@ -2128,10 +2152,10 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
     function applySingleFileUpdate(key, dmResult, cfg, rollObj = null, engineSummary = null) {
       let changed = false;
       if (key === 'campaign') {
-        const nextLocation = (dmResult.location || '').trim();
+        const nextLocation = (dmResult.location || '').trim(), nextSceneDesc = (dmResult.scene_description || '').trim();
         if (nextLocation && nextLocation !== document.getElementById('scene-location').textContent.trim()) { document.getElementById('scene-location').textContent = nextLocation; if (state.files.campaign.content) { const u = replaceStatInMarkdown(state.files.campaign.content, 'Current\\s*Location|Location|Current\\s*Scene', nextLocation); if (u !== state.files.campaign.content) { state.files.campaign.content = u; changed = true; } } }
-        const campaignNote = (dmResult.campaign_note || '').trim(); if (campaignNote && campaignNote.toLowerCase() !== 'none' && state.files.campaign.path) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${campaignNote}\n`; changed = true; }
-      } else if (key === 'story') {
+        if (nextSceneDesc) { state.campaignMeta.sceneDesc = nextSceneDesc; const descEl = document.getElementById('scene-description'); if (descEl) { descEl.textContent = nextSceneDesc; descEl.classList.remove('hidden'); } if (state.files.campaign.content) { const uD = replaceStatInMarkdown(state.files.campaign.content, 'Scene\\s*Description|Current\\s*Scene\\s*Description|Location\\s*Description|Atmosphere|Setting', nextSceneDesc); if (uD !== state.files.campaign.content) { state.files.campaign.content = uD; changed = true; } } } 
+        else if (key === 'story') {
         const storyNote = (dmResult.story_note || '').trim(); if (storyNote && storyNote.toLowerCase() !== 'none' && state.files.story.path) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${storyNote}\n`; changed = true; }
       } else if (key === 'character') {
         const engineDelta = Number(engineSummary?.enginePlayerHpDelta) || 0, engineXp = Number(engineSummary?.engineKillXp) || 0;
