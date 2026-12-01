@@ -73,6 +73,9 @@
             <h2 id="scene-location" class="font-display text-base text-stone-100 truncate">Opening Scene</h2>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <button id="btn-toggle-ooc" type="button" title="Talk to the DM out-of-character without advancing the game" class="text-[11px] px-2.5 py-1 rounded-full bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 transition">
+              OOC
+            </button>
             <button id="btn-clear-log" type="button" title="Clear log or restart campaign" class="text-[11px] px-2.5 py-1 rounded-full bg-surfaceAlt hover:bg-stone-700 text-stone-300 border border-stone-700 transition">
               Clear
             </button>
@@ -80,7 +83,6 @@
               Local Mode
             </span>
           </div>
-        </div>
 
         <div id="initiative-window" class="hidden bg-amber-950/25 border-b border-amber-500/35 text-xs">
           <button id="btn-toggle-initiative" type="button" aria-expanded="true" class="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-amber-500/10 transition">
@@ -110,8 +112,11 @@
         <div id="story-log" class="flex-1 min-h-0 p-4 space-y-4 overflow-y-auto"></div>
 
         <form id="action-form" class="shrink-0 p-3 sm:p-3.5 border-t border-stone-800 bg-surface space-y-2">
-          <div id="pending-roll-pill" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200">
-            <span id="pending-roll-text"></span>
+          <div id="ooc-mode-banner" class="hidden items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/45 text-xs text-sky-200">
+            <span><strong>OOC Mode Active</strong> — Questions won't advance turns or change stats.</span>
+            <button id="btn-exit-ooc" type="button" class="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold shrink-0">Return to Game</button>
+          </div>
+          <div id="pending-roll-pill" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200"> <span id="pending-roll-text"></span>
             <button id="btn-clear-roll" type="button" class="text-amber-300 hover:text-white ml-2">Clear</button>
           </div>
           <div class="flex gap-2">
@@ -322,28 +327,26 @@
           <button type="button" data-die="20" class="die-select py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-semibold">d20</button>
         </div>
 
-        <div class="flex flex-wrap items-center justify-center gap-2">
-        <div id="roll-bonus-card" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-500/50 shadow-md">
-          <span id="bonus-card-val" class="font-display text-sm font-bold text-amber-300">+0</span>
-          <span class="h-4 w-px bg-amber-500/30"></span>
-          <span id="bonus-card-label" class="text-[11px] text-stone-200 font-medium">Roll Modifier</span>
-        </div>
-
-        <div id="maneuver-cards-tray" class="contents"></div>
-
-        <div id="bonus-die-card" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md">
-          <select id="bonus-die-select" aria-label="Add other bonus die" title="Add outside buff die (Bless, Guidance, Bardic Inspiration, etc.)" class="bg-transparent text-stone-300 font-display text-[11px] font-semibold focus:outline-none cursor-pointer">
-            <option value="0" class="bg-surface text-stone-300">+Other</option>
-            <option value="4" class="bg-surface text-amber-200">+1d4</option>
-            <option value="6" class="bg-surface text-amber-200">+1d6</option>
-            <option value="8" class="bg-surface text-amber-200">+1d8</option>
-            <option value="10" class="bg-surface text-amber-200">+1d10</option>
-            <option value="12" class="bg-surface text-amber-200">+1d12</option>
-          </select>
-          <button id="btn-roll-bonus-die" type="button" class="hidden px-2 py-0.5 rounded-md bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-semibold">Roll</button>
-          <span id="bonus-die-result" class="hidden text-xs font-bold text-emerald-300"></span>
-        </div>
-      </div>
+        <div class="flex flex-wrap items-center justify-between gap-1">
+          <div class="flex items-center gap-1">
+            <button type="button" data-roll-mode="normal" class="mode-select px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-medium">Norm</button>
+            <button type="button" data-roll-mode="advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Adv</button>
+            <button type="button" data-roll-mode="disadvantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Dis</button>
+            <button type="button" data-roll-mode="super_advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">3d20</button>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
+              <button id="btn-count-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
+              <span id="roll-count-value" class="min-w-[18px] text-stone-200 font-semibold">1d</span>
+              <button id="btn-count-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+            </div>
+            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
+              <span class="text-stone-400">Mod</span>
+              <button id="btn-mod-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
+              <span id="roll-mod-value" class="min-w-[20px] text-amber-300 font-semibold">+0</span>
+              <button id="btn-mod-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -375,9 +378,11 @@
           <span id="bonus-card-label" class="text-[11px] text-stone-200 font-medium">Roll Modifier</span>
         </div>
 
+        <div id="maneuver-cards-tray" class="contents"></div>
+
         <div id="bonus-die-card" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md">
-          <select id="bonus-die-select" aria-label="Add bonus die" title="Add extra die (Precision Attack, Guidance, Bardic Inspiration, etc.)" class="bg-transparent text-amber-300 font-display text-xs font-bold focus:outline-none cursor-pointer">
-            <option value="0" class="bg-surface text-stone-300">+Bonus Die</option>
+          <select id="bonus-die-select" aria-label="Add other bonus die" title="Add outside buff die (Bless, Guidance, Bardic Inspiration, etc.)" class="bg-transparent text-stone-300 font-display text-[11px] font-semibold focus:outline-none cursor-pointer">
+            <option value="0" class="bg-surface text-stone-300">+Other</option>
             <option value="4" class="bg-surface text-amber-200">+1d4</option>
             <option value="6" class="bg-surface text-amber-200">+1d6</option>
             <option value="8" class="bg-surface text-amber-200">+1d8</option>
@@ -646,7 +651,7 @@
       skillLabel: 'd20 Check', rollDisplayName: 'd20 Roll', rollSubtitle: 'Ability Check', rollMode: 'normal',
       lastRoll: null, rollPool: null, bonusDieSides: 0, bonusRoll: null, pendingRoll: null, fastRollTimer: null,
       chainedAttack: null, dmgSpec: null, armedManeuver: null,
-      fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, wakeLock: null,
+      fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, wakeLock: null, oocMode: false, oocHistory: [],
       characterName: 'Player', concentrationSpell: '', deathSaves: { successes: 0, failures: 0 },
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
       logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
@@ -700,6 +705,32 @@
       const sr = document.getElementById('btn-short-rest'), lr = document.getElementById('btn-long-rest');
       if (sr) sr.disabled = inCombat;
       if (lr) lr.disabled = inCombat;
+    }
+
+    function syncOocModeUI() {
+      const on = Boolean(state.oocMode);
+      const btn = document.getElementById('btn-toggle-ooc'), banner = document.getElementById('ooc-mode-banner'), input = document.getElementById('action-input'), sendBtn = document.getElementById('btn-send-turn');
+      if (btn) {
+        btn.textContent = on ? 'OOC: ON' : 'OOC';
+        btn.className = on
+          ? 'text-[11px] px-2.5 py-1 rounded-full bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/60 font-semibold transition'
+          : 'text-[11px] px-2.5 py-1 rounded-full bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 transition';
+      }
+      if (banner) { banner.classList.toggle('hidden', !on); banner.classList.toggle('flex', on); }
+      if (input) input.placeholder = on ? 'Ask the DM an OOC question (rules, tactics, lore)...' : (state.characterName && state.characterName !== 'Active Character' ? `What does ${state.characterName.split(/\s+/)[0]} do next?` : 'What do you do next?');
+      if (sendBtn) {
+        sendBtn.textContent = on ? 'Ask DM' : 'Send';
+        sendBtn.className = on
+          ? 'px-4 min-h-[46px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition'
+          : 'px-4 min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition';
+      }
+    }
+
+    function setOocMode(enabled) {
+      state.oocMode = Boolean(enabled);
+      syncOocModeUI();
+      saveCampaignMemory();
+      if (state.oocMode) document.getElementById('action-input')?.focus();
     }
 
     function renderInitiativeWindowUI() {
@@ -787,8 +818,10 @@
         state.combatState = meta.combatState || null; state.initiativeBoard = Array.isArray(meta.initiativeBoard) ? meta.initiativeBoard : [];
         state.concentrationSpell = String(meta.concentrationSpell || '');
         state.deathSaves = meta.deathSaves && typeof meta.deathSaves === 'object' ? { successes: Math.max(0, Math.min(3, Number(meta.deathSaves.successes) || 0)), failures: Math.max(0, Math.min(3, Number(meta.deathSaves.failures) || 0)) } : { successes: 0, failures: 0 };
-      } catch (_) { state.logUpdatedAt = 0; state.logClearedAt = 0; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; }
-      state.lastFailedRequest = null; renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStoryLogFromState();
+        state.oocMode = Boolean(meta.oocMode);
+        state.oocHistory = Array.isArray(meta.oocHistory) ? meta.oocHistory : [];
+      } catch (_) { state.logUpdatedAt = 0; state.logClearedAt = 0; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; }
+      state.lastFailedRequest = null; renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); syncOocModeUI(); renderStoryLogFromState();
     }
 
     function saveCampaignMemory(profileId) {
@@ -796,7 +829,7 @@
       try {
         localStorage.setItem(LOG_STORAGE_PREFIX + pid, JSON.stringify(state.storyEntries.slice(-MAX_LOG_ENTRIES)));
         localStorage.setItem(HISTORY_STORAGE_PREFIX + pid, JSON.stringify(state.turnHistory.slice(-MAX_GEMINI_TURNS)));
-        localStorage.setItem(META_STORAGE_PREFIX + pid, JSON.stringify({ updatedAt: state.logUpdatedAt, clearedAt: state.logClearedAt, combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', deathSaves: state.deathSaves || { successes: 0, failures: 0 } }));
+        localStorage.setItem(META_STORAGE_PREFIX + pid, JSON.stringify({ updatedAt: state.logUpdatedAt, clearedAt: state.logClearedAt, combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', deathSaves: state.deathSaves || { successes: 0, failures: 0 }, oocMode: Boolean(state.oocMode), oocHistory: (state.oocHistory || []).slice(-6) }));
       } catch (_) {}
     }
 
@@ -850,6 +883,9 @@
         const beatHtml = cleanBeat ? `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-2.5 mb-3 pb-3 border-b border-stone-800/80">${formatProseHtml(cleanBeat)}</div>` : '';
         el.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">${escapeHtml(entry.label || 'Dungeon Master')}</p>${rollHeaderHtml}${beatHtml}<div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
         if (attachSuggested && Array.isArray(entry.suggestedRolls) && entry.suggestedRolls.length > 0) renderSuggestedButtons(el, entry.suggestedRolls, false);
+      } else if (entry.type === 'ooc') {
+        el.className = 'p-4 rounded-xl bg-sky-950/25 border border-sky-400/40 space-y-2.5';
+        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>`;
       } else if (entry.type === 'system') {
         el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-xs space-y-2';
         const toneClass = entry.tone === 'error' ? 'text-rose-300' : entry.tone === 'success' ? 'text-emerald-300' : entry.tone === 'warn' ? 'text-amber-300' : 'text-amber-200';
@@ -2017,6 +2053,58 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       throw new Error(`All models unavailable (${failures.join(' | ')})`);
     }
 
+    async function callGeminiOOC(cfg, questionText) {
+      const recentInGame = state.storyEntries.filter((e) => e.type === 'dm' || e.type === 'system').slice(-4).map((e) => e.type === 'dm' ? `[DM]: ${e.rollSummary ? `(${e.rollSummary}) ` : ''}${e.playerBeat || ''} ${e.narrative || ''}`.slice(0, 700) : `[SYS]: ${e.text}`).join('\n\n');
+      const combatInfo = state.combatState?.active ? `ACTIVE COMBAT (Round ${state.combatState.round}, Turn: ${state.combatState.current_turn}) | Enemies: ${JSON.stringify(state.combatState.enemies || [])} | Economy: ${JSON.stringify(state.combatState.economy || {})}` : 'Not in combat (Story Mode)';
+      const systemPrompt = `You are the Dungeon Master speaking OUT OF CHARACTER (OOC) with the player of "${cfg.campaignName}".
+Answer their question clearly, helpfully, and directly (about rules, D&D 5e mechanics, tactics, lore, or what just happened).
+IMPORTANT:
+- Do NOT advance the story, narrate a turn, roll dice, or change HP/XP/combat/inventory.
+- Keep your answer concise and practical (1-3 short paragraphs or bullet points).
+
+=== CURRENT GAME SNAPSHOT (READ-ONLY) ===
+Location: ${document.getElementById('scene-location')?.textContent || 'Unknown'}
+Combat State: ${combatInfo}
+Character HP: ${state.parsedChar?.hp}/${state.parsedChar?.maxHp} | AC: ${state.parsedChar?.ac} | Gold: ${state.parsedChar?.gold} ${state.parsedChar?.currencyUnit}
+Resources: ${JSON.stringify(state.parsedChar?.resources || [])}
+Inventory: ${JSON.stringify(state.parsedChar?.inventory || [])}
+
+=== RECENT LOG ===
+${recentInGame || 'Opening scene.'}
+
+=== CAMPAIGN RULES & SHEET ===
+${state.files.rules.content || 'Standard D&D 5e solo rules.'}
+
+${trimMarkdownNotes(state.files.character.content, 6)}
+${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
+
+      const schema = { type: 'OBJECT', properties: { answer: { type: 'STRING' } }, required: ['answer'] };
+      const contents = [];
+      (state.oocHistory || []).slice(-4).forEach((t) => { if (t?.q && t?.a) { contents.push({ role: 'user', parts: [{ text: t.q }] }); contents.push({ role: 'model', parts: [{ text: JSON.stringify({ answer: t.a }) }] }); } });
+      contents.push({ role: 'user', parts: [{ text: `OOC Question: ${questionText}` }] });
+
+      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)], failures = [];
+      for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+        const activeModel = candidateModels[mIdx], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
+        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt }] }, contents, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.5 } });
+        try {
+          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 45000);
+          if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
+          if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
+          const data = await res.json(), parsed = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          const answer = String(parsed.answer || '').trim() || 'No response received.';
+          state.oocHistory.push({ q: questionText, a: answer });
+          if (state.oocHistory.length > 6) state.oocHistory = state.oocHistory.slice(-6);
+          saveCampaignMemory(cfg.profileId);
+          return answer;
+        } catch (err) {
+          if (mIdx + 1 >= candidateModels.length) throw err;
+          failures.push(err.message);
+        }
+      }
+      throw new Error(`All models unavailable (${failures.join(' | ')})`);
+    }
+
     function resolveNextHp(dmResult, baseHp, maxHp, playerName, rollObj = null, engineSummary = null) {
       if (baseHp === null || maxHp === null) return null;
       const engineDelta = Number(engineSummary?.enginePlayerHpDelta) || 0, hpDelta = Number(dmResult.hp_delta) || 0, curHp = typeof dmResult.current_hp === 'number' ? dmResult.current_hp : -1;
@@ -2475,29 +2563,8 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       }
       banner.className = `mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide ${styleClass}`;
       banner.textContent = `${mathText}${verdict}`; banner.classList.remove('hidden');
-    }
-
-    function resetBonusDieUI() {
-      state.bonusDieSides = 0; state.bonusRoll = null;
-      const sel = document.getElementById('bonus-die-select'), rollBtn = document.getElementById('btn-roll-bonus-die'), resSpan = document.getElementById('bonus-die-result'), card = document.getElementById('bonus-die-card');
-      if (sel) sel.value = '0'; if (rollBtn) { rollBtn.classList.add('hidden'); rollBtn.classList.remove('animate-bonus-pop'); }
-      if (resSpan) { resSpan.classList.add('hidden'); resSpan.textContent = ''; }
-      if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md';
-    }
-
-    function revealBonusDiePromptAfterRoll() {
-      if (state.bonusDieSides <= 0 || !state.lastRoll) return;
-      const rollBtn = document.getElementById('btn-roll-bonus-die'), card = document.getElementById('bonus-die-card');
-      if (rollBtn) {
-        rollBtn.textContent = `Roll d${state.bonusDieSides}`;
-        rollBtn.classList.remove('hidden', 'animate-bonus-pop');
-        void rollBtn.offsetWidth;
-        rollBtn.classList.add('animate-bonus-pop');
-      }
-      if (card) card.className = 'flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border-2 border-amber-400 shadow-lg shadow-amber-500/20';
-      if (dieSubEl) dieSubEl.textContent = `See your roll! Tap "Roll d${state.bonusDieSides}" only if you want to boost it.`;
-    }
-
+    } 
+    
     function resetBonusDieUI() {
       state.bonusDieSides = 0; state.bonusRoll = null; state.armedManeuver = null;
       const sel = document.getElementById('bonus-die-select'), rollBtn = document.getElementById('btn-roll-bonus-die'), resSpan = document.getElementById('bonus-die-result'), card = document.getElementById('bonus-die-card');
@@ -2624,9 +2691,10 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
       document.getElementById('overlay-label').textContent = label;
       document.getElementById('overlay-subtitle').textContent = state.rollSubtitle;
       document.getElementById('multi-roll-strip').innerHTML = '';
-      hideOutcomeBanner(); highlightDieSelect(dmgSides); updateRollMetaUI();
-      buildMultiDiePool(dmgSides, effectiveCount, 'normal');
-      setIdleDie(dmgSides);
+      hideOutcomeBanner(); highlightDieSelect(sides); updateRollMetaUI();
+      renderManeuverCardsTray();
+      buildMultiDiePool(state.dieSides, state.diceCount, state.rollMode || 'normal');
+      setIdleDie(sides); rollOverlay.classList.remove('hidden');
     }
 
     function flipOverlayToChainedDamage(attackRoll) {
