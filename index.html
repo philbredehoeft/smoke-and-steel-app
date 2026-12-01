@@ -868,7 +868,8 @@
         return;
       }
       let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
-      state.storyEntries.forEach((entry, idx) => { if (!(entry.type === 'player' && entry.rollBadge)) log.appendChild(buildEntryElement(entry, idx === lastDmIdx)); });
+      const hidePlayerCards = Boolean(getConfig().geminiKey);
+      state.storyEntries.forEach((entry, idx) => { if (!(hidePlayerCards && entry.type === 'player')) log.appendChild(buildEntryElement(entry, idx === lastDmIdx)); });
       log.scrollTop = log.scrollHeight;
     }
 
@@ -876,7 +877,7 @@
       if (state.storyEntries.length === 0) document.getElementById('story-log').innerHTML = '';
       state.storyEntries.push(entry); if (state.storyEntries.length > MAX_LOG_ENTRIES) state.storyEntries = state.storyEntries.slice(-MAX_LOG_ENTRIES);
       if (entry.type === 'player' || entry.type === 'dm') state.logUpdatedAt = Date.now();
-      saveCampaignMemory(); if (entry.type === 'player' && entry.rollBadge) return;
+      saveCampaignMemory(); if (entry.type === 'player' && getConfig().geminiKey) return;
       const log = document.getElementById('story-log'), cardEl = buildEntryElement(entry, true); log.appendChild(cardEl);
       if (scrollToTopOfCard) log.scrollTo({ top: Math.max(0, cardEl.offsetTop - log.offsetTop - 8), behavior: 'smooth' }); else log.scrollTop = log.scrollHeight;
     }
