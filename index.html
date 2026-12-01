@@ -2052,6 +2052,9 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         });
       }
 
+    return cleaned.slice(0, 3);
+    }
+
     async function callGeminiDM(cfg, actionText, rollObj, engineSummary = null) {
       let rollLine = 'Dice Roll: None';
       if (rollObj) {
