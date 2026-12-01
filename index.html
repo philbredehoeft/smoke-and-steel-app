@@ -1361,6 +1361,7 @@
       }
       ensureCharacterBaseline(cfg.profileId, state.files.character.path, state.files.character.content);
       renderCharacterUI(parsedChar); renderCharacterSwitcher(); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content)); renderAssetsUI();
+      const hydrated = hydrateFromSessionLogMarkdown(state.files.sessionLog.content); if (!hydrated && state.storyEntries.length === 0 && !state.logClearedAt) buildRecapFromMarkdownFiles();
     }
 
     function cleanFallbackMarkdownReset(md, type) {
