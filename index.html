@@ -648,8 +648,25 @@
       const store = loadStore(), prof = getActiveProfile(store);
       return { profileId: prof.id, campaignName: (prof.name || 'Solo Campaign').trim(), geminiKey: (store.geminiKey || '').trim(), geminiModel: (store.geminiModel || 'gemini-3.8-flash').trim(), thinkingLevel: store.thinkingLevel || 'auto', ghOwner: (prof.ghOwner || '').trim(), ghRepo: (prof.ghRepo || '').trim(), ghBranch: (prof.ghBranch || 'main').trim() || 'main', ghToken: (prof.ghToken || '').trim(), rulesPath: (prof.rulesPath || '').trim(), campaignPath: (prof.campaignPath || '').trim(), storyPath: (prof.storyPath || '').trim(), charPath: (prof.charPath || '').trim(), sessionLogPath: (prof.sessionLogPath || '').trim(), assetsDir: (prof.assetsDir || '').trim() };
     }
-    function saveBaselineSnapshot(profileId, filesObj) { if (!profileId || !filesObj) return; try { localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify({ savedAt: Date.now(), campaign: filesObj.campaign?.content || '', story: filesObj.story?.content || '', character: filesObj.character?.content || '' })); } catch (_) {} }
     function loadBaselineSnapshot(profileId) { if (!profileId) return null; try { const r = localStorage.getItem(BASELINE_STORAGE_PREFIX + profileId); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
+    function saveBaselineSnapshot(profileId, filesObj) {
+      if (!profileId || !filesObj) return;
+      try {
+        const prev = loadBaselineSnapshot(profileId) || {};
+        const chars = { ...(prev.characters || {}) };
+        if (filesObj.character?.path && filesObj.character?.content) chars[filesObj.character.path] = filesObj.character.content;
+        localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify({ savedAt: Date.now(), campaign: filesObj.campaign?.content || '', story: filesObj.story?.content || '', characterPath: filesObj.character?.path || '', characters: chars }));
+      } catch (_) {}
+    }
+    function ensureCharacterBaseline(profileId, charPath, charContent) {
+      if (!profileId || !charPath || !charContent) return;
+      try {
+        const prev = loadBaselineSnapshot(profileId);
+        if (!prev) return;
+        const chars = { ...(prev.characters || {}) };
+        if (!chars[charPath]) { chars[charPath] = charContent; prev.characters = chars; localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify(prev)); }
+      } catch (_) {}
+    }
 
     const state = {
       activePage: 'story', dieSides: 20, diceCount: 1, modifier: 0, dc: 0, isAttackRoll: false, isCritDamageOverlay: false,
@@ -907,14 +924,16 @@
 
     function renderStoryLogFromState() {
       const log = document.getElementById('story-log'); log.innerHTML = '';
-      if (state.storyEntries.length === 0) {
+      const hasDmStory = state.storyEntries.some((e) => e.type === 'dm');
+      if (!hasDmStory) {
         const intro = state.campaignMeta?.openingIntro || state.campaignMeta?.sceneDesc;
         const firstName = String(state.characterName || 'Adventurer').split(/\s+/)[0];
+        const hasKey = Boolean(getConfig().geminiKey);
         const bodyHtml = intro
           ? `${formatProseHtml(intro)}<p>What does ${escapeHtml(firstName)} do next?</p>`
-          : `<p>Your campaign log is ready. Open <strong>Settings</strong> to connect a GitHub campaign repository and Gemini API key, or describe an opening scene below to begin in Local Mode.</p>`;
-        log.innerHTML = `<article class="p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90"><p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">Dungeon Master</p><div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${bodyHtml}</div></article>`;
-        return;
+          : `<p>Your campaign log is ready. ${hasKey ? 'Click below to have the Dungeon Master set the opening scene, or type your first action.' : 'Open <strong>Settings</strong> to connect a GitHub campaign repository and Gemini API key, or describe an opening scene below.'}</p>`;
+        const beginBtnHtml = hasKey ? `<div class="mt-3 pt-3 border-t border-stone-800/80"><button type="button" class="begin-scene-btn w-full py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs sm:text-sm font-semibold transition">Generate DM Opening Scene</button></div>` : '';
+        log.innerHTML = `<article class="p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90"><p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">Dungeon Master</p><div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${bodyHtml}</div>${beginBtnHtml}</article>`;
       }
       let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
       const hidePlayerCards = Boolean(getConfig().geminiKey);
@@ -923,7 +942,7 @@
     }
 
     function pushStoryEntry(entry, scrollToTopOfCard = false) {
-      if (state.storyEntries.length === 0) document.getElementById('story-log').innerHTML = '';
+      if (entry.type !== 'system' && !state.storyEntries.some((e) => e.type === 'dm')) document.getElementById('story-log').innerHTML = '';
       state.storyEntries.push(entry); if (state.storyEntries.length > MAX_LOG_ENTRIES) state.storyEntries = state.storyEntries.slice(-MAX_LOG_ENTRIES);
       if (entry.type === 'player' || entry.type === 'dm') state.logUpdatedAt = Date.now();
       saveCampaignMemory(); if (entry.type === 'player' && getConfig().geminiKey) return;
@@ -1315,7 +1334,31 @@
 
     document.getElementById('assets-box').addEventListener('click', (e) => { const btn = e.target.closest('.asset-item'); if (btn && state.repoAssets[Number(btn.dataset.assetIdx)]) openAssetModal(state.repoAssets[Number(btn.dataset.assetIdx)]); });
     document.getElementById('btn-close-asset').addEventListener('click', () => document.getElementById('asset-modal').classList.add('hidden'));
-    document.getElementById('char-switcher').addEventListener('change', async (e) => { const nextPath = e.target.value; if (!nextPath) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge(); await beginBusyState('Switching Character...', `Loading ${nextPath}`); try { const fileData = await ghGetFile(getConfig(), nextPath); state.files.character = { path: nextPath, content: fileData.content, sha: fileData.sha }; renderCharacterUI(parseCharacterMarkdown(fileData.content)); renderCharacterSwitcher(); appendSystemMessage(`Switched active character to ${state.characterName}.`, 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } });
+    document.getElementById('char-switcher').addEventListener('change', async (e) => { const nextPath = e.target.value; if (!nextPath) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge(); await beginBusyState('Switching Character...', `Loading ${nextPath}`); try { 
+      
+      async function restartCampaignFromCheckpoint() {
+      const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId), charPath = state.files.character.path;
+      if (baseline && (baseline.campaign || baseline.story)) {
+        if (state.files.campaign.path && baseline.campaign) state.files.campaign.content = baseline.campaign;
+        if (state.files.story.path && baseline.story) state.files.story.content = baseline.story;
+      } else {
+        if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
+        if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story');
+      }
+      const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
+      if (charPath && savedCharMd) state.files.character.content = savedCharMd;
+      else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
+
+      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
+      renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content)); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
+      if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+        const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
+        if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
+        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage(baseline ? 'Campaign restarted from your saved Start Checkpoint on GitHub!' : 'Campaign reset to starting HP, Resources, Clocks, and Milestones on GitHub!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
+      }
+      if (cfg.geminiKey) await generateOpeningSceneFromDM();
+    }
+    } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } });
 
     function resetLoadedFilesState() {
       state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
@@ -3349,6 +3392,7 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
         if (!loadBaselineSnapshot(cfg.profileId) && (state.files.campaign.content || state.files.story.content || state.files.character.content)) saveBaselineSnapshot(cfg.profileId, state.files);
         appendSystemMessage(`Synced campaign files from ${cfg.ghOwner}/${cfg.ghRepo}.`, 'success');
       } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+      if (cfg.geminiKey && !state.storyEntries.some((e) => e.type === 'dm')) await generateOpeningSceneFromDM();
     }
 
     document.getElementById('btn-save-settings').addEventListener('click', async () => {
@@ -3383,6 +3427,47 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
 
     document.getElementById('btn-toggle-ooc')?.addEventListener('click', () => setOocMode(!state.oocMode));
     document.getElementById('btn-exit-ooc')?.addEventListener('click', () => setOocMode(false));
+
+    async function generateOpeningSceneFromDM() {
+      const cfg = getConfig();
+      if (!cfg.geminiKey || state.busyOpening) return;
+      state.busyOpening = true;
+      const sendBtn = document.getElementById('btn-send-turn');
+      if (sendBtn) sendBtn.disabled = true;
+      await beginBusyState('Setting the Opening Scene...', `Consulting ${cfg.geminiModel}`);
+      try {
+        const hasRepo = Boolean(cfg.ghToken && cfg.ghOwner && cfg.ghRepo);
+        if (hasRepo) await ensureEnemyCardsLoaded(cfg);
+        const charName = state.characterName && state.characterName !== 'Active Character' ? state.characterName : 'the adventurer';
+        const charSub = state.parsedChar?.subtitle ? ` (${state.parsedChar.subtitle})` : '';
+        const openingPrompt = `[SYSTEM OPENING SCENE — DO NOT ECHO THIS INSTRUCTION]: Write 1–2 vivid, atmospheric paragraphs introducing where ${charName}${charSub} currently finds themselves at the start of "${cfg.campaignName}" (${document.getElementById('scene-location')?.textContent || 'Opening Scene'}). Set "player_beat" to "" (empty string). Do NOT start combat or change HP/Gold/XP yet ("combat.active": false, "hp_delta": 0, "gold_delta": 0, "xp_delta": 0), and give 2–3 initial "suggested_rolls" options to begin.`;
+        const dmResult = await callGeminiDM(cfg, openingPrompt, null, null);
+        state.combatState = null; state.initiativeBoard = []; renderCombatTrackerUI();
+        dmResult.player_beat = '';
+        dmResult.hp_delta = 0; dmResult.current_hp = -1; dmResult.gold_delta = 0; dmResult.current_gold = -1; dmResult.xp_delta = 0;
+        const safeSuggestions = sanitizeSuggestedRolls(dmResult.suggested_rolls, '');
+        if ((dmResult.scene_description || '').trim()) {
+          state.campaignMeta.sceneDesc = dmResult.scene_description.trim();
+          const descEl = document.getElementById('scene-description');
+          if (descEl) { descEl.textContent = state.campaignMeta.sceneDesc; descEl.classList.remove('hidden'); }
+        }
+        state.lastFailedRequest = null;
+        pushStoryEntry({
+          type: 'dm', label: 'Dungeon Master', rollSummary: '', actionNote: '', playerBeat: '',
+          narrative: buildStructuredDmProse(dmResult, 0), suggestedRolls: safeSuggestions,
+        }, true);
+        if (hasRepo && state.files.sessionLog.path) {
+          state.files.sessionLog.content = buildSessionLogMarkdown(cfg);
+          persistMarkdownToGitHub(cfg, new Set(['sessionLog']), dmResult, null, null).catch(() => {});
+        }
+      } catch (err) {
+        appendSystemMessage(`Could not generate opening scene: ${err.message}`, 'warn');
+      } finally {
+        state.busyOpening = false;
+        if (sendBtn) sendBtn.disabled = false;
+        await endBusyState();
+      }
+    }
 
     async function executeOocQuestion(questionText) {
       const cfg = getConfig(), cleanQ = String(questionText || '').trim();
@@ -3496,6 +3581,7 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
     }
 
     document.getElementById('story-log').addEventListener('click', (e) => {
+      if (e.target.closest('.begin-scene-btn')) { generateOpeningSceneFromDM(); return; }
       const btn = e.target.closest('.retry-turn-btn');
       if (!btn || !state.lastFailedRequest) return;
       const saved = { ...state.lastFailedRequest };
@@ -3523,6 +3609,7 @@ ${state.enemyCardsMarkdown ? `\n${state.enemyCardsMarkdown}` : ''}`;
         try {
           await loadCampaignFromGitHub();
           if (!loadBaselineSnapshot(cfg.profileId) && (state.files.campaign.content || state.files.story.content || state.files.character.content)) saveBaselineSnapshot(cfg.profileId, state.files);
+          if (cfg.geminiKey && !state.storyEntries.some((e) => e.type === 'dm')) await generateOpeningSceneFromDM();
         } catch (err) { appendSystemMessage(`Auto-sync skipped: ${err.message}`, 'warn'); }
       }
     })();
