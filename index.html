@@ -135,10 +135,15 @@
       <!-- PAGE 2: CHARACTER(S) -->
       <section id="view-character" class="page-view hidden lg:flex lg:col-span-3 min-h-0 flex-col bg-surface rounded-2xl border border-stone-800 p-4 space-y-3 overflow-y-auto">
         <div class="border-b border-stone-800 pb-3 space-y-2">
-          <div>
-            <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
-            <h2 id="char-name" class="font-display text-lg text-stone-100 mt-0.5">Active Character</h2>
-            <p id="char-class" class="text-xs text-stone-400">Load repo to sync character</p>
+          <div class="flex items-center gap-3">
+            <button id="char-portrait-btn" type="button" title="Click to view full portrait" class="hidden shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-amber-500/40 bg-canvas hover:border-amber-400 transition">
+              <img id="char-portrait-img" src="" alt="Character portrait" class="w-full h-full object-cover" />
+            </button>
+            <div class="min-w-0">
+              <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
+              <h2 id="char-name" class="font-display text-lg text-stone-100 mt-0.5 truncate">Active Character</h2>
+              <p id="char-class" class="text-xs text-stone-400 truncate">Load repo to sync character</p>
+            </div>
           </div>
           <div id="char-switcher-wrap" class="hidden">
             <select id="char-switcher" aria-label="Switch active character" class="w-full min-h-[36px] px-2.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-200"></select>
@@ -644,7 +649,7 @@
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
       logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
       parsedChar: { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], details: [] },
-      repoCharacters: [], repoAssets: [], assetCache: {},
+      repoCharacters: [], repoAssets: [], repoImageFiles: [], assetCache: {}, activePortraitKey: '', activePortraitAsset: null,
       files: { rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null }, character: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null } }
     };
 
@@ -1047,7 +1052,8 @@
       const details = [];
       [['Weapon', 'Weapon|Primary\\s*Weapon|Weapons|Attack'], ['Resources', 'Resources|Superiority\\s*Dice|Pact\\s*Slots|Spell\\s*Slots|Slots|Mana'], ['Maneuvers', 'Maneuvers'], ['Equipment', 'Equipment|Gear|Inventory'], ['Features', 'Features|Traits|Abilities|Special']].forEach(([dL, pat]) => { const val = extractStatValue(md, pat); if (val) details.push({ label: dL, value: val }); });
       if (details.length === 0) { const atkSec = md.match(/#{2,3}\s*(?:Attacks|Weapons|Combat|Resources|Equipment)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i); if (atkSec) atkSec[1].split('\n').forEach((l) => { const c = l.replace(/^\s*[-*]\s*/, '').replace(/[*_`]/g, '').trim(); if (c && !c.startsWith('|---') && details.length < 4) details.push({ label: 'Note', value: c.replace(/^\||\|$/g, '').trim() }); }); }
-      return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, details: details.slice(0, 5) };
+      const portrait = extractStatValue(md, 'Portrait|Avatar|Image|Token') || (md.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1] || '').trim() || '';
+      return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, details: details.slice(0, 5), portrait };
     }
 
     function renderXpTrackerUI() {
@@ -1070,8 +1076,66 @@
       wrap.classList.remove('hidden');
     }
 
+    async function renderCharacterPortrait(parsed) {
+      const btn = document.getElementById('char-portrait-btn'), img = document.getElementById('char-portrait-img');
+      if (!btn || !img) return;
+      const cfg = getConfig(), charPath = state.files.character.path || cfg.charPath || '';
+      const rawHint = String(parsed?.portrait || '').trim();
+      const renderKey = `${cfg.ghOwner}/${cfg.ghRepo}|${charPath}|${rawHint}|${state.repoImageFiles.length}`;
+      if (state.activePortraitKey === renderKey) return;
+      state.activePortraitKey = renderKey;
+
+      const hidePortrait = () => { state.activePortraitAsset = null; img.removeAttribute('src'); btn.classList.add('hidden'); };
+
+      if (/^https?:\/\//i.test(rawHint)) {
+        state.activePortraitAsset = { url: rawHint, path: rawHint };
+        img.src = rawHint; btn.classList.remove('hidden');
+        return;
+      }
+
+      const imgs = Array.isArray(state.repoImageFiles) ? state.repoImageFiles : [];
+      if (imgs.length === 0) { hidePortrait(); return; }
+
+      let match = null;
+      if (rawHint) {
+        const cleanHint = rawHint.replace(/^\.?\//, '').toLowerCase();
+        const hintBase = cleanHint.split('/').pop();
+        match = imgs.find((f) => f.path.toLowerCase() === cleanHint)
+          || imgs.find((f) => f.path.toLowerCase().endsWith('/' + cleanHint))
+          || imgs.find((f) => f.path.split('/').pop().toLowerCase() === hintBase);
+      }
+      if (!match && charPath) {
+        const fileStem = charPath.split('/').pop().replace(/\.md$/i, '').toLowerCase();
+        const nameStem = String(parsed?.name || '').trim().toLowerCase().replace(/\s+/g, '_');
+        match = imgs.find((f) => {
+          const imgStem = f.path.split('/').pop().replace(/\.[^.]+$/, '').toLowerCase();
+          return imgStem === fileStem || (nameStem && (imgStem === nameStem || imgStem === nameStem.replace(/_/g, '-')));
+        });
+      }
+      if (!match) { hidePortrait(); return; }
+
+      try {
+        let b64 = state.assetCache[match.sha];
+        if (!b64) { b64 = await ghGetBlobBase64(cfg, match.sha); state.assetCache[match.sha] = b64; }
+        const mime = getMimeTypeFromPath(match.path);
+        state.activePortraitAsset = match;
+        img.src = `data:${mime};base64,${b64}`;
+        btn.classList.remove('hidden');
+      } catch (_) { hidePortrait(); }
+    }
+
+    document.getElementById('char-portrait-btn')?.addEventListener('click', () => {
+      if (!state.activePortraitAsset) return;
+      if (state.activePortraitAsset.sha) { openAssetModal(state.activePortraitAsset); return; }
+      const modal = document.getElementById('asset-modal'), bodyEl = document.getElementById('asset-modal-body');
+      document.getElementById('asset-modal-title').textContent = state.characterName || 'Character Portrait';
+      bodyEl.innerHTML = `<img src="${escapeHtml(state.activePortraitAsset.url)}" alt="Character portrait" class="max-w-full max-h-[68vh] mx-auto rounded-xl border border-stone-800 object-contain" />`;
+      modal.classList.remove('hidden');
+    });
+
     function renderCharacterUI(parsed) {
       state.parsedChar = parsed; state.characterName = parsed.name || 'Player';
+      renderCharacterPortrait(parsed);
       document.getElementById('char-name').textContent = parsed.name; document.getElementById('char-class').textContent = parsed.subtitle;
       const input = document.getElementById('action-input'); if (input) input.placeholder = parsed.name && parsed.name !== 'Active Character' ? `What does ${parsed.name.split(/\s+/)[0]} do next?` : 'What do you do next?';
       const hpEl = document.getElementById('char-hp');
@@ -1194,8 +1258,7 @@
 
     function resetLoadedFilesState() {
       state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
-      state.repoCharacters = []; state.repoAssets = []; state.assetCache = {}; state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = '';
-      state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null;
+      state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = '';state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null;
       document.getElementById('scene-location').textContent = 'Opening Scene';
       renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
       renderCampaignTrackerUI({ location: null, clocks: [], milestones: [] }); renderAssetsUI();
@@ -1205,8 +1268,7 @@
       const cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) return;
       const hasPending = Boolean(state.charSyncTimer), snap = hasPending ? { hp: state.parsedChar.hp, maxHp: state.parsedChar.maxHp, gold: state.parsedChar.gold, xp: Number(state.parsedChar.xp) || 0, currencyUnit: state.parsedChar.currencyUnit || 'gp', resources: (state.parsedChar.resources || []).map((r) => ({ ...r })), inventory: (state.parsedChar.inventory || []).map((i) => ({ ...i })) } : null;
       await Promise.all([['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath], ['character', cfg.charPath], ['sessionLog', cfg.sessionLogPath]].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha }; }));
-      try { const tree = await ghListRepoTree(cfg.ghOwner, cfg.ghRepo, cfg.ghBranch, cfg.ghToken), charDir = cfg.charPath && cfg.charPath.includes('/') ? cfg.charPath.slice(0, cfg.charPath.lastIndexOf('/') + 1) : ''; state.repoCharacters = tree.filter((i) => i.type === 'blob' && /\.md$/i.test(i.path) && (charDir ? i.path.startsWith(charDir) : /^characters?\/[^/]+\.md$/i.test(i.path))).map((i) => i.path); state.repoAssets = cfg.assetsDir ? tree.filter((i) => i.type === 'blob' && i.path.startsWith(cfg.assetsDir.replace(/^\/+|\/+$/g, '') + '/')) : []; } catch (_) { state.repoCharacters = []; state.repoAssets = []; }
-      const parsedChar = parseCharacterMarkdown(state.files.character.content);
+      try { const tree = await ghListRepoTree(cfg.ghOwner, cfg.ghRepo, cfg.ghBranch, cfg.ghToken), charDir = cfg.charPath && cfg.charPath.includes('/') ? cfg.charPath.slice(0, cfg.charPath.lastIndexOf('/') + 1) : ''; state.repoCharacters = tree.filter((i) => i.type === 'blob' && /\.md$/i.test(i.path) && (charDir ? i.path.startsWith(charDir) : /^characters?\/[^/]+\.md$/i.test(i.path))).map((i) => i.path); state.repoAssets = cfg.assetsDir ? tree.filter((i) => i.type === 'blob' && i.path.startsWith(cfg.assetsDir.replace(/^\/+|\/+$/g, '') + '/')) : []; state.repoImageFiles = tree.filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path)); } catch (_) { state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; }const parsedChar = parseCharacterMarkdown(state.files.character.content);
       if (hasPending && snap && state.files.character.content) {
         if (snap.hp !== null && snap.maxHp !== null) { state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${snap.hp} / ${snap.maxHp}`); parsedChar.hp = snap.hp; parsedChar.maxHp = snap.maxHp; }
         state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${snap.gold} ${snap.currencyUnit}`); parsedChar.gold = snap.gold; parsedChar.currencyUnit = snap.currencyUnit;
