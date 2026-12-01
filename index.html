@@ -1653,10 +1653,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
 
     function applyGeminiCombatEvents(parsed, rollObj, actionText = '') {
       const incoming = parsed.combat, events = parsed.combat_events || {}, prevActive = Boolean(state.combatState?.active);
-      const isPeacefulTurn = !rollObj
-        && !/\b(attack|strike|slash|charge|kick|open|enter|step|cross|ambush|throw|javelin|shoot|shout|challenge)\b/i.test(actionText || '')
-        && /\b(where\s+am\s+i|short\s+rest|long\s+rest|drink\s+(?:a\s+)?(?:healing\s+)?potion|loot|search|tend\s+(?:to\s+)?wounds)\b/i.test(actionText || '');
-
+      const isPeacefulTurn = !/\b(attack|strike|slash|charge|kick|open|enter|step|cross|proceed|advance|ambush|throw|javelin|shoot|shout|challenge)\b/i.test(actionText || '')
+        && /\b(where\s+am\s+i|short\s+rest|long\s+rest|drink\s+(?:a\s+)?(?:healing\s+)?potion|potion\s+of\s+healing|loot|search|tend\s+(?:to\s+)?wounds|second\s+wind)\b/i.test(actionText || '');
       if (!prevActive && incoming && incoming.active && !isPeacefulTurn) {
         const enemies = (Array.isArray(incoming.enemies) ? incoming.enemies : []).filter((e) => e && String(e.name || '').trim()).map((e) => {
           const maxHp = Math.max(1, Number(e.max_hp) || Number(e.hp) || 7), hp = Math.max(1, Math.min(maxHp, Number(e.hp) || maxHp));
@@ -1806,145 +1804,7 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
           }
           return true;
         })
-      .map((item) => {
-          const copy = { ...item }, combined = `${copy.label || ''} ${copy.skill || ''} ${copy.action || ''}`.toLowerCase();
-          const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
-          let kind = classifySuggestedRoll(copy);
-          if (awaitingDamage && isOnHitRider) kind = 'damage';
-          if (kind === 'healing' || kind === 'damage' || kind === 'initiative') copy.dc = 0;
-
-          if (kind === 'damage' && awaitingDamage && isOnHitRider) {
-            const bonusSides = extractBonusDieSidesFromText(combined) || 8;
-            copy.sides = weap.sides; copy.dice_count = weap.count + (bonusSides === weap.sides ? 1 : 0);
-            copy.mod = weap.dmgMod; copy.requires_roll = true; copy.dc = 0; copy._actionCost = 'DAMAGE';
-            const modLabel = weap.dmgMod === 0 ? '' : (weap.dmgMod > 0 ? `+${weap.dmgMod}` : `${weap.dmgMod}`);
-            copy.skill = bonusSides === weap.sides ? `${weap.name} Damage + Rider (${copy.dice_count}d${weap.sides}${modLabel})` : `${weap.name} Damage (${weap.count}d${weap.sides}${modLabel}) + 1d${bonusSides}`;
-            return copy;
-          }
-
-          if (/\bpotion\s+of\s+healing\b/i.test(combined)) { copy.dice_count = 2; copy.sides = 4; copy.mod = 2; }
-
-          const isUnrolledCombatUtility = /\b(dodge|disengage|dash|stand\s*up|end\s*turn|drop\s*concentration|action\s*surge)\b/.test(combined) && kind !== 'attack' && kind !== 'damage' && kind !== 'save' && kind !== 'healing';
-          const mustRoll = kind === 'attack' || kind === 'damage' || kind === 'save' || kind === 'healing' || kind === 'initiative';
-
-          if (inActiveCombat) {
-            if (kind === 'damage') copy._actionCost = 'DAMAGE';
-            else if (kind === 'initiative') copy._actionCost = 'INIT';
-            else if (isBonusActionText(combined)) copy._actionCost = 'BONUS';
-            else if (/\b(end\s*turn|stand\s*up|drop\s*concentration|action\s*surge|speak|save|saving\s*throw)\b/.test(combined)) copy._actionCost = 'FREE';
-            else copy._actionCost = 'ACTION';
-          }
-
-          if (!mustRoll && (copy.requires_roll === false || isUnrolledCombatUtility)) { copy.requires_roll = false; copy.dc = 0; return copy; }
-          copy.requires_roll = true;
-      
-      
-      if (!isLongRest && !isShortRest) return false;
-      let changed = false; const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar;
-      if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) { state.parsedChar.hp = parsed.maxHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`); changed = true; }
-      const charMdLower = String(state.files.character.content || '').toLowerCase();
-      (state.parsedChar.resources || parsed.resources || []).forEach((res) => {
-        const nameLower = String(res.name || '').toLowerCase(), markedShortRest = new RegExp(`${escapeRegex(nameLower)}[^\\n]{0,45}\\bshort\\s*rest\\b`, 'i').test(charMdLower);
-        const isShortRestPool = /\b(superiority|pact|ki|focus|channel\s*divinity|second\s*wind|arcane\s*recovery|bardic\s*inspiration|wild\s*shape|war\s*priest|bladesong|action\s*surge)\b/.test(nameLower);
-        if ((isLongRest || markedShortRest || isShortRestPool) && res.cur < res.max) { res.cur = res.max; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.max, res.max); changed = true; }
-      });
-      if (state.combatState?.economy) Object.assign(state.combatState.economy, { dodging: false, disengaged: false, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, movementUsed: false });
-      return changed;
-    }
-
-    function renderConcentrationUI() { const w = document.getElementById('concentration-wrap'), s = document.getElementById('concentration-spell'); if (!w || !s) return; const sp = String(state.concentrationSpell || '').trim(); w.classList.toggle('hidden', !sp); s.textContent = sp; }
-    function renderDeathSavesUI() {
-      const w = document.getElementById('death-saves-wrap'), sE = document.getElementById('ds-success-count'), fE = document.getElementById('ds-failure-count'), sP = document.getElementById('ds-success-pips'), fP = document.getElementById('ds-failure-pips');
-      if (!w || !sE || !fE || !sP || !fP) return; const hp = state.parsedChar?.hp, ds = state.deathSaves || { successes: 0, failures: 0 }, succ = Math.max(0, Math.min(3, Number(ds.successes) || 0)), fail = Math.max(0, Math.min(3, Number(ds.failures) || 0));
-      if (!((hp !== null && Number(hp) <= 0) || succ > 0 || fail > 0)) { w.classList.add('hidden'); return; }
-      sE.textContent = `${succ}/3`; fE.textContent = `${fail}/3`;
-      sP.innerHTML = [0, 1, 2].map((i) => `<span class="h-2.5 w-2.5 rounded-full border ${i < succ ? 'bg-emerald-400 border-emerald-300' : 'bg-canvas border-stone-600'}"></span>`).join('');
-      fP.innerHTML = [0, 1, 2].map((i) => `<span class="h-2.5 w-2.5 rounded-full border ${i < fail ? 'bg-rose-500 border-rose-400' : 'bg-canvas border-stone-600'}"></span>`).join('');
-      w.classList.remove('hidden');
-    }
-    function dropConcentration(reasonText = 'Concentration ended.') { if (!state.concentrationSpell) return false; state.concentrationSpell = ''; renderConcentrationUI(); saveCampaignMemory(); if (reasonText) appendSystemMessage(reasonText, 'warn'); return true; }
-
-    function applyConcentrationAndDeathSaveRules(actionText, dmResult, rollObj, prevHpBeforeTurn = null) {
-      const narrative = String(dmResult?.narrative || ''), playerBeat = String(dmResult?.player_beat || ''), act = String(actionText || ''), combined = `${act} ${playerBeat} ${narrative}`;
-      if (/\b(?:drop|end|release|cancel)\s+concentration\b/i.test(act) || /\bconcentration\s+(?:is\s+|was\s+)?(?:broken|lost|ended|dropped)\b/i.test(narrative)) state.concentrationSpell = '';
-      else {
-        const castMatch = combined.match(/\b(?:concentrat(?:e|ing|ion)\s+(?:on|upon)|casts?)\s+(?:the\s+spell\s+)?([A-Z][A-Za-z'’]+(?:\s+(?:of|the|and|[A-Z][A-Za-z'’]+)){0,3})/);
-        const spellName = castMatch ? castMatch[1].replace(/\s+(?:spell|at\s+\d+(?:st|nd|rd|th)\s+level|on|against|into|for|while).*$/i, '').trim() : '';
-        if (spellName && /\bconcentrat/i.test(combined) && !/\b(?:drop|end|break|lose|lost|broken)\s+concentration\b/i.test(combined)) state.concentrationSpell = spellName;
-      }
-      const hpDelta = Number(dmResult?.hp_delta) || 0, curHpVal = state.parsedChar?.hp, lostHpViaDiff = (prevHpBeforeTurn !== null && curHpVal !== null && curHpVal < prevHpBeforeTurn) ? (prevHpBeforeTurn - curHpVal) : 0;
-      if (state.concentrationSpell && (hpDelta < 0 || lostHpViaDiff > 0)) appendSystemMessage(`${state.characterName || 'Player'} took ${Math.max(Math.abs(hpDelta), lostHpViaDiff, 1)} damage while concentrating on ${state.concentrationSpell} — make a Constitution saving throw (DC ${Math.max(10, Math.floor(Math.max(Math.abs(hpDelta), lostHpViaDiff, 1) / 2))}) or lose concentration.`, 'warn');
-
-      if (!state.deathSaves) state.deathSaves = { successes: 0, failures: 0 };
-      const curHp = state.parsedChar?.hp;
-      if (curHp !== null && Number(curHp) > 0) state.deathSaves = { successes: 0, failures: 0 };
-      else if (curHp !== null && Number(curHp) <= 0) {
-        if (hpDelta < 0 || lostHpViaDiff > 0) state.deathSaves.failures = Math.min(3, state.deathSaves.failures + ((Boolean(rollObj?.isCrit) || /\bcritical\s+hit\b/i.test(narrative)) ? 2 : 1));
-        if (/\bdeath\s*(?:save|saving\s*throw)\b/i.test(String(rollObj?.label || '').toLowerCase()) && rollObj) {
-          const isSingleD20 = Number(rollObj.sides) === 20 && (Number(rollObj.diceCount) || 1) === 1;
-          if (isSingleD20 && Number(rollObj.raw) === 20) {
-            state.deathSaves = { successes: 0, failures: 0 }; state.parsedChar.hp = 1;
-            if (state.files.character.content && state.parsedChar.maxHp !== null) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `1 / ${state.parsedChar.maxHp}`);
-            appendSystemMessage(`Natural 20 on Death Save! ${state.characterName || 'Player'} regains 1 HP and rises!`, 'success');
-          } else if (isSingleD20 && Number(rollObj.raw) === 1) state.deathSaves.failures = Math.min(3, state.deathSaves.failures + 2);
-          else if (Number(rollObj.total) >= 10) state.deathSaves.successes = Math.min(3, state.deathSaves.successes + 1);
-          else state.deathSaves.failures = Math.min(3, state.deathSaves.failures + 1);
-        }
-        if (state.deathSaves.successes >= 3) appendSystemMessage(`${state.characterName || 'Player'} is stabilized (3 Death Save successes)!`, 'success');
-        else if (state.deathSaves.failures >= 3) appendSystemMessage(`${state.characterName || 'Player'} has suffered 3 Death Save failures.`, 'error');
-      }
-      renderConcentrationUI(); renderDeathSavesUI();
-    }
-
-    function isDepletedResourceOption(combinedLower) {
-      const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [];
-      if (resources.some((res) => (Number(res.cur) || 0) <= 0 && res.name && (combinedLower.includes(res.name.toLowerCase()) || (res.name.toLowerCase().includes('superiority') && /\b(precision|trip|riposte|menacing|goading|maneuver|superiority)\b/.test(combinedLower))))) return true;
-      const inv = Array.isArray(state.parsedChar?.inventory) ? state.parsedChar.inventory : [];
-      if (/\bpotion\b/i.test(combinedLower)) { const pot = inv.find((it) => /potion/i.test(it.name)); if (pot && (Number(pot.count) || 0) <= 0) return true; }
-      return false;
-    }
-
-    function isEnemyTurnOption(item) {
-      const skill = String(item?.skill || item?.label || '').trim().toLowerCase(), action = String(item?.action || '').trim().toLowerCase();
-      if (/^(?:enemy|goblin|sentry|orc|construct|boss)\s*(?:attack|slam|turn|save)\b/.test(skill)) return true;
-      if (/^resolve\s+(?:the\s+)?(?:enemy|goblin|sentry|orc|construct|boss)(?:'s)?\s+(?:attack|turn)\b/.test(action)) return true;
-      return (Array.isArray(state.combatState?.enemies) ? state.combatState.enemies : []).some((e) => { const n = String(e?.name || '').trim().toLowerCase(); return n && (skill.startsWith(n) || new RegExp(`^resolve\\s+${escapeRegex(n)}\\b`).test(action)); });
-    }
-
-    function sanitizeSuggestedRolls(rawList, actionText = '') {
-      const econ = ensureCombatEconomy(), list = Array.isArray(rawList) ? rawList : [], enemyAc = getPrimaryEnemyAC();
-      const inActiveCombat = Boolean(state.combatState?.active), awaitingInit = inActiveCombat && Boolean(state.combatState?.awaitingInitiative);
-      const awaitingDamage = econ.lastRollType === 'attack' && econ.lastRollHit === true;
-      const actionsLeft = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1);
-      const blockMainAction = inActiveCombat && actionsLeft <= 0 && !awaitingDamage;
-      const weap = extractPrimaryWeaponProfile(state.files.character.content || '');
-
-      if (!awaitingDamage && awaitingInit) {
-        return [{ action: 'Roll Initiative to enter turn order', _actionCost: 'INIT', requires_roll: true, skill: 'Initiative', mod: getPlayerInitMod(), dc: 0, mode: 'normal', sides: 20, dice_count: 1 }];
-      }
-
-      const cleaned = list
-        .filter((item) => item && typeof item === 'object')
-        .filter((item) => {
-          if (isEnemyTurnOption(item)) return false;
-          const combined = `${item.label || ''} ${item.skill || ''} ${item.action || ''}`.toLowerCase();
-          if (isDepletedResourceOption(combined)) return false;
-          const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
-          let kind = classifySuggestedRoll(item);
-          if (awaitingDamage && isOnHitRider) kind = 'damage';
-          if (awaitingDamage) return kind === 'damage';
-          if (kind === 'damage') return false;
-          if (/\(\s*on\s*hit\s*\)/i.test(`${item.label || ''} ${item.action || ''}`)) return false;
-          if (econ.dodging && /\bdodge\b/.test(combined)) return false;
-          if (econ.disengaged && /\bdisengage\b/.test(combined)) return false;
-          if (econ.bonusActionUsed && isBonusActionText(combined)) return false;
-          if (blockMainAction) {
-            const isFreeOrBonusOrReaction = isBonusActionText(combined) || /\b(save|saving\s*throw|reaction|perception|insight|stealth|check|action\s*surge|end\s*turn|stand\s*up|drop\s*concentration|speak)\b/.test(combined);
-            const looksLikeMainAction = kind === 'attack' || /\b(dodge|dash|disengage|cast\s+spell)\b/.test(combined);
-            if (looksLikeMainAction && !isFreeOrBonusOrReaction) return false;
-          }
-          return true;
-        })
+ 
         .map((item) => {
           const copy = { ...item }, combined = `${copy.label || ''} ${copy.skill || ''} ${copy.action || ''}`.toLowerCase();
           const isOnHitRider = /\b(trip\s*attack|menacing\s*attack|goading\s*attack|disarming\s*attack|pushing\s*attack|divine\s*smite|sneak\s*attack)\b/i.test(combined);
@@ -2176,7 +2036,7 @@ ${trimMarkdownNotes(state.files.character.content, 10)}${enemyCardsBlock}`;
         const storyNote = (dmResult.story_note || '').trim(); if (storyNote && storyNote.toLowerCase() !== 'none' && state.files.story.path) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${storyNote}\n`; changed = true; }
       } else if (key === 'character') {
         const engineDelta = Number(engineSummary?.enginePlayerHpDelta) || 0, engineXp = Number(engineSummary?.engineKillXp) || 0;
-        const inCombatTurn = Boolean(state.combatState?.active || engineSummary?.combatEndedNow);
+        const inCombatTurn = Boolean(state.combatState?.active || engineSummary?.combatEndedNow || engineSummary?.wasInCombat);
         // Never allow phantom Gemini xp_delta during active combat—JS owns combat kill XP
         const dmXp = inCombatTurn ? 0 : Math.max(0, Number(dmResult.xp_delta) || 0);
         const xpGain = engineXp > 0 ? engineXp : dmXp, charNote = (dmResult.character_note || '').trim();
