@@ -1,5 +1,3 @@
-index 34??
-
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -602,6 +600,7 @@ index 34??
       const playerEchoRx = new RegExp(`^${escapeRegex(charFirstName)}(?:\\s+${escapeRegex(charLastName)})?\\s+(?:[A-Za-z]+\\s+)?(?:Attack|Damage)`, 'i');
       const bracketMath = engineLines.length > 0 ? [] : extractBracketMathLines(rawNarrative).filter((line) => !(playerEchoRx.test(line) && !/->|→|\bHP:/i.test(line)) && !/\b(?:STILL ALIVE|CONFIRMED KILL)\b/i.test(line));
       const cleanedNarrative = stripDuplicateRollLines(rawNarrative)
+        .replace(/\[R\d+\][^\n.]*(?:Attack|Damage|Slam|Hit|Miss|HP|Surprised)[^\n.]*[.!]?/gi, '')
         .replace(/\[[^\]]*(?:Attack|Damage|Slam|Hit|Miss|HP|Initiative|Save|DC|AC|STILL ALIVE|CONFIRMED KILL)[^\]]*\]/gi, '')
         .replace(/\b(?:STILL ALIVE|CONFIRMED KILL):\s*[^\n.!?]*[.!]?/gi, '')
         .replace(/\*\*\s*ROUND\s+\d+[^*\n]*\*\*/gi, '')
@@ -1622,7 +1621,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       const econ = ensureCombatEconomy();
       const isInitRoll = Boolean(rollObj && /\binitiative\b/.test(rollLabel));
       const isChainedDmg = Boolean(rollObj?.chainedAttack);
-      const isDmgRoll = isChainedDmg || (!isHealRoll && Boolean(rollObj && (/\bdamage\b|\bdmg\b/.test(rollLabel) || (econ.lastRollType === 'damage' && Number(rollObj.sides) !== 20))));
+      const isAoeSpellRoll = !isChainedDmg && !isHealRoll && Boolean(rollObj && Number(rollObj.sides) !== 20 && /\b(burning\s*hands|fireball|thunderwave|shatter|cone\s*of\s*cold|lightning\s*bolt|ice\s*storm|spirit\s*guardians|breathe|aoe|all\s+enemies|pack|group)\b/i.test(combinedAct));
+      const isDmgRoll = isChainedDmg || isAoeSpellRoll || (!isHealRoll && Boolean(rollObj && (/\bdamage\b|\bdmg\b/.test(rollLabel) || (econ.lastRollType === 'damage' && Number(rollObj.sides) !== 20))));
       const isAtkRoll = !isChainedDmg && !isHealRoll && Boolean(rollObj && (rollObj.isAttack || (/\b(attack|strike|slash|shot|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow|bolt|ray)\b/.test(rollLabel) && !/\bdamage\b/.test(rollLabel))));
       const isBonusHeal = isHealRoll && isBonusActionText(combinedAct);
       const isEndTurnCmd = !rollObj && /\b(end\s*turn|hold\s*position|wait)\b/i.test(String(actionText || ''));
@@ -1638,14 +1638,32 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
         engineLog.push(`${playerName} rolled ${ca.label}: ${ca.total} vs AC ${ca.targetAc} — ${ca.isCrit ? 'CRITICAL HIT!' : 'Hit!'}`);
       }
 
-      if (isDmgRoll) {
+      if (isDmgRoll && isAoeSpellRoll) {
+        const dmg = Math.max(0, Math.floor(Number(rollObj.total) || 0));
+        const saveDc = 13;
+        combat.enemies.filter((e) => (Number(e.hp) || 0) > 0).forEach((target) => {
+          const oldHp = Number(target.hp) || 0;
+          const svMod = Number.isFinite(Number(target.init_mod)) ? Number(target.init_mod) : 1;
+          const sv = rollEngineD20(svMod, 'normal');
+          const saved = sv.total >= saveDc;
+          const taken = saved ? Math.max(1, Math.floor(dmg / 2)) : dmg;
+          target.hp = Math.max(0, oldHp - taken);
+          const statusNote = target.hp <= 0 ? ' — Defeated!' : '';
+          if (target.hp <= 0) { target.status = 'Defeated'; target.intent = ''; if (!target.xpAwarded) { target.xpAwarded = true; engineKillXp += Math.max(0, Number(target.xp) || 50); } }
+          const dmgLine = `${playerName} AoE (${saved ? 'Saved, half' : 'Failed save'}) -> ${target.name}: ${taken} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
+          engineRollLines.push(dmgLine); engineLog.push(dmgLine);
+          engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`);
+        });
+      } 
+      
+      else if (isDmgRoll) {
         const dmg = Math.max(0, Math.floor(Number(rollObj.total) || 0));
         const target = findTargetEnemyFromText(combat.pendingTargetName || actionText, combat.enemies);
         if (target) {
           const oldHp = Number(target.hp) || 0; target.hp = Math.max(0, oldHp - dmg);
           const statusNote = target.hp <= 0 ? ' — Defeated!' : '';
           if (target.hp <= 0) { target.status = 'Defeated'; target.intent = ''; if (!target.xpAwarded) { target.xpAwarded = true; engineKillXp += Math.max(0, Number(target.xp) || 50); } }
-         const dmgLine = `${playerName} Damage -> ${target.name}: ${dmg} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
+          const dmgLine = `${playerName} Damage -> ${target.name}: ${dmg} dmg (HP: ${oldHp} -> ${target.hp}${statusNote})`;
           engineRollLines.push(dmgLine); engineLog.push(dmgLine);
           if (target.hp > 0 && rollObj?.bonus?.effect) {
             const dcVal = Number(rollObj.bonus.saveDc) || 13, svStat = rollObj.bonus.saveStat || 'STR';
@@ -1656,7 +1674,8 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
             const svLine = `${rollObj.bonus.name}: ${target.name} ${svStat} Save d20 (${sv.raw})${svMod >= 0 ? ` + ${svMod}` : ` - ${Math.abs(svMod)}`} = ${sv.total} vs DC ${dcVal} — ${failed ? `Failed! ${target.name} is ${rollObj.bonus.effect}!` : 'Saved!'}`;
             engineRollLines.push(svLine); engineLog.push(svLine);
           }
-          engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`); }
+          engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`);
+        }
       }
 
       if (combat.enemies.every((e) => (Number(e.hp) || 0) <= 0)) {
@@ -1800,12 +1819,52 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
     }
 
     function applyRestAndConditionRules(actionText, dmNarrative = '') {
-      if (state.combatState?.active) return false;
-      const combined = `${actionText || ''} ${dmNarrative || ''}`, isLongRest = /\blong\s+rest\b/i.test(combined), isShortRest = !isLongRest && /\bshort\s+rest\b/i.test(combined);
-      if (!isLongRest && !isShortRest) return false;
-      let changed = false; const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar;
-      if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) { state.parsedChar.hp = parsed.maxHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`); changed = true; }
+      let changed = false;
+      const combined = `${actionText || ''} ${dmNarrative || ''}`;
+      if (/\bmage\s+armor\b/i.test(actionText || '') && state.parsedChar?.ac !== null) {
+        const mageAc = 13 + getPlayerInitMod();
+        if (mageAc > Number(state.parsedChar.ac)) {
+          state.parsedChar.ac = mageAc;
+          if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(mageAc));
+          appendSystemMessage(`Mage Armor active — AC increased to ${mageAc}.`, 'success');
+          changed = true;
+        }
+      }
+      if (state.combatState?.active) return changed;
+      const isLongRest = /\blong\s+rest\b/i.test(combined), isShortRest = !isLongRest && /\bshort\s+rest\b/i.test(combined);
+      if (!isLongRest && !isShortRest) return changed;
+      const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar;
       const charMdLower = String(state.files.character.content || '').toLowerCase();
+      if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) {
+        state.parsedChar.hp = parsed.maxHp;
+        if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`);
+        changed = true;
+      } else if (isShortRest && parsed.maxHp !== null && parsed.hp !== null && parsed.hp < parsed.maxHp) {
+        const hitDieRes = (state.parsedChar.resources || []).find((r) => /\bhit\s*di(?:e|ce)\b/i.test(r.name) && r.cur > 0);
+        const hdMatch = String(state.files.character.content || '').match(/Hit\s*Dice[^\n]*?\b1?d(6|8|10|12)\b/i);
+        const hdSides = hdMatch ? Number(hdMatch[1]) : (/wizard|sorcerer/i.test(parsed.subtitle || '') ? 6 : /fighter|paladin|ranger/i.test(parsed.subtitle || '') ? 10 : 8);
+        const conMatch = String(state.files.character.content || '').match(/\bCON\b[^\n\d+-]{0,10}([+-]\d+)/i);
+        const conMod = conMatch ? Number(conMatch[1]) : 1;
+        let curHp = parsed.hp, diceSpent = 0, totalHealed = 0;
+        const maxSpend = hitDieRes ? hitDieRes.cur : 1;
+        while (curHp < parsed.maxHp && diceSpent < maxSpend) {
+          const heal = Math.max(1, Math.floor(Math.random() * hdSides) + 1 + conMod);
+          const before = curHp;
+          curHp = Math.min(parsed.maxHp, curHp + heal);
+          totalHealed += (curHp - before);
+          diceSpent++;
+        }
+        if (totalHealed > 0) {
+          state.parsedChar.hp = curHp;
+          if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${curHp} / ${parsed.maxHp}`);
+          if (hitDieRes) {
+            hitDieRes.cur = Math.max(0, hitDieRes.cur - diceSpent);
+            if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, hitDieRes.name, hitDieRes.cur, hitDieRes.max);
+          }
+          appendSystemMessage(`Short Rest: spent ${diceSpent}d${hdSides} Hit Die and recovered +${totalHealed} HP (${curHp}/${parsed.maxHp}).`, 'success');
+          changed = true;
+        }
+      }
       (state.parsedChar.resources || parsed.resources || []).forEach((res) => {
         const nameLower = String(res.name || '').toLowerCase(), markedShortRest = new RegExp(`${escapeRegex(nameLower)}[^\\n]{0,45}\\bshort\\s*rest\\b`, 'i').test(charMdLower);
         const isShortRestPool = /\b(superiority|pact|ki|focus|channel\s*divinity|second\s*wind|arcane\s*recovery|bardic\s*inspiration|wild\s*shape|war\s*priest|bladesong|action\s*surge)\b/.test(nameLower);
@@ -1881,6 +1940,10 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       const actionsLeft = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1);
       const blockMainAction = inActiveCombat && actionsLeft <= 0 && !awaitingDamage;
       const weap = extractPrimaryWeaponProfile(state.files.character.content || '');
+
+      if (state.parsedChar?.hp !== null && Number(state.parsedChar.hp) <= 0) {
+        return [{ action: 'Roll a Death Saving Throw (Unconscious at 0 HP)', _actionCost: 'SAVE', requires_roll: true, skill: 'Death Saving Throw', mod: 0, dc: 10, mode: 'normal', sides: 20, dice_count: 1 }];
+      }
 
       if (!awaitingDamage && awaitingInit) {
         return [{ action: 'Roll Initiative to enter turn order', _actionCost: 'INIT', requires_roll: true, skill: 'Initiative', mod: getPlayerInitMod(), dc: 0, mode: 'normal', sides: 20, dice_count: 1 }];
@@ -1976,15 +2039,18 @@ function sleep(ms) { return new Promise((resolve) => setTimeout(resolve, ms)); }
       const playerAskedToAttack = /\b(attack|strike|slash|shoot|throw|javelin|kill|hit|swing|stab|smite|cast)\b/i.test(String(actionText || ''));
       if (inActiveCombat && !awaitingDamage && (cleaned.length === 0 || (playerAskedToAttack && !cleaned.some((c) => classifySuggestedRoll(c) === 'attack')))) {
         const targetEnemy = (state.combatState?.enemies || []).find((e) => (Number(e.hp) || 0) > 0);
+        const charMd = String(state.files.character.content || '');
+        const spellAtkM = charMd.match(/Spell\s*Attack[^\n\d+-]{0,12}([+-]\d+)/i) || charMd.match(/Fire\s*Bolt[^\n\d+-]{0,16}([+-]\d+)/i);
+        const isCaster = Boolean(spellAtkM) || /wizard|sorcerer|warlock|cleric|druid|bard/i.test(state.parsedChar?.subtitle || '');
+        const atkSkill = isCaster ? 'Fire Bolt Attack' : `${weap.name} Attack`;
+        const atkMod = spellAtkM ? Number(spellAtkM[1]) : weap.atkMod;
         cleaned.unshift({
-          action: `Strike ${targetEnemy?.name || 'the target'} with your ${weap.name}`, _actionCost: 'ACTION',
+          action: `${isCaster ? 'Cast Fire Bolt at' : 'Strike'} ${targetEnemy?.name || 'the target'}`, _actionCost: 'ACTION',
           _targetHpTag: targetEnemy ? `${targetEnemy.hp}/${targetEnemy.max_hp} HP` : '',
-          requires_roll: true, skill: `${weap.name} Attack`, mod: weap.atkMod, dc: Number(targetEnemy?.ac) || enemyAc,
+          requires_roll: true, skill: atkSkill, mod: atkMod, dc: Number(targetEnemy?.ac) || enemyAc,
           mode: hasProneEnemyTarget() ? 'advantage' : 'normal', sides: 20, dice_count: 1, _forceAttackAc: true,
         });
       }
-      return cleaned.slice(0, 3);
-    }
 
     async function callGeminiDM(cfg, actionText, rollObj, engineSummary = null) {
       let rollLine = 'Dice Roll: None';
