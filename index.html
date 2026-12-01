@@ -1334,31 +1334,7 @@
 
     document.getElementById('assets-box').addEventListener('click', (e) => { const btn = e.target.closest('.asset-item'); if (btn && state.repoAssets[Number(btn.dataset.assetIdx)]) openAssetModal(state.repoAssets[Number(btn.dataset.assetIdx)]); });
     document.getElementById('btn-close-asset').addEventListener('click', () => document.getElementById('asset-modal').classList.add('hidden'));
-    document.getElementById('char-switcher').addEventListener('change', async (e) => { const nextPath = e.target.value; if (!nextPath) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge(); await beginBusyState('Switching Character...', `Loading ${nextPath}`); try { 
-      
-      async function restartCampaignFromCheckpoint() {
-      const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId), charPath = state.files.character.path;
-      if (baseline && (baseline.campaign || baseline.story)) {
-        if (state.files.campaign.path && baseline.campaign) state.files.campaign.content = baseline.campaign;
-        if (state.files.story.path && baseline.story) state.files.story.content = baseline.story;
-      } else {
-        if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
-        if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story');
-      }
-      const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
-      if (charPath && savedCharMd) state.files.character.content = savedCharMd;
-      else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
-
-      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
-      renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content)); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
-      if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
-        const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
-        if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
-        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage(baseline ? 'Campaign restarted from your saved Start Checkpoint on GitHub!' : 'Campaign reset to starting HP, Resources, Clocks, and Milestones on GitHub!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
-      }
-      if (cfg.geminiKey) await generateOpeningSceneFromDM();
-    }
-    } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } });
+    document.getElementById('char-switcher').addEventListener('change', async (e) => { const nextPath = e.target.value; if (!nextPath) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge(); await beginBusyState('Switching Character...', `Loading ${nextPath}`); try { const cfg = getConfig(), fileData = await ghGetFile(cfg, nextPath); state.files.character = { path: nextPath, content: fileData.content, sha: fileData.sha }; ensureCharacterBaseline(cfg.profileId, nextPath, fileData.content); renderCharacterUI(parseCharacterMarkdown(fileData.content)); renderCharacterSwitcher(); appendSystemMessage(`Switched active character to ${state.characterName}.`, 'success'); if (!state.storyEntries.some((x) => x.type === 'dm')) renderStoryLogFromState(); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } });
 
     function resetLoadedFilesState() {
       state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
@@ -1383,8 +1359,8 @@
         (snap.resources || []).forEach((lr) => { state.files.character.content = replaceResourceInMarkdown(state.files.character.content, lr.name, lr.cur, lr.max); const m = (parsedChar.resources || []).find((r) => r.name.toLowerCase() === lr.name.toLowerCase()); if (m) m.cur = lr.cur; });
         (snap.inventory || []).forEach((li) => { state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, li.name, li.count); const m = (parsedChar.inventory || []).find((i) => i.name.toLowerCase() === li.name.toLowerCase()); if (m) m.count = li.count; });
       }
+      ensureCharacterBaseline(cfg.profileId, state.files.character.path, state.files.character.content);
       renderCharacterUI(parsedChar); renderCharacterSwitcher(); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content)); renderAssetsUI();
-      const hydrated = hydrateFromSessionLogMarkdown(state.files.sessionLog.content); if (!hydrated && state.storyEntries.length === 0 && !state.logClearedAt) buildRecapFromMarkdownFiles();
     }
 
     function cleanFallbackMarkdownReset(md, type) {
@@ -1395,16 +1371,26 @@
     }
 
     async function restartCampaignFromCheckpoint() {
-      const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId);
-      if (baseline && (baseline.campaign || baseline.story || baseline.character)) { if (state.files.campaign.path && baseline.campaign) state.files.campaign.content = baseline.campaign; if (state.files.story.path && baseline.story) state.files.story.content = baseline.story; if (state.files.character.path && baseline.character) state.files.character.content = baseline.character; }
-      else { if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign'); if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story'); if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character'); }
-      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
+      const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId), charPath = state.files.character.path;
+      if (baseline && (baseline.campaign || baseline.story)) {
+        if (state.files.campaign.path && baseline.campaign) state.files.campaign.content = baseline.campaign;
+        if (state.files.story.path && baseline.story) state.files.story.content = baseline.story;
+      } else {
+        if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
+        if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story');
+      }
+      const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
+      if (charPath && savedCharMd) state.files.character.content = savedCharMd;
+      else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
+
+      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
       renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content)); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
         const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
         if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
         if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage(baseline ? 'Campaign restarted from your saved Start Checkpoint on GitHub!' : 'Campaign reset to starting HP, Resources, Clocks, and Milestones on GitHub!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
       }
+      if (cfg.geminiKey) await generateOpeningSceneFromDM();
     }
     // === [END OF PART 1 — PASTE PART 2 IMMEDIATELY BELOW] ===
 
