@@ -1165,8 +1165,10 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
     function buildEntryElement(entry, attachSuggested = false) {
       const el = document.createElement('article');
       if (entry.type === 'dm') {
+        if (entry.type === 'dm') {
         el.className = 'p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90';
-        const rollHeaderHtml = entry.rollSummary ? `<div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2"><span class="font-semibold">${escapeHtml(entry.rollSummary)}</span></div>` : '';
+        const badgesHtml = Array.isArray(entry.stateBadges) && entry.stateBadges.length > 0 ? entry.stateBadges.map((b) => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-[11px] font-medium">${escapeHtml(b)}</span>`).join('') : '';
+        const rollHeaderHtml = (entry.rollSummary || badgesHtml) ? `<div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">${entry.rollSummary ? `<span class="font-semibold">${escapeHtml(entry.rollSummary)}</span>` : '<span></span>'}${badgesHtml ? `<div class="flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}</div>` : '';
         const cleanBeat = String(entry.playerBeat || '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1');
         const beatHtml = cleanBeat ? `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-2.5 mb-3 pb-3 border-b border-stone-800/80">${formatProseHtml(cleanBeat)}</div>` : '';
         el.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">${escapeHtml(entry.label || 'Dungeon Master')}</p>${rollHeaderHtml}${beatHtml}<div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
@@ -2282,7 +2284,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         if (Number(step3Delta.temp_hp) > 0) appliedNotes.push(`+${Math.round(Number(step3Delta.temp_hp))} Temp HP`);
         if (Array.isArray(step3Delta.remove_conditions)) step3Delta.remove_conditions.forEach((c) => { if (String(c || '').trim()) { removeActiveCondition(String(c).trim()); appliedNotes.push(`Removed ${String(c).trim()}`); } });
         if (Array.isArray(step3Delta.add_conditions)) step3Delta.add_conditions.forEach((c) => { if (String(c || '').trim()) { addActiveCondition(String(c).trim()); appliedNotes.push(`+${String(c).trim()}`); } });
-        
+       }         
       const combinedTurnText = `${actionText || ''} ${rollObj?.label || ''}`;
       if (!meta.potionAutoDeducted && !state.combatState?.active && /\b(?:drink|quaff|use|consume)\s+(?:a\s+|one\s+|the\s+)?(?:healing\s+potion|potion\s+of\s+healing)\b/i.test(combinedTurnText) && adjustInventoryItemCount('Potion of Healing', -1)) dirty.add('character');
       if (meta.potionAutoDeducted || meta.enginePlayerHpDelta !== 0 || meta.usedSpellSlot) dirty.add('character');
