@@ -1165,7 +1165,6 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
     function buildEntryElement(entry, attachSuggested = false) {
       const el = document.createElement('article');
       if (entry.type === 'dm') {
-        if (entry.type === 'dm') {
         el.className = 'p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90';
         const badgesHtml = Array.isArray(entry.stateBadges) && entry.stateBadges.length > 0 ? entry.stateBadges.map((b) => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-[11px] font-medium">${escapeHtml(b)}</span>`).join('') : '';
         const rollHeaderHtml = (entry.rollSummary || badgesHtml) ? `<div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">${entry.rollSummary ? `<span class="font-semibold">${escapeHtml(entry.rollSummary)}</span>` : '<span></span>'}${badgesHtml ? `<div class="flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}</div>` : '';
