@@ -1405,7 +1405,6 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
       const portrait = extractStatValue(md, 'Portrait|Avatar|Image|Token') || (md.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1] || '').trim() || '';
       return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, details: details.slice(0, 5), portrait };
     }
-    ```javascript
     function renderXpTrackerUI() {
       const statusEl = document.getElementById('char-xp-status'), barEl = document.getElementById('char-xp-bar'), nextEl = document.getElementById('char-xp-next');
       if (!statusEl || !barEl || !nextEl) return;
