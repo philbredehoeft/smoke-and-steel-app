@@ -898,8 +898,9 @@
       const step2SystemPrompt = `You are the Rules & Math Evaluator for a solo D&D 5e game (Hard Mode).
 The player has chosen, mixed, or written an action in plain narrative language. Translate that action into exact 5e dice/rolls using ONLY the provided authoritative state. Do not invent or alter HP until rolls resolve.
 
-RULES FOR WHEN & HOW TO ROLL:
-- Initiative First: If \`combat.active && combat.awaitingInitiative\` is true, include an \`initiative\` roll (\`1d20${initMod >= 0 ? `+${initMod}` : initMod}\`, \`dcOrAc: 0\`) as the first roll before any attack/action roll!
+RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
+- Initiative First: If \`combat.active && combat.awaitingInitiative\` is true, include an \`initiative\` roll (\`1d20${initMod >= 0 ? `+${initMod}` : initMod}\`, \`dcOrAc: 0\`) first (with Advantage if attacking while Hidden/Invisible). Under 2024 rules, Surprised enemies get Disadvantage on Initiative—they do NOT lose their turn.
+- 2024 Action Economy: Drinking a Potion of Healing, Pact of the Blade, and Hexblade's Curse are Bonus Actions. Only ONE spell slot may be expended per turn. Exhaustion imposes -2 per level to D20 Tests.
 - Story, Social & Mixed Actions: Searching, traps, climbing, hazards, bluffing/persuading/intimidating, or hybrid actions (e.g., "distract the guard while sneaking past" -> queue BOTH Deception and Stealth!).
 - Combat Attacks (Single & Multi-Ray):
   - Single attack (weapon swing, Fire Bolt): request ONLY 1 roll with \`purpose: "attack"\`, \`formula: "1d20+${spellAtk}"\` (for spell) or weapon atk mod, \`dcOrAc: <target AC>\`. NEVER include a separate \`damage\` roll in \`rolls\` — the engine chains damage automatically ONLY if the attack hits!
@@ -1742,7 +1743,7 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
       return living.find((e) => low.includes(e.name.toLowerCase())) || living.find((e) => { const nM = e.name.match(/\b(\d+|[a-c])\b$/i); return nM && new RegExp(`(?:skirmisher|goblin|sentry|orc|enemy|target)?\\s*#?${escapeRegex(nM[1])}\\b`, 'i').test(low); }) || living[0];
     }
 
-    function isBonusActionText(text) { return /\b(bonus\s*action|second\s*wind|healing\s*word|misty\s*step|cunning\s*action|patient\s*defense|step\s*of\s*the\s*wind|hunter'?s\s*mark|hex|off-?hand)\b/i.test(String(text || '')); }
+    function isBonusActionText(text) { return /\b(bonus\s*action|second\s*wind|healing\s*word|misty\s*step|cunning\s*action|patient\s*defense|step\s*of\s*the\s*wind|hunter'?s\s*mark|hexblade'?s\s*curse|hex|off-?hand|pact\s+of\s+the\s+blade|potion\s+of\s+healing|healing\s+potion)\b/i.test(String(text || '')); }
     function spendOneAction(econ) { const cur = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1); econ.actionsRemaining = Math.max(0, cur - 1); econ.actionUsed = econ.actionsRemaining <= 0; }
 
     function recordTextActionEconomy(actionText) {
@@ -1780,7 +1781,13 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
     function buildEnemyInitBoard(enemies, playerInitVal) {
       const playerName = String(state.characterName || 'Adventurer').trim();
       const board = [{ name: playerName, initiative: Number(playerInitVal), initMod: getPlayerInitMod(), isPlayer: true }];
-      (enemies || []).forEach((en) => { const initMod = Number.isFinite(Number(en.init_mod)) ? Number(en.init_mod) : 1, r = rollEngineD20(initMod, 'normal'); board.push({ name: en.name, initiative: r.total, initMod, rawRoll: r.raw, isPlayer: false }); });
+      (enemies || []).forEach((en) => {
+        const initMod = Number.isFinite(Number(en.init_mod)) ? Number(en.init_mod) : 1;
+        const isSurprised = /\bsurprised\b/i.test(en.status || '');
+        const r = rollEngineD20(initMod, isSurprised ? 'disadvantage' : 'normal');
+        if (isSurprised) en.status = 'Active';
+        board.push({ name: en.name, initiative: r.total, initMod, rawRoll: r.raw, initMode: isSurprised ? 'Disadv' : '', isPlayer: false });
+      });
       return board.sort((a, b) => (b.initiative - a.initiative) || (b.initMod - a.initMod) || (a.isPlayer ? -1 : 1));
     }
 
@@ -1887,7 +1894,7 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
 
       if (initStep || isInitRoll) {
         combat.awaitingInitiative = false; state.initiativeBoard = buildEnemyInitBoard(combat.enemies, initRollTotal ?? 12); combat.round = 1; combat.roundActorsActed = [];
-        state.initiativeBoard.forEach((b) => { if (!b.isPlayer) engineRollLines.push(`${b.name} Initiative: d20 (${b.rawRoll}) ${b.initMod >= 0 ? `+ ${b.initMod}` : `- ${Math.abs(b.initMod)}`} = ${b.initiative}`); });
+        state.initiativeBoard.forEach((b) => { if (!b.isPlayer) engineRollLines.push(`${b.name} Initiative${b.initMode ? ` (${b.initMode})` : ''}: d20 (${b.rawRoll}) ${b.initMod >= 0 ? `+ ${b.initMod}` : `- ${Math.abs(b.initMod)}`} = ${b.initiative}`); });
         engineRollLines.push(`${playerName} Initiative: ${initRollTotal}`); engineLog.push(`Initiative Order locked: ${state.initiativeBoard.map((b) => `${b.name} (${b.initiative})`).join(' -> ')}`);
       }
 
@@ -1927,8 +1934,9 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
         if (!enemy || (Number(enemy.hp) || 0) <= 0 || /defeated|fled/i.test(enemy.status || '')) { idx++; continue; }
         acted.add(enemy.name.toLowerCase()); acted.add(enemy.name.split(/\s+/)[0].toLowerCase());
 
-        if (/\bsurprised\b/i.test(enemy.status || '')) { enemy.status = 'Active'; engineLog.push(`[Round ${combat.round}] ${enemy.name} is Surprised and loses its turn.`); engineRollLines.push(`[R${combat.round}] ${enemy.name}: Surprised (skips turn)`); idx++; continue; }
-        const hasDisadv = Boolean(econ.dodging) || /\b(restrained|poisoned|frightened|blinded)\b/i.test(enemy.status || '');
+        const wasSapped = /\bsapped\b/i.test(enemy.status || '');
+        if (wasSapped) enemy.status = enemy.status.replace(/\bsapped\b[,\s]*/i, '').trim() || 'Active';
+        const hasDisadv = Boolean(econ.dodging) || wasSapped || /\b(restrained|poisoned|frightened|blinded)\b/i.test(enemy.status || '');
         if (/\bprone\b/i.test(enemy.status || '')) { enemy.status = 'Active'; engineLog.push(`[Round ${combat.round}] ${enemy.name} stands up from Prone.`); }
 
         const atkMod = Number.isFinite(Number(enemy.atk_mod)) ? Number(enemy.atk_mod) : 3, atk = rollEngineD20(atkMod, hasDisadv ? 'disadvantage' : 'normal'), disadvNote = hasDisadv ? ' (Disadv)' : '';
@@ -2149,7 +2157,7 @@ ${trimMarkdownNotes(state.files.character.content, 6)}`;
 
     async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '') {
       const activeChar = state.characterName || 'the player character', activeFirst = activeChar.split(/\s+/)[0] || 'the adventurer', inCombatNow = Boolean(state.combatState?.active), isMultiRollSequence = Array.isArray(allQueueResults) && allQueueResults.length > 1;
-      const systemInstruction = `You are the Dungeon Master for a solo D&D 5e campaign (Hard Mode). Always keep ${activeChar} (${activeFirst}) as the active character.
+      const systemInstruction = `You are the Dungeon Master for a solo D&D 5e (2024 PHB Rules) campaign (Hard Mode). Always keep ${activeChar} (${activeFirst}) as the active character. Follow 2024 5e rules: Potions of Healing are a Bonus Action, Surprise grants Initiative Disadvantage (no skipped turns), max 1 spell slot per turn, Heroic Inspiration allows rerolling any die, and Long Rests restore all Hit Dice.
 CRITICAL RULES FOR NARRATIVE, MATH & STATE:
 1. NEVER invent, re-roll, or alter dice numbers, hit/miss outcomes, HP math, or enemy deaths/kills — the client dice & combat engine is authoritative. When [ENGINE COMBAT & ROLL LOG] is provided, treat every hit, miss, Shield block, damage number, enemy HP change, kill, and round/turn transition in it as final fact! Never narrate a blocked attack as dealing damage, and never narrate a hit/HP loss as blocked.
 2. When resolving rolls outside active melee combat (such as trap disarm + DEX save sequences), populate \`state_delta\` with exact numeric \`hp_delta\`, \`temp_hp\`, \`add_conditions\`, \`remove_conditions\`, and \`notes\`. Inside active combat, leave \`state_delta.hp_delta\` as 0 because the combat engine handles combat HP.
@@ -2619,8 +2627,13 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
     function closeRollModal() { stopDieIdleLoop(); document.getElementById('roll-overlay').classList.add('hidden'); if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI(); }
 
     function evaluateAttackOutcome(rollObj) {
-      const isSingleD20 = Number(rollObj.sides) === 20 && (Number(rollObj.diceCount) || 1) === 1, isNat20 = isSingleD20 && Number(rollObj.raw) === 20, isNat1 = isSingleD20 && Number(rollObj.raw) === 1, targetAc = Number(rollObj.dc) > 0 ? Number(rollObj.dc) : getPrimaryEnemyAC();
-      return { hit: isNat20 || (!isNat1 && Number(rollObj.total) >= targetAc), isCrit: Boolean(isNat20 || state.isCritDamageOverlay), targetAc };
+      const isSingleD20 = Number(rollObj.sides) === 20 && (Number(rollObj.diceCount) || 1) === 1;
+      const targetName = String(state.combatState?.pendingTargetName || '').toLowerCase();
+      const targetObj = (state.combatState?.enemies || []).find((e) => targetName && e.name.toLowerCase().includes(targetName));
+      const isCursed = Boolean(targetObj && /\bcursed\b/i.test(targetObj.status || ''));
+      const isNatCrit = isSingleD20 && (Number(rollObj.raw) === 20 || (isCursed && Number(rollObj.raw) === 19));
+      const isNat1 = isSingleD20 && Number(rollObj.raw) === 1, targetAc = Number(rollObj.dc) > 0 ? Number(rollObj.dc) : getPrimaryEnemyAC();
+      return { hit: isNatCrit || (!isNat1 && Number(rollObj.total) >= targetAc), isCrit: Boolean(isNatCrit || state.isCritDamageOverlay), targetAc };
     }
 
     function commitRollResult() {
