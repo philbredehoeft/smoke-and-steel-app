@@ -1003,7 +1003,8 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         const rollHeaderHtml = (entry.rollSummary || badgesHtml) ? `<div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">${entry.rollSummary ? `<span class="font-semibold">${escapeHtml(entry.rollSummary)}</span>` : '<span></span>'}${badgesHtml ? `<div class="flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}</div>` : '';
         const cleanBeat = String(entry.playerBeat || '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1');
         const beatHtml = cleanBeat ? `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-2.5 mb-3 pb-3 border-b border-stone-800/80">${formatProseHtml(cleanBeat)}</div>` : '';
-        el.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">${escapeHtml(entry.label || 'Dungeon Master')}</p>${rollHeaderHtml}${beatHtml}<div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
+        const rewriteBtnHtml = (attachSuggested && state.lastDmRenderContext) ? `<button type="button" class="rewrite-dm-btn text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium transition" title="Rewrite this scene with the same dice results">&#8635; Rewrite</button>` : '';
+        el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><p class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold">${escapeHtml(entry.label || 'Dungeon Master')}</p>${rewriteBtnHtml}</div>${rollHeaderHtml}${beatHtml}<div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
         const opts = Array.isArray(entry.suggestedOptions) ? entry.suggestedOptions : (Array.isArray(entry.suggestedRolls) ? entry.suggestedRolls : []);
         if (attachSuggested && opts.length > 0) renderSuggestedOptions(el, opts);
       } else if (entry.type === 'setup') {
@@ -1968,8 +1969,7 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
 2. Outside active melee combat, populate \`state_delta\` with exact numeric \`hp_delta\`, \`temp_hp\`, \`add_conditions\`, \`remove_conditions\`, and \`notes\`. Inside active combat, leave \`state_delta.hp_delta\` as 0.
 3. Never write bracketed dice tags like [Attack: ...], [Damage: ...], or [Initiative: ...] inside \`narrative\`. Never mention "suggested options", "dice pool", or UI buttons in \`narrative\`.
 4. Always provide an accurate \`location\` and a crisp 1-sentence \`scene_summary\`. If an objective/milestone completes or transitions, list it in \`milestone_updates\`.
-5. Put the 1-2 sentence action buildup leading into the dice roll in \`player_beat\`, and put the full roll outcome, reaction, and scene conclusion in \`narrative\`. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
-6. Provide 3-4 diverse \`suggested_options\` as pure narrative flavor hooks with wide dynamic range (${inCombatNow ? 'direct strike, spell/environmental gambit, defensive move, or bluff/maneuver' : 'bold exploration, investigation/trickery, social probe, or cautious preparation'}). Write purely in natural story language — NEVER include dice formulas, DCs, ACs, or [ACTION]/[FREE] tags.`;
+5. PACING & STORYTELLING: ${inCombatNow ? 'COMBAT MODE: Keep `player_beat` to 1-2 crisp sentences and `narrative` to 1-2 kinetic paragraphs—UNLESS this turn lands a Critical Hit or defeats an enemy, in which case give it a vivid dramatic flourish!' : `STORY MODE: Write like an immersive fantasy novel! Put 2-3 vivid sentences in \`player_beat\` capturing ${activeFirst}'s focus and intent, and write 2-4 rich, atmospheric paragraphs in \`narrative\`. Include ${activeFirst}'s internal thoughts, feelings, instincts, sensory details (cold stone, echoes, shadows, tension), and personal reactions to every success or slip—especially when combining multiple actions.`} Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.6. Provide 3-4 diverse \`suggested_options\` as pure narrative flavor hooks with wide dynamic range (${inCombatNow ? 'direct strike, spell/environmental gambit, defensive move, or bluff/maneuver' : 'bold exploration, investigation/trickery, social probe, or cautious preparation'}). Write purely in natural story language — NEVER include dice formulas, DCs, ACs, or [ACTION]/[FREE] tags.`;
       const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, player_beat: { type: 'STRING' }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'player_beat', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
       const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
@@ -2174,6 +2174,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [];
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
         state.lastFailedRequest = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI();
+        state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound: engineMeta.displayRound || 0, combinedRollLines };
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, rollSummary: badge, stateBadges: engineMeta._stateBadges || [], playerBeat: (dm.player_beat || '').trim(), narrative: cleanedProse, suggestedOptions: options }, true);
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
@@ -2226,7 +2227,40 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       } catch (err) { state.turnPhase = 'IDLE'; syncTurnPhaseUI(); await endBusyState(); appendSystemMessage(err.message, 'error'); }
     }
 
+    async function rewriteLastDmTurn() {
+      const ctx = state.lastDmRenderContext, cfg = getConfig();
+      if (!ctx || !cfg.geminiKey || state.turnPhase !== 'IDLE') return;
+      let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
+      if (lastDmIdx < 0) return;
+      state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI();
+      await beginBusyState('Rewriting Scene...', `Using ${cfg.geminiModel}`);
+      const savedHist = [...state.turnHistory];
+      if (state.turnHistory.length > 0) state.turnHistory = state.turnHistory.slice(0, -1);
+      try {
+        const rewriteNote = `${ctx.setupBeat ? ctx.setupBeat + '\n' : ''}[REWRITE REQUEST: Keep the exact same dice results and outcomes, but rewrite with richer storytelling, internal feelings, sensory atmosphere, and character reactions.]`;
+        const dmResponse = await callGeminiDM(cfg, ctx.actionText, ctx.primaryRoll, ctx.allResults, ctx.engineLogs, rewriteNote), dm = dmResponse.parsed || {};
+        const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: ctx.combinedRollLines }, ctx.displayRound);
+        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
+        const targetEntry = state.storyEntries[lastDmIdx];
+        targetEntry.label = `Dungeon Master · ${dmResponse.modelUsed}`;
+        targetEntry.playerBeat = (dm.player_beat || '').trim();
+        targetEntry.narrative = cleanedProse;
+        targetEntry.suggestedOptions = Array.isArray(dm.suggested_options) ? dm.suggested_options : targetEntry.suggestedOptions;
+        saveCampaignMemory(); renderStoryLogFromState();
+        if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo && state.files.sessionLog.path) {
+          state.files.sessionLog.content = buildSessionLogMarkdown(cfg);
+          await persistMarkdownToGitHub(cfg, new Set(['sessionLog']), ctx.primaryRoll);
+        }
+      } catch (err) {
+        state.turnHistory = savedHist;
+        appendSystemMessage(`Rewrite failed: ${err.message}`, 'error');
+      } finally {
+        state.turnPhase = 'IDLE'; syncTurnPhaseUI(); await endBusyState();
+      }
+    }
+
     document.getElementById('story-log').addEventListener('click', (e) => {
+      if (e.target.closest('.rewrite-dm-btn')) { rewriteLastDmTurn(); return; }
       if (e.target.closest('.retry-turn-btn')) { const req = state.lastFailedRequest; if (!req || state.turnPhase !== 'IDLE') return; state.lastFailedRequest = null; state.rollQueueState = { actionText: req.actionText, setupNarration: '', requests: [], currentIndex: 0, results: Array.isArray(req.allQueueResults) ? req.allQueueResults : [] }; resolveQueuedRollsOutcome(state.rollQueueState, req.rollObj || null); return; }
       if (e.target.closest('.begin-scene-btn')) { if (state.turnPhase !== 'IDLE') return; generateOpeningSceneFromDM(); }
     });
