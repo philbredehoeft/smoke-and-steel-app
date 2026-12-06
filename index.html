@@ -2744,10 +2744,9 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
     function scheduleFastRollIfReady() {
       if (!state.fastRoll || state.lastRoll === null || getNextUnrolledRider() || (state.bonusDieSides > 0 && state.bonusRoll === null)) return;
-      document.getElementById('die-sub').textContent = `${document.getElementById('die-sub').textContent} · Auto-submitting...`;
+      document.getElementById('die-sub').textContent = `${document.getElementById('die-sub').textContent} · Auto-submitting in 4s...`;
       if (state.fastRollTimer) clearTimeout(state.fastRollTimer);
-      state.fastRollTimer = setTimeout(() => { state.fastRollTimer = null; if (!document.getElementById('roll-overlay').classList.contains('hidden') && state.lastRoll !== null && !isRollingAnim && !getNextUnrolledRider()) commitRollResult(); }, 1350);
-    }
+      state.fastRollTimer = setTimeout(() => { state.fastRollTimer = null; if (!document.getElementById('roll-overlay').classList.contains('hidden') && state.lastRoll !== null && !isRollingAnim && !getNextUnrolledRider()) commitRollResult(); }, 4000);
 
     function renderEquationTray() {
       const tray = document.getElementById('roll-equation-tray'); if (!tray) return;
