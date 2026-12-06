@@ -315,10 +315,14 @@
 
   <!-- BG3-STYLE POLYHEDRAL 3D ROLL OVERLAY MODAL -->
   <div id="roll-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-sm rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 p-4 text-center space-y-3 shadow-2xl">
+    <div class="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 p-4 text-center space-y-2.5 shadow-2xl">
       <div class="space-y-0.5">
         <h3 id="overlay-label" class="font-display text-lg sm:text-xl tracking-wide text-stone-100">Arcana</h3>
         <p id="overlay-subtitle" class="text-[11px] tracking-wider uppercase text-amber-300/80 font-medium">Skill Check</p>
+        <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+          <span id="roll-mode-banner" class="hidden px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase"></span>
+          <span id="roll-tool-pill" class="hidden px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 text-[10px] font-semibold"></span>
+        </div>
         <p id="overlay-setup-narration" class="hidden font-serif italic text-xs text-stone-300/90 pt-1 leading-snug"></p>
         <p id="overlay-stakes" class="hidden text-[11px] text-rose-300/90 bg-rose-950/35 border border-rose-500/30 rounded-lg px-2.5 py-1 mt-1 leading-snug"></p>
       </div>
@@ -367,9 +371,10 @@
           <div class="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/60 to-amber-400/80"></div>
         </div>
         <div class="relative z-10 flex flex-col items-center justify-center pt-1">
-          <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="248" height="164" class="mx-auto block"></canvas></button>
+          <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="248" height="156" class="mx-auto block"></canvas></button>
           <div id="die-sub" class="text-[11px] text-stone-300/90 -mt-1">Tap die to roll</div>
-          <div id="multi-roll-strip" class="flex flex-wrap items-center justify-center gap-1.5 mt-2"></div>
+          <div id="roll-equation-tray" class="hidden w-full flex flex-wrap items-center justify-center gap-1.5 mt-2.5 pt-2 border-t border-amber-500/20"></div>
+          <div id="multi-roll-strip" class="hidden"></div>
           <div id="roll-outcome-banner" class="hidden mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide"></div>
         </div>
       </div>
@@ -398,7 +403,7 @@
 
       <label class="inline-flex items-center justify-center gap-2 text-[11px] text-stone-300 cursor-pointer select-none">
         <input id="chk-fast-roll" type="checkbox" class="rounded bg-canvas border-stone-600 text-amber-500 focus:ring-amber-500" />
-        <span>Fast Roll (auto-submit when no Bonus Die)</span>
+        <span>Fast Roll (auto-submit when all dice finish)</span>
       </label>
 
       <div class="flex items-center justify-between gap-3 pt-0.5">
@@ -802,12 +807,35 @@
       return charChanged;
     }
 
+    function detectToolsAndSynergy(md, labelText = '', actionText = '') {
+      const sheet = String(md || ''), combined = `${labelText} ${actionText}`.toLowerCase();
+      const toolRules = [
+        { name: "Thieves' Tools", sheetRx: /thieves'?\s*tools?/i, actRx: /\b(thieves'?\s*tools?|lockpick|pick\s*(?:the\s*)?lock|disarm|trap|tumbler|lock)\b/i, skills: ['sleight of hand', 'investigation'] },
+        { name: 'Forgery Kit', sheetRx: /forgery\s*kit/i, actRx: /\b(forgery|forge|counterfeit|documents?|papers?|seal|signature)\b/i, skills: ['deception', 'investigation'] },
+        { name: 'Disguise Kit', sheetRx: /disguise\s*kit|mask\s+of\s+many\s+faces/i, actRx: /\b(disguise|impersonat|facade)\b/i, skills: ['deception', 'performance'] },
+        { name: 'Herbalism Kit', sheetRx: /herbalism\s*kit/i, actRx: /\b(herbalism|antitoxin|poultice|herbs?)\b/i, skills: ['medicine', 'nature'] },
+        { name: "Poisoner's Kit", sheetRx: /poisoner'?s?\s*kit/i, actRx: /\b(poison|toxin|venom)\b/i, skills: ['medicine', 'nature'] }
+      ];
+      for (const tr of toolRules) {
+        if (tr.sheetRx.test(sheet) && tr.actRx.test(combined)) {
+          const hasSkill = (state.parsedChar?.skills || []).some((s) => tr.skills.includes(s.name.toLowerCase()) && Number(s.mod) >= getProficiencyBonus());
+          return { toolName: tr.name, synergyAdv: hasSkill, reason: hasSkill ? `${tr.name} + Skill` : '' };
+        }
+      }
+      if (/\bactor\b/i.test(sheet) && /\b(deception|performance|mimic|voice|disguise)\b/i.test(combined)) {
+        return { toolName: 'Actor Feat', synergyAdv: true, reason: 'Actor Feat' };
+      }
+      return { toolName: '', synergyAdv: false, reason: '' };
+    }
+
     function openNextQueuedRoll() {
       const q = state.rollQueueState; if (!q || !Array.isArray(q.requests) || q.currentIndex >= q.requests.length) return;
       const req = q.requests[q.currentIndex], parsedFormula = parseRollFormula(req.formula, 0);
       const isDmg = req.purpose === 'damage' || (/\bdamage\b|\bdmg\b/i.test(req.label) && req.purpose !== 'attack');
       const isInit = req.purpose === 'initiative' || /\binitiative\b/i.test(`${req.label} ${req.skillOrStat}`);
       const isAtk = !isDmg && !isInit && (req.purpose === 'attack' || /\battack\b/i.test(`${req.label} ${req.skillOrStat}`));
+      const isSave = !isDmg && !isInit && !isAtk && (req.purpose === 'save' || /\bsave\b|\bsaving\s*throw\b/i.test(`${req.label} ${req.skillOrStat}`));
+      const rollPurpose = isDmg ? 'damage' : isInit ? 'initiative' : isAtk ? 'attack' : isSave ? 'save' : 'skill';
       const dcNum = (isDmg || isInit) ? 0 : (Number(req.dcOrAc) || 0);
       const dmgSpec = isAtk ? extractWeaponDamageForAction(state.files.character.content || '', req.label || req.skillOrStat, q.actionText) : null;
       const stepLabel = q.requests.length > 1 ? `[Roll ${q.currentIndex + 1}/${q.requests.length}] ${req.label}` : req.label;
@@ -821,20 +849,26 @@
       else if (isDmg && /\bscorching\s*ray\b/i.test(`${req.label} ${req.skillOrStat} ${q.actionText}`)) { finalDiceCount = 2; finalSides = 6; finalMod = 0; }
       else if (isDmg && /\btoll\s*the\s*dead\b/i.test(`${req.label} ${req.skillOrStat} ${q.actionText}`)) { const en = getPrimaryEnemyObj(), hurt = Boolean(en && Number(en.hp) < Number(en.max_hp)); finalDiceCount = getCantripDiceCount(getCharacterLevel()); finalSides = hurt ? 12 : 8; finalMod = 0; }
 
-      let rollMode = parsedFormula.rollMode || 'normal';
+      let rollMode = parsedFormula.rollMode || 'normal', modeReason = rollMode !== 'normal' ? 'Roll Rule' : '';
       const labelCue = `${req.label} ${req.skillOrStat}`;
       if (rollMode === 'normal') {
-        if (/\bdisadvantage\b/i.test(labelCue)) rollMode = 'disadvantage';
-        else if (/\badvantage\b/i.test(labelCue) || (isAtk && /\b(?:faerie\s*fire|hidden|unseen|vex)\b/i.test(labelCue))) rollMode = 'advantage';
+        if (/\bdisadvantage\b/i.test(labelCue)) { rollMode = 'disadvantage'; modeReason = 'Condition'; }
+        else if (/\badvantage\b/i.test(labelCue)) { rollMode = 'advantage'; modeReason = /\bfaerie\b/i.test(labelCue) ? 'Faerie Fire' : /\bvex\b/i.test(labelCue) ? 'Vex' : 'Advantage'; }
+        else if (isAtk && /\bfaerie\s*fire\b/i.test(labelCue)) { rollMode = 'advantage'; modeReason = 'Faerie Fire'; }
+        else if (isAtk && /\bvex\b/i.test(labelCue)) { rollMode = 'advantage'; modeReason = 'Vex'; }
+        else if (isAtk && /\b(hidden|unseen)\b/i.test(labelCue)) { rollMode = 'advantage'; modeReason = 'Unseen Attacker'; }
       }
       if (isAtk && rollMode === 'normal') {
         const isRanged = /\b(fire\s*bolt|scorching\s*ray|eldritch\s*blast|ray|bow|crossbow|javelin|ranged)\b/i.test(`${req.label} ${q.actionText}`);
-        if (hasProneEnemyTarget()) rollMode = isRanged ? 'disadvantage' : 'advantage';
-        else if (state.vexAdvantage || targetHasAdvantageCondition()) rollMode = 'advantage';
+        if (hasProneEnemyTarget()) { rollMode = isRanged ? 'disadvantage' : 'advantage'; modeReason = isRanged ? 'Target Prone (Ranged)' : 'Target Prone'; }
+        else if (state.vexAdvantage) { rollMode = 'advantage'; modeReason = 'Vex'; }
+        else if (targetHasAdvantageCondition()) { rollMode = 'advantage'; modeReason = /faerie/i.test(getPrimaryEnemyObj()?.status || '') ? 'Faerie Fire' : 'Condition'; }
       }
+      const toolInfo = (!isDmg && !isAtk) ? detectToolsAndSynergy(state.files.character.content || '', labelCue, q.actionText) : { toolName: '', synergyAdv: false, reason: '' };
+      if (rollMode === 'normal' && toolInfo.synergyAdv) { rollMode = 'advantage'; modeReason = toolInfo.reason; }
       const subtitleText = isAtk ? `Attack Roll${dcNum > 0 ? ` · Target AC ${dcNum}` : ''}` : isInit ? 'Combat Initiative' : isDmg ? (/\bburning\s*hands\b/i.test(`${req.label} ${q.actionText}`) ? `Target DEX Save vs DC ${getSpellSaveDC()} · Damage Roll` : 'Damage Roll') : (dcNum > 0 ? `DC ${dcNum} · ${String(req.purpose || 'check').toUpperCase()}` : `${req.skillOrStat || 'Skill'} Check`);
       syncTurnPhaseUI();
-      openRollModal({ label: req.label || req.skillOrStat || 'Check', displayName: stepLabel, subtitle: subtitleText, stakesIfFail: req.stakesIfFail || '', mod: finalMod, dc: dcNum, sides: finalSides, diceCount: finalDiceCount, mode: rollMode, isAttack: isAtk, actionText: q.actionText, dmgSpec });
+      openRollModal({ label: req.label || req.skillOrStat || 'Check', displayName: stepLabel, subtitle: subtitleText, stakesIfFail: req.stakesIfFail || '', mod: finalMod, dc: dcNum, sides: finalSides, diceCount: finalDiceCount, mode: rollMode, modeReason, toolName: toolInfo.toolName, purpose: rollPurpose, isAttack: isAtk, actionText: q.actionText, dmgSpec });
     }
 
     function cancelRollQueue(announce = true) { closeRollModal(); clearPendingRoll(); state.rollQueueState = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI(); if (announce) appendSystemMessage('Cancelled pending rolls. Choose or type a different action.', 'info'); }
@@ -2608,28 +2642,33 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
     function rot3(p, rx, ry, rz) { let [x, y, z] = p, cy = Math.cos(ry), sy = Math.sin(ry), x1 = x * cy + z * sy, z1 = -x * sy + z * cy, cx = Math.cos(rx), sx = Math.sin(rx), y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx, cz = Math.cos(rz), sz = Math.sin(rz); return [x1 * cz - y2 * sz, x1 * sz + y2 * cz, z2]; }
 
-    function drawPolyhedronDie(sides, valueText, rx, ry, rz = 0, settled = false) {
-      const w = dieCanvas.width, h = dieCanvas.height, cx = w / 2, cy = h / 2 + 2, scale = 54, { verts, faces } = buildPolyhedronMesh(sides);
-      dieCtx.clearRect(0, 0, w, h);
-      const glow = dieCtx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 74); glow.addColorStop(0, settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      dieCtx.fillStyle = glow; dieCtx.beginPath(); dieCtx.arc(cx, cy + 4, 74, 0, Math.PI * 2); dieCtx.fill();
-      dieCtx.fillStyle = 'rgba(0, 0, 0, 0.42)'; dieCtx.beginPath(); dieCtx.ellipse(cx, cy + 56, 44, 9, 0, 0, Math.PI * 2); dieCtx.fill();
+    function drawPolyhedronOnCanvas(canvas, sides, valueText, rx, ry, rz = 0, settled = false, scaleFactor = 1) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2 + (scaleFactor < 0.6 ? 0 : 2), scale = 54 * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
+      ctx.clearRect(0, 0, w, h);
+      if (scaleFactor >= 0.7) {
+        const glow = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 74); glow.addColorStop(0, settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy + 4, 74, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.ellipse(cx, cy + 56, 44, 9, 0, 0, Math.PI * 2); ctx.fill();
+      }
       const proj = verts.map((v) => { const r = rot3(v, rx, ry, rz), persp = 3.4 / (3.4 - r[2]); return { sx: cx + r[0] * scale * persp, sy: cy - r[1] * scale * persp, z: r[2], raw: r }; });
       const ordered = faces.map((idxArr) => { const pts = idxArr.map((i) => proj[i]), avgZ = pts.reduce((s, p) => s + p.z, 0) / pts.length, u = [pts[1].raw[0] - pts[0].raw[0], pts[1].raw[1] - pts[0].raw[1], pts[1].raw[2] - pts[0].raw[2]], v = [pts[2].raw[0] - pts[0].raw[0], pts[2].raw[1] - pts[0].raw[1], pts[2].raw[2] - pts[0].raw[2]]; return { pts, avgZ, nz: u[0] * v[1] - u[1] * v[0] }; }).sort((a, b) => a.avgZ - b.avgZ);
       ordered.forEach((f) => {
         if (f.nz < -0.55) return;
-        const light = Math.max(0.15, Math.min(1, 0.55 + f.nz * 0.45)), grad = dieCtx.createLinearGradient(cx, cy - 45, cx, cy + 45);
+        const light = Math.max(0.15, Math.min(1, 0.55 + f.nz * 0.45)), grad = ctx.createLinearGradient(cx, cy - 45 * scaleFactor, cx, cy + 45 * scaleFactor);
         if (settled) { grad.addColorStop(0, `rgba(76, 61, 122, ${0.42 + light * 0.34})`); grad.addColorStop(0.55, `rgba(42, 34, 68, ${0.48 + light * 0.32})`); grad.addColorStop(1, `rgba(25, 21, 42, ${0.58 + light * 0.28})`); }
         else { grad.addColorStop(0, `rgba(92, 74, 145, ${0.38 + light * 0.32})`); grad.addColorStop(1, `rgba(30, 25, 48, ${0.52 + light * 0.28})`); }
-        dieCtx.beginPath(); f.pts.forEach((p, i) => (i === 0 ? dieCtx.moveTo(p.sx, p.sy) : dieCtx.lineTo(p.sx, p.sy))); dieCtx.closePath();
-        dieCtx.fillStyle = grad; dieCtx.fill(); dieCtx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.78)' : 'rgba(214, 196, 255, 0.44)'; dieCtx.lineWidth = settled ? 1.5 : 1.15; dieCtx.stroke();
+        ctx.beginPath(); f.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy))); ctx.closePath();
+        ctx.fillStyle = grad; ctx.fill(); ctx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.78)' : 'rgba(214, 196, 255, 0.44)'; ctx.lineWidth = Math.max(0.8, (settled ? 1.5 : 1.15) * scaleFactor); ctx.stroke();
       });
-      const badgeR = 25, badgeGrad = dieCtx.createRadialGradient(cx, cy - 5, 3, cx, cy, badgeR); badgeGrad.addColorStop(0, 'rgba(24, 20, 38, 0.92)'); badgeGrad.addColorStop(1, 'rgba(13, 11, 22, 0.84)');
-      dieCtx.beginPath(); dieCtx.arc(cx, cy, badgeR, 0, Math.PI * 2); dieCtx.fillStyle = badgeGrad; dieCtx.fill(); dieCtx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.95)' : 'rgba(245, 158, 11, 0.55)'; dieCtx.lineWidth = 1.6; dieCtx.stroke();
-      const labelStr = String(valueText ?? `d${sides}`);
-      dieCtx.font = labelStr.length >= 3 ? '700 18px Cinzel, Georgia, serif' : '700 23px Cinzel, Georgia, serif'; dieCtx.textAlign = 'center'; dieCtx.textBaseline = 'middle';
-      dieCtx.fillStyle = 'rgba(0, 0, 0, 0.85)'; dieCtx.fillText(labelStr, cx + 1, cy + 2); dieCtx.fillStyle = settled ? '#fef3c7' : '#fde68a'; dieCtx.fillText(labelStr, cx, cy + 1);
+      const badgeR = Math.max(10, 25 * scaleFactor), badgeGrad = ctx.createRadialGradient(cx, cy - 3 * scaleFactor, 2, cx, cy, badgeR); badgeGrad.addColorStop(0, 'rgba(24, 20, 38, 0.92)'); badgeGrad.addColorStop(1, 'rgba(13, 11, 22, 0.84)');
+      ctx.beginPath(); ctx.arc(cx, cy, badgeR, 0, Math.PI * 2); ctx.fillStyle = badgeGrad; ctx.fill(); ctx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.95)' : 'rgba(245, 158, 11, 0.55)'; ctx.lineWidth = Math.max(1, 1.6 * scaleFactor); ctx.stroke();
+      const labelStr = String(valueText ?? `d${sides}`), basePx = Math.round((labelStr.length >= 3 ? 18 : 23) * (scaleFactor < 0.6 ? 0.52 : scaleFactor));
+      ctx.font = `700 ${Math.max(10, basePx)}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)'; ctx.fillText(labelStr, cx + 1, cy + 1); ctx.fillStyle = settled ? '#fef3c7' : '#fde68a'; ctx.fillText(labelStr, cx, cy);
     }
+
+    function drawPolyhedronDie(sides, valueText, rx, ry, rz = 0, settled = false) { drawPolyhedronOnCanvas(dieCanvas, sides, valueText, rx, ry, rz, settled, 1); }
 
     let isRollingAnim = false, dieIdleFrame = null, dieIdleAngle = 0.45;
     function startDieIdleLoop() {
@@ -2663,27 +2702,42 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
     function getNextUnrolledRider() { return (state.activeRiders || []).find((rd) => rd.armed && rd.total === null && !(rd.flat > 0)) || null; }
 
-    function initCombatRidersForDamage(actionText = '') {
-      const md = state.files.character.content || '', list = [], sneakDice = parseSneakAttackDice(md), prof = getProficiencyBonus(), lvl = getCharacterLevel();
-      const isSpellSaveDmg = !state.chainedAttack && /\b(toll\s*the\s*dead|burning\s*hands|fireball|scorching\s*ray)\b/i.test(`${state.skillLabel} ${actionText}`);
-      if (isSpellSaveDmg) { state.activeRiders = []; return; }
-      const hasHex = /\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || /hex/i.test(state.concentrationSpell || '');
-      if (hasHex) list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: /hex/i.test(state.concentrationSpell || ''), total: null });
-      if (sneakDice > 0) {
-        const hadAdv = Boolean(state.chainedAttack && (state.chainedAttack.mode === 'advantage' || state.chainedAttack.mode === 'super_advantage')) || targetHasAdvantageCondition();
-        list.push({ id: 'sneak', name: 'Sneak Attack', count: sneakDice, sides: 6, flat: 0, label: `+${sneakDice}d6`, armed: hadAdv, total: null });
-      }
-      if (/\bhexblade'?s?\s*curse\b/i.test(md)) {
-        const en = getPrimaryEnemyObj(), isCursed = Boolean(en && /\bcursed\b/i.test(en.status || ''));
-        list.push({ id: 'curse', name: 'Curse', count: 0, sides: 0, flat: prof, label: `+${prof}`, armed: isCursed, total: isCursed ? prof : null });
-      }
-      if (/\bwrathful\s*smite\b/i.test(md)) {
-        const usedSmite = /\bwrathful\s*smite\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`);
-        list.push({ id: 'smite', name: 'Wrathful Smite', count: 1, sides: 6, flat: 0, label: '+1d6', armed: usedSmite, total: null });
-      }
-      if (lvl >= 5 && /\bbooming\s*blade\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`)) {
-        const bbDice = lvl >= 17 ? 3 : lvl >= 11 ? 2 : 1;
-        list.push({ id: 'booming', name: 'Booming Blade', count: bbDice, sides: 8, flat: 0, label: `+${bbDice}d8`, armed: true, total: null });
+    function initRidersForRoll(purpose = 'other', actionText = '') {
+      const md = state.files.character.content || '', list = [], activeTxt = `${state.concentrationSpell || ''} ${(state.activeConditions || []).join(' ')} ${actionText}`;
+      const isHeal = /\bhealing\b|\bpotion\b|\bsecond\s*wind\b/i.test(`${state.skillLabel} ${actionText}`);
+      if (isHeal) { state.activeRiders = []; return; }
+      if (purpose === 'damage') {
+        const sneakDice = parseSneakAttackDice(md), prof = getProficiencyBonus(), lvl = getCharacterLevel();
+        const isSpellSaveDmg = !state.chainedAttack && /\b(toll\s*the\s*dead|burning\s*hands|fireball|scorching\s*ray)\b/i.test(`${state.skillLabel} ${actionText}`);
+        if (!isSpellSaveDmg) {
+          if (/\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || /\bhex\b/i.test(state.concentrationSpell || '')) list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: /\bhex\b/i.test(state.concentrationSpell || ''), total: null });
+          if (sneakDice > 0) {
+            const hadAdv = Boolean(state.chainedAttack && (state.chainedAttack.mode === 'advantage' || state.chainedAttack.mode === 'super_advantage')) || targetHasAdvantageCondition();
+            list.push({ id: 'sneak', name: 'Sneak Attack', count: sneakDice, sides: 6, flat: 0, label: `+${sneakDice}d6`, armed: hadAdv, total: null });
+          }
+          if (/\bhexblade'?s?\s*curse\b/i.test(md)) {
+            const en = getPrimaryEnemyObj(), isCursed = Boolean(en && /\bcursed\b/i.test(en.status || ''));
+            list.push({ id: 'curse', name: 'Curse', count: 0, sides: 0, flat: prof, label: `+${prof}`, armed: isCursed, total: isCursed ? prof : null });
+          }
+          if (/\bwrathful\s*smite\b/i.test(md)) {
+            const usedSmite = /\bwrathful\s*smite\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`);
+            list.push({ id: 'smite', name: 'Wrathful Smite', count: 1, sides: 6, flat: 0, label: '+1d6', armed: usedSmite, total: null });
+          }
+          if (lvl >= 5 && /\bbooming\s*blade\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`)) {
+            const bbDice = lvl >= 17 ? 3 : lvl >= 11 ? 2 : 1;
+            list.push({ id: 'booming', name: 'Booming Blade', count: bbDice, sides: 8, flat: 0, label: `+${bbDice}d8`, armed: true, total: null });
+          }
+        }
+      } else {
+        if ((purpose === 'skill' || purpose === 'initiative' || purpose === 'other') && /\bguidance\b/i.test(`${md} ${activeTxt}`)) {
+          list.push({ id: 'guidance', name: 'Guidance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bguidance\b/i.test(activeTxt), total: null });
+        }
+        if ((purpose === 'attack' || purpose === 'save') && /\bbless\b/i.test(`${md} ${activeTxt}`)) {
+          list.push({ id: 'bless', name: 'Bless', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bbless\b/i.test(activeTxt), total: null });
+        }
+        if (purpose === 'save' && /\bresistance\b/i.test(`${md} ${activeTxt}`)) {
+          list.push({ id: 'resistance', name: 'Resistance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bresistance\b/i.test(activeTxt), total: null });
+        }
       }
       state.activeRiders = list;
     }
@@ -2695,25 +2749,81 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       state.fastRollTimer = setTimeout(() => { state.fastRollTimer = null; if (!document.getElementById('roll-overlay').classList.contains('hidden') && state.lastRoll !== null && !isRollingAnim && !getNextUnrolledRider()) commitRollResult(); }, 1350);
     }
 
+    function renderEquationTray() {
+      const tray = document.getElementById('roll-equation-tray'); if (!tray) return;
+      const isAdvDis = state.dieSides === 20 && state.rollMode !== 'normal';
+      const armedRiders = (state.activeRiders || []).filter((r) => r.armed);
+      const hasOtherDie = state.bonusDieSides > 0;
+      if (!isAdvDis && armedRiders.length === 0 && !hasOtherDie) { tray.classList.add('hidden'); tray.innerHTML = ''; return; }
+      const chunks = [], miniQueue = [];
+      const addOp = (sym) => chunks.push(`<span class="text-xs font-bold text-amber-400/80 px-0.5">${sym}</span>`);
+      if (isAdvDis) {
+        const count = state.rollMode === 'super_advantage' ? 3 : 2, pool = Array.isArray(state.rollPool) ? state.rollPool : Array(count).fill(null);
+        let keptUsed = false;
+        const d20Html = pool.map((val, i) => {
+          const isKept = val !== null && !keptUsed && val === state.lastRoll; if (isKept) keptUsed = true;
+          const cid = `eq_d20_${i}`, dimCls = val !== null && !isKept ? 'opacity-45 line-through border-stone-700' : (val !== null ? 'border-emerald-400/80 bg-emerald-950/25' : 'border-amber-500/40');
+          miniQueue.push({ id: cid, sides: 20, text: val !== null ? String(val) : 'd20', settled: isKept });
+          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${dimCls}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] font-semibold ${isKept ? 'text-emerald-300' : 'text-stone-400'}">${val !== null ? (isKept ? 'Kept' : 'Drop') : `d20 #${i + 1}`}</span></div>`;
+        }).join('');
+        chunks.push(`<div class="flex items-center gap-1">${d20Html}</div>`);
+      } else {
+        const cid = 'eq_main_die', shortMain = state.skillLabel.replace(/\s*(?:Damage|Attack)$/i, '').slice(0, 10) || 'Base';
+        miniQueue.push({ id: cid, sides: state.dieSides, text: state.lastRoll !== null ? String(state.lastRoll) : `${state.diceCount > 1 ? state.diceCount : ''}d${state.dieSides}`, settled: state.lastRoll !== null });
+        chunks.push(`<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${state.lastRoll !== null ? 'border-amber-400/70' : 'border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">${escapeHtml(shortMain)}</span></div>`);
+      }
+      if (state.modifier !== 0) {
+        addOp(state.modifier > 0 ? '+' : '-');
+        chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-black/35 border border-stone-700 text-center"><div class="font-display text-sm font-bold text-amber-300">${Math.abs(state.modifier)}</div><div class="text-[9px] text-stone-400">Mod</div></div>`);
+      }
+      (state.activeRiders || []).forEach((rd, idx) => {
+        if (!rd.armed) return;
+        addOp('+');
+        if (rd.flat > 0) {
+          chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-violet-950/35 border border-violet-400/50 text-center"><div class="font-display text-sm font-bold text-violet-200">${rd.flat}</div><div class="text-[9px] text-violet-300">${escapeHtml(rd.name)}</div></div>`);
+        } else {
+          const cid = `eq_rd_${idx}`, needsTap = rd.total === null && state.lastRoll !== null;
+          miniQueue.push({ id: cid, sides: rd.sides, text: rd.total !== null ? String(rd.total) : rd.label, settled: rd.total !== null });
+          chunks.push(`<button type="button" data-eq-ridx="${idx}" class="eq-rider-btn flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : rd.total !== null ? 'bg-violet-950/35 border-violet-300/70' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] font-semibold ${needsTap ? 'text-amber-200' : 'text-violet-200'}">${escapeHtml(rd.name)}</span></button>`);
+        }
+      });
+      if (hasOtherDie) {
+        addOp('+');
+        const cid = 'eq_other_die', needsTap = state.bonusRoll === null && state.lastRoll !== null;
+        miniQueue.push({ id: cid, sides: state.bonusDieSides, text: state.bonusRoll !== null ? String(state.bonusRoll) : `1d${state.bonusDieSides}`, settled: state.bonusRoll !== null });
+        chunks.push(`<button type="button" id="btn-eq-other-die" class="flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] text-emerald-300 font-semibold">${escapeHtml(state.armedManeuver ? state.armedManeuver.name.split(' ')[0] : 'Bonus')}</span></button>`);
+      }
+      if (state.lastRoll !== null) {
+        addOp('=');
+        chunks.push(`<div class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-center"><div class="font-display text-base font-bold text-amber-200">${computeEffectiveTotal()}</div><div class="text-[9px] text-amber-300 font-semibold">Total</div></div>`);
+      }
+      tray.innerHTML = chunks.join('');
+      tray.classList.remove('hidden');
+      miniQueue.forEach((m) => drawPolyhedronOnCanvas(document.getElementById(m.id), m.sides, m.text, 0.34, 0.48, 0, m.settled, 0.42));
+      tray.querySelectorAll('.eq-rider-btn').forEach((btn) => btn.addEventListener('click', () => {
+        const rd = state.activeRiders[Number(btn.dataset.eqRidx)]; if (!rd || rd.flat > 0) return;
+        rd.total = rollSingleRider(rd); updateRollReadout(); scheduleFastRollIfReady();
+      }));
+      document.getElementById('btn-eq-other-die')?.addEventListener('click', () => { document.getElementById('btn-roll-bonus-die')?.click(); });
+    }
+
     function renderCombatRidersTray() {
       const tray = document.getElementById('combat-riders-tray'); if (!tray) return;
-      const isDmg = Boolean(state.chainedAttack) || (!state.isAttackRoll && /\bdamage\b|\bdmg\b/i.test(state.skillLabel || ''));
-      if (!isDmg || !Array.isArray(state.activeRiders) || state.activeRiders.length === 0) { tray.innerHTML = ''; return; }
+      if (!Array.isArray(state.activeRiders) || state.activeRiders.length === 0) { tray.innerHTML = ''; return; }
       tray.innerHTML = state.activeRiders.map((rd, idx) => {
         const needsTapRoll = rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null;
-        const valNote = rd.armed && rd.total !== null ? ` (${rd.total})` : (needsTapRoll ? ' · Tap!' : '');
+        const valNote = rd.armed && rd.total !== null ? ` (${rd.total})` : (needsTapRoll ? ' · Roll!' : '');
         return `<button type="button" data-rider-idx="${idx}" class="rider-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${needsTapRoll ? 'bg-gradient-to-b from-amber-500/30 to-violet-950/70 border-amber-300 text-amber-100 ring-1 ring-amber-300 animate-pulse' : rd.armed ? 'bg-gradient-to-b from-violet-500/30 to-violet-950/60 border-violet-300 text-violet-100 ring-1 ring-violet-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-stone-600/80 hover:border-violet-400 text-stone-300'}"><span class="font-display text-xs font-bold ${rd.armed ? 'text-violet-200' : 'text-amber-300'}">${escapeHtml(rd.label)}</span><span class="text-[11px] font-medium">${escapeHtml(rd.name)}${escapeHtml(valNote)}</span></button>`;
       }).join('');
       tray.querySelectorAll('.rider-card-btn').forEach((btn) => btn.addEventListener('click', () => {
         const rd = state.activeRiders[Number(btn.dataset.riderIdx)]; if (!rd) return;
         if (rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null) {
-          rd.total = rollSingleRider(rd);
-          renderCombatRidersTray(); updateRollReadout(); scheduleFastRollIfReady(); return;
+          rd.total = rollSingleRider(rd); updateRollReadout(); scheduleFastRollIfReady(); return;
         }
         rd.armed = !rd.armed;
         if (rd.armed && rd.flat > 0) rd.total = rd.flat;
         else if (!rd.armed) rd.total = null;
-        renderCombatRidersTray(); updateRollReadout();
+        updateRollReadout();
       }));
     }
 
@@ -2723,7 +2833,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       if (!isAttackLike || !supRes || Number(supRes.cur) <= 0 || maneuvers.length === 0) { tray.innerHTML = ''; return; }
       const defaultSides = maneuvers[0].dieSides || 8;
       tray.innerHTML = maneuvers.map((man, idx) => { const sides = man.dieSides || defaultSides, active = state.armedManeuver && state.armedManeuver.name === man.name, shortName = man.name.replace(/\s+(?:Attack|Strike)$/i, ''); return `<button type="button" data-man-idx="${idx}" title="${escapeHtml(man.name)} (+1d${sides}${man.effect ? `, ${man.effect} on ${man.saveStat} DC ${man.saveDc}` : ''})" class="maneuver-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${active ? 'bg-gradient-to-b from-amber-500/30 to-amber-950/50 border-amber-300 text-amber-100 ring-1 ring-amber-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-amber-500/40 hover:border-amber-400 text-amber-200'}"><span class="font-display text-xs font-bold text-amber-300">+1d${sides}</span><span class="h-3.5 w-px bg-amber-500/30"></span><span class="text-[11px] font-medium">${escapeHtml(shortName)}</span></button>`; }).join('');
-      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => { const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return; if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; } else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1; } syncBonusDieUI(); renderManeuverCardsTray(); updateRollReadout(); }));
+      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => { const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return; if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; } else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1; } syncBonusDieUI(); updateRollReadout(); }));
     }
 
     function updateDcHeaderUI() { const dcBox = document.getElementById('dc-box'), kickerEl = document.getElementById('dc-kicker'), valEl = document.getElementById('dc-value'); if (!dcBox || !kickerEl || !valEl) return; if (state.dc > 0) { kickerEl.textContent = state.isAttackRoll ? 'Target Armor Class' : 'Difficulty Class'; valEl.textContent = String(state.dc); dcBox.classList.remove('hidden'); } else dcBox.classList.add('hidden'); }
@@ -2746,6 +2856,19 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
     function updateRollReadout() {
       document.getElementById('overlay-label').textContent = state.rollDisplayName || state.skillLabel; document.getElementById('overlay-subtitle').textContent = state.rollSubtitle || 'Skill Check';
+      const modeBanner = document.getElementById('roll-mode-banner'), toolPill = document.getElementById('roll-tool-pill');
+      if (modeBanner) {
+        if (state.dieSides === 20 && state.rollMode !== 'normal') {
+          const isDis = state.rollMode === 'disadvantage', rsn = state.rollModeReason ? ` · ${state.rollModeReason}` : '';
+          modeBanner.textContent = isDis ? `▼ DISADVANTAGE (Take Low)${rsn}` : (state.rollMode === 'super_advantage' ? `▲ SUPER ADVANTAGE (3d20)${rsn}` : `▲ ADVANTAGE (Take High)${rsn}`);
+          modeBanner.className = isDis ? 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-rose-500/20 border-rose-400/60 text-rose-200' : 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 border-emerald-400/60 text-emerald-200';
+          modeBanner.classList.remove('hidden');
+        } else modeBanner.classList.add('hidden');
+      }
+      if (toolPill) {
+        if (state.rollToolName) { toolPill.textContent = `🔧 ${state.rollToolName}`; toolPill.classList.remove('hidden'); }
+        else toolPill.classList.add('hidden');
+      }
       const setupEl = document.getElementById('overlay-setup-narration'), qSetup = String(state.rollQueueState?.setupNarration || '').trim(); if (setupEl) { setupEl.textContent = qSetup; setupEl.classList.toggle('hidden', !qSetup); }
       const stakesEl = document.getElementById('overlay-stakes'), qStakes = state.rollQueueState?.requests?.[state.rollQueueState.currentIndex]?.stakesIfFail || ''; if (stakesEl) { stakesEl.textContent = qStakes ? `If low/failed: ${qStakes}` : ''; stakesEl.classList.toggle('hidden', !qStakes); }
       const chainBanner = document.getElementById('roll-chain-banner');
@@ -2759,10 +2882,10 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       document.getElementById('roll-count-value').textContent = `${state.diceCount}d`;
       const modStr = state.modifier >= 0 ? `+${state.modifier}` : String(state.modifier); document.getElementById('roll-mod-value').textContent = modStr;
       const bonusCardVal = document.getElementById('bonus-card-val'), bonusCardLabel = document.getElementById('bonus-card-label'); if (bonusCardVal) bonusCardVal.textContent = modStr; if (bonusCardLabel) bonusCardLabel.textContent = state.isAttackRoll ? 'Attack Bonus' : (state.dc > 0 ? `${state.skillLabel} Mod` : 'Roll Modifier');
-      renderCombatRidersTray(); renderManeuverCardsTray(); syncBonusDieUI(); syncFastRollUI(); updateDcHeaderUI();
-      const strip = document.getElementById('multi-roll-strip'), sub = document.getElementById('die-sub'), useBtn = document.getElementById('btn-use-roll');
+      renderCombatRidersTray(); renderManeuverCardsTray(); syncBonusDieUI(); syncFastRollUI(); updateDcHeaderUI(); renderEquationTray();
+      const sub = document.getElementById('die-sub'), useBtn = document.getElementById('btn-use-roll');
       if (state.lastRoll === null) {
-        strip.innerHTML = ''; sub.textContent = state.diceCount > 1 ? `Tap die to roll ${state.diceCount}d${state.dieSides}` : (state.rollMode === 'advantage' ? 'Tap die to roll with Advantage (2d20, take highest)' : state.rollMode === 'disadvantage' ? 'Tap die to roll with Disadvantage (2d20, take lowest)' : state.rollMode === 'super_advantage' ? 'Tap die to roll 3d20 (take highest)' : `Tap die to roll d${state.dieSides}`);
+        sub.textContent = state.diceCount > 1 ? `Tap die to roll ${state.diceCount}d${state.dieSides}` : (state.rollMode === 'advantage' ? 'Tap die to roll 2d20 (Advantage)' : state.rollMode === 'disadvantage' ? 'Tap die to roll 2d20 (Disadvantage)' : state.rollMode === 'super_advantage' ? 'Tap die to roll 3d20' : `Tap die to roll d${state.dieSides}`);
         useBtn.disabled = true; updateRollOutcomeBanner(null); drawPolyhedronDie(state.dieSides, state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`, 0.36, dieIdleAngle, 0, false); startDieIdleLoop(); return;
       }
       stopDieIdleLoop();
@@ -2773,20 +2896,20 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total !== null) extraParts.push(`+ ${rd.total} (${rd.name})`); });
       if (bonusVal > 0) extraParts.push(`+ ${bonusVal} (${state.armedManeuver ? state.armedManeuver.name.replace(/\s+(?:Attack|Strike)$/i, '') : `1d${state.bonusDieSides}`})`);
       sub.textContent = pendingRider ? `${state.skillLabel}: ${effTotal} · Tap die or ${pendingRider.name} (${pendingRider.label}) to roll` : `${state.skillLabel}: ${effTotal}${extraParts.length > 0 ? ` (${state.lastRoll} ${extraParts.join(' ')})` : ''}`;
-      strip.innerHTML = (Array.isArray(state.rollPool) && state.rollPool.length > 1) ? state.rollPool.map((r) => `<span class="px-2 py-0.5 rounded-md text-[11px] font-semibold border ${r === state.lastRoll && state.diceCount === 1 ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-black/35 border-stone-700 text-stone-400 line-through'}">${r}</span>`).join('') : '';
       updateRollOutcomeBanner(effTotal); drawPolyhedronDie(state.dieSides, String(effTotal), 0.28, 0.42, 0, true);
     }
 
-    function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skill Check', mod = 0, dc = 0, sides = 20, diceCount = 1, mode = 'normal', isAttack = false, actionText = '', dmgSpec = null, chainedAttack = null, isCritDamage = false } = {}) {
+    function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skill Check', mod = 0, dc = 0, sides = 20, diceCount = 1, mode = 'normal', modeReason = '', toolName = '', purpose = 'other', isAttack = false, actionText = '', dmgSpec = null, chainedAttack = null, isCritDamage = false } = {}) {
       stopDieIdleLoop();
-      const isDmgLabel = !isAttack && (/\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(label) || Boolean(chainedAttack));
+      const isDmgLabel = !isAttack && (purpose === 'damage' || /\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(label) || Boolean(chainedAttack));
       state.dieSides = sides; state.diceCount = Math.max(1, Math.min(8, Number(diceCount) || 1)); state.modifier = mod; state.dc = isDmgLabel ? 0 : dc;
       state.isAttackRoll = Boolean(isAttack) && !isDmgLabel; state.isCritDamageOverlay = Boolean(isCritDamage);
       state.skillLabel = label; state.rollDisplayName = displayName || label; state.rollSubtitle = subtitle || (state.isAttackRoll ? 'Attack Roll' : (state.dc > 0 ? 'Skill Check' : 'Ability Roll'));
-      state.rollMode = mode; state.lastRoll = null; state.rollPool = null; state.bonusDieSides = 0; state.bonusRoll = null; state.chainedAttack = chainedAttack;
+      state.rollMode = mode; state.rollModeReason = modeReason || ''; state.rollToolName = toolName || '';
+      state.lastRoll = null; state.rollPool = null; state.bonusDieSides = 0; state.bonusRoll = null; state.chainedAttack = chainedAttack;
       state.dmgSpec = dmgSpec || (state.isAttackRoll ? extractWeaponDamageForAction(state.files.character.content || '', label, actionText) : null);
       state.armedManeuver = null; state.activeRiders = [];
-      if (isDmgLabel && !/\bhealing\b|\bpotion\b|\bsecond\s*wind\b/i.test(label)) initCombatRidersForDamage(actionText);
+      initRidersForRoll(isDmgLabel ? 'damage' : (state.isAttackRoll ? 'attack' : purpose), actionText);
       state.rollQueueState = state.rollQueueState ? { ...state.rollQueueState, actionText: actionText || state.rollQueueState.actionText || '' } : { actionText, setupNarration: '', requests: [], currentIndex: 0, results: [] };
       updateRollReadout(); document.getElementById('roll-overlay').classList.remove('hidden'); startDieIdleLoop();
     }
@@ -2800,7 +2923,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
     }
 
     function commitRollResult() {
-      if (state.lastRoll === null || isRollingAnim) return;
+      if (state.lastRoll === null || isRollingAnim || getNextUnrolledRider()) return;
       stopDieIdleLoop();
       const effTotal = computeEffectiveTotal(), bonusVal = state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0, armedMan = state.armedManeuver ? { ...state.armedManeuver } : null;
       if (armedMan && armedMan.resName) { const res = (state.parsedChar.resources || []).find((r) => r.name.toLowerCase() === armedMan.resName.toLowerCase()); if (res && res.cur > 0) { res.cur = Math.max(0, res.cur - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.cur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); } }
@@ -2813,7 +2936,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         if (outcome.hit) {
           const spec = dmgSpec || extractWeaponDamageForAction(state.files.character.content || '', rollObj.label, actionText), dmgDiceCount = outcome.isCrit ? spec.count * 2 : spec.count;
           closeRollModal();
-          openRollModal({ label: `${spec.name} Damage`, displayName: `${spec.name} Damage`, subtitle: outcome.isCrit ? `CRITICAL HIT! (${dmgDiceCount}d${spec.sides} Doubled)` : `Attack Hit (${outcome.targetAc} AC) — Roll Damage`, mod: spec.mod, dc: 0, sides: spec.sides, diceCount: dmgDiceCount, mode: 'normal', isAttack: false, isCritDamage: outcome.isCrit, actionText, chainedAttack: rollObj });
+          openRollModal({ label: `${spec.name} Damage`, displayName: `${spec.name} Damage`, subtitle: outcome.isCrit ? `CRITICAL HIT! (${dmgDiceCount}d${spec.sides} Doubled)` : `Attack Hit (${outcome.targetAc} AC) — Roll Damage`, mod: spec.mod, dc: 0, sides: spec.sides, diceCount: dmgDiceCount, mode: 'normal', purpose: 'damage', isAttack: false, isCritDamage: outcome.isCrit, actionText, chainedAttack: rollObj });
           return;
         }
       }
@@ -2844,7 +2967,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       }
       stopDieIdleLoop(); isRollingAnim = true; state.lastRoll = null; state.rollPool = null;
       (state.activeRiders || []).forEach((rd) => { if (!(rd.flat > 0)) rd.total = null; });
-      document.getElementById('btn-use-roll').disabled = true; updateRollOutcomeBanner(null); document.getElementById('multi-roll-strip').innerHTML = '';
+      document.getElementById('btn-use-roll').disabled = true; updateRollOutcomeBanner(null);
       const targetRx = 0.28, targetRy = 0.42, startRx = -1.2 + Math.random() * 2.4, startRy = Math.random() * Math.PI * 2, spinTurnsY = (3 + Math.floor(Math.random() * 2)) * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 560;
       const step = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3), curRx = startRx + (targetRx + spinTurnsX - startRx) * ease, curRy = startRy + (targetRy + spinTurnsY - startRy) * ease, curRz = Math.sin(p * Math.PI * 2) * 0.22 * (1 - p);
