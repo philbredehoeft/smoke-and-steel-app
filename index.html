@@ -2971,174 +2971,518 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       const targetRx = 0.28, targetRy = 0.42, startRx = -1.2 + Math.random() * 2.4, startRy = Math.random() * Math.PI * 2, spinTurnsY = (3 + Math.floor(Math.random() * 2)) * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 560;
       const step = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3), curRx = startRx + (targetRx + spinTurnsX - startRx) * ease, curRy = startRy + (targetRy + spinTurnsY - startRy) * ease, curRz = Math.sin(p * Math.PI * 2) * 0.22 * (1 - p);
-        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), curRx, curRy, curRz, false); document.getElementById('die-sub').textContent = 'Rolling...'; requestAnimationFrame(step); return; }
-        if (state.diceCount > 1) { const rolls = Array.from({ length: state.diceCount }, () => Math.floor(Math.random() * state.dieSides) + 1); state.rollPool = rolls; state.lastRoll = rolls.reduce((a, b) => a + b, 0); }
-        else if (state.dieSides === 20 && state.rollMode !== 'normal') { const count = state.rollMode === 'super_advantage' ? 3 : 2, pool = Array.from({ length: count }, () => Math.floor(Math.random() * 20) + 1); state.rollPool = pool; state.lastRoll = state.rollMode === 'disadvantage' ? Math.min(...pool) : Math.max(...pool); }
-        else state.lastRoll = Math.floor(Math.random() * state.dieSides) + 1;
-        isRollingAnim = false; updateRollReadout(); scheduleFastRollIfReady();
+        if (p < 1) {
+          drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), curRx, curRy, curRz, false);
+          document.getElementById('die-sub').textContent = 'Rolling...';
+          requestAnimationFrame(step);
+          return;
+        }
+
+        const count = Math.max(1, Math.min(8, Number(state.diceCount) || 1));
+        if (state.dieSides === 20 && state.rollMode !== 'normal' && count === 1) {
+          const poolSize = state.rollMode === 'super_advantage' ? 3 : 2;
+          const pool = Array.from({ length: poolSize }, () => Math.floor(Math.random() * 20) + 1);
+          state.rollPool = pool;
+          state.lastRoll = state.rollMode === 'disadvantage' ? Math.min(...pool) : Math.max(...pool);
+        } else {
+          const pool = Array.from({ length: count }, () => Math.floor(Math.random() * state.dieSides) + 1);
+          state.rollPool = pool;
+          state.lastRoll = pool.reduce((sum, n) => sum + n, 0);
+        }
+
+        isRollingAnim = false;
+        const dieBtn = document.getElementById('die-btn');
+        if (dieBtn) {
+          dieBtn.classList.remove('animate-bonus-pop');
+          void dieBtn.offsetWidth;
+          dieBtn.classList.add('animate-bonus-pop');
+        }
+        updateRollReadout();
+        scheduleFastRollIfReady();
       };
       requestAnimationFrame(step);
     }
 
-    document.getElementById('die-btn').addEventListener('click', triggerDieRoll);
-    document.getElementById('btn-use-roll').addEventListener('click', commitRollResult);
-    document.getElementById('btn-close-roll').addEventListener('click', () => { closeRollModal(); if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI(); });
-    document.getElementById('btn-resume-roll-queue')?.addEventListener('click', () => { if (state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState) openNextQueuedRoll(); });
-    document.getElementById('btn-cancel-roll-queue')?.addEventListener('click', () => cancelRollQueue(true));
-    document.getElementById('btn-clear-roll').addEventListener('click', clearPendingRoll);
-    document.getElementById('chk-fast-roll').addEventListener('change', (e) => { state.fastRoll = Boolean(e.target.checked); localStorage.setItem(FAST_ROLL_KEY, state.fastRoll ? '1' : '0'); });
-    document.getElementById('bonus-die-select').addEventListener('change', (e) => { const sides = Number(e.target.value) || 0; state.armedManeuver = null; renderManeuverCardsTray(); if (sides > 0) { state.bonusDieSides = sides; state.bonusRoll = Math.floor(Math.random() * sides) + 1; } else { state.bonusDieSides = 0; state.bonusRoll = null; } syncBonusDieUI(); updateRollReadout(); });
-    document.getElementById('btn-roll-bonus-die').addEventListener('click', () => { const activeSides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0); if (activeSides <= 0) return; state.bonusDieSides = activeSides; state.bonusRoll = Math.floor(Math.random() * activeSides) + 1; const resEl = document.getElementById('bonus-die-result'); if (resEl) { resEl.classList.remove('animate-bonus-pop'); void resEl.offsetWidth; resEl.classList.add('animate-bonus-pop'); } syncBonusDieUI(); updateRollReadout(); });
-    document.querySelectorAll('.die-select').forEach((btn) => btn.addEventListener('click', () => { if (isRollingAnim) return; state.dieSides = Number(btn.dataset.die) || 20; state.lastRoll = null; state.rollPool = null; updateRollReadout(); }));
-    document.querySelectorAll('.mode-select').forEach((btn) => btn.addEventListener('click', () => { if (isRollingAnim) return; state.rollMode = btn.dataset.rollMode || 'normal'; state.lastRoll = null; state.rollPool = null; updateRollReadout(); }));
-    document.getElementById('btn-count-minus').addEventListener('click', () => { if (isRollingAnim) return; state.diceCount = Math.max(1, state.diceCount - 1); state.lastRoll = null; state.rollPool = null; updateRollReadout(); });
-    document.getElementById('btn-count-plus').addEventListener('click', () => { if (isRollingAnim) return; state.diceCount = Math.min(8, state.diceCount + 1); state.lastRoll = null; state.rollPool = null; updateRollReadout(); });
-    document.getElementById('btn-mod-minus').addEventListener('click', () => { if (isRollingAnim) return; state.modifier -= 1; updateRollReadout(); });
-    document.getElementById('btn-mod-plus').addEventListener('click', () => { if (isRollingAnim) return; state.modifier += 1; updateRollReadout(); });
-    document.getElementById('btn-open-roll').addEventListener('click', () => { if (state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState) { openNextQueuedRoll(); return; } openRollModal({ label: 'd20 Check', subtitle: 'Free Roll', mod: 0, dc: 0, sides: 20, diceCount: 1, mode: 'normal', isAttack: false }); });
-    document.getElementById('skills-grid').addEventListener('click', (e) => { if (state.turnPhase !== 'IDLE') return; const btn = e.target.closest('.skill-btn'); if (!btn) return; const skillName = btn.dataset.skill || 'Skill', mod = Number(btn.dataset.mod) || 0, isInit = /\binitiative\b/i.test(skillName); openRollModal({ label: skillName, subtitle: isInit ? 'Combat Initiative' : 'Skill Check', mod, dc: 0, sides: 20, diceCount: 1, mode: 'normal', isAttack: false, actionText: isInit ? `Roll Initiative (${skillName})` : `Make a ${skillName} check` }); });
-    document.getElementById('btn-short-rest').addEventListener('click', () => { if (state.turnPhase === 'IDLE' && !state.combatState?.active) executePlayerActionTurn('Take a Short Rest to recover stamina and short-rest resources.', null); });
-    document.getElementById('btn-long-rest').addEventListener('click', () => { if (state.turnPhase === 'IDLE' && !state.combatState?.active) executePlayerActionTurn('Take a Long Rest to recover HP, spell slots, and resources.', null); });
-    document.getElementById('btn-end-combat-turn').addEventListener('click', () => { if (state.turnPhase === 'IDLE' && state.combatState?.active) executePlayerActionTurn('End Turn and let remaining combatants act.', null); });
-    document.getElementById('btn-action-surge')?.addEventListener('click', () => { if (state.turnPhase !== 'IDLE' || !state.combatState?.active) return; const econ = ensureCombatEconomy(), surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name)); if (!surgeRes || (Number(surgeRes.cur) || 0) <= 0 || econ.actionSurgeUsed) return; surgeRes.cur = Math.max(0, Number(surgeRes.cur) - 1); econ.actionSurgeUsed = true; econ.actionsRemaining = (Number(econ.actionsRemaining) || 0) + 1; econ.actionUsed = false; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, surgeRes.name, surgeRes.cur, surgeRes.max); renderCharacterUI(state.parsedChar); renderCombatTrackerUI(); scheduleCharacterStatCommit(); appendSystemMessage(`Action Surge activated! +1 Action available this turn (${surgeRes.cur}/${surgeRes.max} left).`, 'success'); });
-    document.getElementById('btn-toggle-ooc')?.addEventListener('click', () => setOocMode(!state.oocMode));
-    document.getElementById('btn-exit-ooc')?.addEventListener('click', () => setOocMode(false));
-    document.getElementById('btn-ooc-art-toggle')?.addEventListener('click', () => { state.oocArtMode = !state.oocArtMode; syncOocModeUI(); document.getElementById('action-input')?.focus(); });
-
-    function setActivePage(page) { state.activePage = page; document.querySelectorAll('.page-view').forEach((sec) => { const match = sec.id === `view-${page}`; sec.classList.toggle('hidden', !match); sec.classList.toggle('flex', match); }); document.querySelectorAll('.nav-btn').forEach((btn) => { const active = btn.dataset.page === page; btn.classList.toggle('text-amber-400', active); btn.classList.toggle('text-stone-400', !active); }); }
-    document.querySelectorAll('.nav-btn').forEach((btn) => btn.addEventListener('click', () => setActivePage(btn.dataset.page)));
-
-    document.getElementById('header-campaign-select')?.addEventListener('change', async (e) => {
-      const nextId = e.target.value; if (!nextId) return;
-      if (state.turnPhase !== 'IDLE') { e.target.value = getConfig().profileId; return; }
-      const store = loadStore(); if (!store.profiles.some((p) => p.id === nextId)) return;
-      store.activeProfileId = nextId; saveStore(store); updateBadge(); resetLoadedFilesState(); loadCampaignMemory(nextId);
-      const nextCfg = getConfig();
-      if (nextCfg.ghToken && nextCfg.ghOwner && nextCfg.ghRepo) {
-        await beginBusyState('Switching Campaign...', `Loading ${nextCfg.campaignName}`);
-        try { await loadCampaignFromGitHub(); appendSystemMessage(`Loaded campaign "${nextCfg.campaignName}".`, 'success'); }
-        catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+    document.getElementById('die-btn')?.addEventListener('click', triggerDieRoll);
+    document.getElementById('btn-use-roll')?.addEventListener('click', commitRollResult);
+    document.getElementById('btn-close-roll')?.addEventListener('click', () => {
+      if (isRollingAnim) return;
+      if (state.turnPhase === 'AWAITING_ROLLS') {
+        closeRollModal();
+        syncTurnPhaseUI();
+      } else {
+        closeRollModal();
       }
     });
 
-    const settingsModal = document.getElementById('settings-modal'); let draftProfileId = null; let draftCampaignDir = null;
-    function populateProfileSelect(selectedId, profilesList = null) { const store = loadStore(), list = profilesList || store.profiles, sel = document.getElementById('cfg-profile-select'); sel.innerHTML = list.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === selectedId ? 'selected' : ''}>${escapeHtml(p.name || p.ghRepo || p.id)}</option>`).join(''); document.getElementById('btn-delete-profile').disabled = list.length <= 1; }
-    function populateFolderSelect(selectedDir) {
-      const sel = document.getElementById('cfg-folder-select'); if (!sel) return;
+    document.querySelectorAll('.die-select').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (isRollingAnim) return;
+        state.dieSides = Number(btn.dataset.die) || 20;
+        state.lastRoll = null;
+        state.rollPool = null;
+        updateRollReadout();
+      });
+    });
+
+    document.querySelectorAll('.mode-select').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (isRollingAnim) return;
+        state.rollMode = btn.dataset.rollMode || 'normal';
+        state.rollModeReason = '';
+        state.lastRoll = null;
+        state.rollPool = null;
+        updateRollReadout();
+      });
+    });
+
+    document.getElementById('btn-count-minus')?.addEventListener('click', () => {
+      if (isRollingAnim) return;
+      state.diceCount = Math.max(1, (Number(state.diceCount) || 1) - 1);
+      state.lastRoll = null;
+      state.rollPool = null;
+      updateRollReadout();
+    });
+    document.getElementById('btn-count-plus')?.addEventListener('click', () => {
+      if (isRollingAnim) return;
+      state.diceCount = Math.min(8, (Number(state.diceCount) || 1) + 1);
+      state.lastRoll = null;
+      state.rollPool = null;
+      updateRollReadout();
+    });
+
+    document.getElementById('btn-mod-minus')?.addEventListener('click', () => {
+      state.modifier = (Number(state.modifier) || 0) - 1;
+      updateRollReadout();
+    });
+    document.getElementById('btn-mod-plus')?.addEventListener('click', () => {
+      state.modifier = (Number(state.modifier) || 0) + 1;
+      updateRollReadout();
+    });
+
+    document.getElementById('bonus-die-select')?.addEventListener('change', (e) => {
+      const sides = Number(e.target.value) || 0;
+      state.armedManeuver = null;
+      state.bonusDieSides = sides;
+      state.bonusRoll = null;
+      syncBonusDieUI();
+      updateRollReadout();
+    });
+
+    document.getElementById('btn-roll-bonus-die')?.addEventListener('click', () => {
+      const sides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0);
+      if (sides <= 0) return;
+      state.bonusRoll = Math.floor(Math.random() * sides) + 1;
+      syncBonusDieUI();
+      updateRollReadout();
+      scheduleFastRollIfReady();
+    });
+
+    document.getElementById('chk-fast-roll')?.addEventListener('change', (e) => {
+      state.fastRoll = Boolean(e.target.checked);
+      localStorage.setItem(FAST_ROLL_KEY, state.fastRoll ? '1' : '0');
+      if (state.fastRoll) scheduleFastRollIfReady();
+      else if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
+    });
+
+    document.getElementById('btn-clear-roll')?.addEventListener('click', clearPendingRoll);
+
+    document.getElementById('btn-open-roll')?.addEventListener('click', () => {
+      if (state.turnPhase === 'EVALUATING_OPTION' || state.turnPhase === 'RESOLVING_OUTCOME') return;
+      openRollModal({ label: 'Free Roll', displayName: 'Free Dice Roll', subtitle: 'Ad-Hoc Roll', mod: 0, dc: 0, sides: 20, diceCount: 1, mode: 'normal' });
+    });
+
+    document.getElementById('skills-grid')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.skill-btn');
+      if (!btn || state.turnPhase !== 'IDLE') return;
+      const skillName = btn.dataset.skill || 'Skill Check';
+      const mod = Number(btn.dataset.mod) || 0;
+      const isInit = /\binitiative\b/i.test(skillName);
+      executePlayerActionTurn(isInit ? `Roll ${skillName}` : `Make a ${skillName} check`, {
+        label: skillName,
+        subtitle: isInit ? 'Combat Initiative' : `${skillName} Check`,
+        mod,
+        dc: 0,
+        sides: 20,
+        diceCount: 1,
+        mode: 'normal'
+      });
+    });
+
+    document.getElementById('action-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const inp = document.getElementById('action-input');
+      if (!inp) return;
+      executePlayerActionTurn(inp.value, null);
+    });
+
+    document.getElementById('btn-toggle-ooc')?.addEventListener('click', () => setOocMode(!state.oocMode));
+    document.getElementById('btn-exit-ooc')?.addEventListener('click', () => setOocMode(false));
+    document.getElementById('btn-ooc-art-toggle')?.addEventListener('click', () => {
+      if (!state.oocMode) setOocMode(true);
+      state.oocArtMode = !state.oocArtMode;
+      syncOocModeUI();
+    });
+
+    document.getElementById('btn-resume-roll-queue')?.addEventListener('click', () => {
+      if (state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState) openNextQueuedRoll();
+    });
+    document.getElementById('btn-cancel-roll-queue')?.addEventListener('click', () => cancelRollQueue(true));
+
+    document.getElementById('btn-end-combat-turn')?.addEventListener('click', () => {
+      if (state.turnPhase === 'IDLE' && state.combatState?.active) executePlayerActionTurn('End Turn', null);
+    });
+
+    document.getElementById('btn-action-surge')?.addEventListener('click', () => {
+      if (state.turnPhase !== 'IDLE' || !state.combatState?.active) return;
+      const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name));
+      if (surgeRes && Number(surgeRes.cur) > 0) {
+        surgeRes.cur = Math.max(0, Number(surgeRes.cur) - 1);
+        if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, surgeRes.name, surgeRes.cur, surgeRes.max);
+      }
+      const econ = ensureCombatEconomy();
+      econ.actionSurgeUsed = true;
+      econ.actionsRemaining = (Number(econ.actionsRemaining) || 0) + 1;
+      econ.actionUsed = false;
+      renderCharacterUI(state.parsedChar);
+      renderCombatTrackerUI();
+      scheduleCharacterStatCommit();
+      appendSystemMessage('Action Surge activated! +1 Action available this turn.', 'success');
+    });
+
+    document.getElementById('btn-short-rest')?.addEventListener('click', () => {
+      if (state.turnPhase === 'IDLE' && !state.combatState?.active) executePlayerActionTurn('Take a Short Rest', null);
+    });
+    document.getElementById('btn-long-rest')?.addEventListener('click', () => {
+      if (state.turnPhase === 'IDLE' && !state.combatState?.active) executePlayerActionTurn('Take a Long Rest', null);
+    });
+
+    document.getElementById('btn-cycle-model')?.addEventListener('click', cycleGeminiModel);
+    document.getElementById('btn-pull-repo')?.addEventListener('click', async () => {
+      const cfg = getConfig();
+      if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) {
+        appendSystemMessage('Connect GitHub in Settings first to pull repository files.', 'warn');
+        return;
+      }
+      await beginBusyState('Pulling from GitHub...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`);
+      try {
+        await loadCampaignFromGitHub();
+        appendSystemMessage('Pulled latest campaign & character files from GitHub.', 'success');
+      } catch (err) {
+        appendSystemMessage(err.message, 'error');
+      } finally {
+        await endBusyState();
+      }
+    });
+
+    document.getElementById('header-campaign-select')?.addEventListener('change', async (e) => {
+      const nextId = e.target.value;
+      if (!nextId) return;
+      const store = loadStore();
+      if (store.activeProfileId === nextId) return;
+      store.activeProfileId = nextId;
+      saveStore(store);
+      updateBadge();
+      resetLoadedFilesState();
+      loadCampaignMemory(nextId);
+      await loadCampaignFromGitHub();
+    });
+
+    document.querySelectorAll('.nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => setActivePage(btn.dataset.page || 'story'));
+    });
+
+    function setActivePage(page) {
+      state.activePage = page;
+      document.querySelectorAll('.page-view').forEach((sec) => {
+        const isTarget = sec.id === `view-${page}`;
+        sec.classList.toggle('hidden', !isTarget);
+        sec.classList.toggle('flex', isTarget);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn) => {
+        const active = btn.dataset.page === page;
+        btn.classList.toggle('text-amber-400', active);
+        btn.classList.toggle('text-stone-400', !active);
+      });
+    }
+
+    // Clear / Restart modal handlers
+    const clearModal = document.getElementById('clear-modal');
+    document.getElementById('btn-clear-log')?.addEventListener('click', () => clearModal?.classList.remove('hidden'));
+    document.getElementById('btn-cancel-clear')?.addEventListener('click', () => clearModal?.classList.add('hidden'));
+    document.getElementById('btn-clear-chat-only')?.addEventListener('click', () => {
+      clearModal?.classList.add('hidden');
+      state.storyEntries = [];
+      state.turnHistory = [];
+      state.oocHistory = [];
+      state.lastFailedRequest = null;
+      state.lastDmRenderContext = null;
+      state.turnPhase = 'IDLE';
+      state.rollQueueState = null;
+      state.logClearedAt = Date.now();
+      state.logUpdatedAt = 0;
+      saveCampaignMemory();
+      renderStoryLogFromState();
+    });
+    document.getElementById('btn-restart-campaign')?.addEventListener('click', async () => {
+      clearModal?.classList.add('hidden');
+      await restartCampaignFromCheckpoint();
+    });
+
+    // Settings modal handlers
+    const settingsModal = document.getElementById('settings-modal');
+    let draftProfileId = '';
+
+    function populateFolderSelect(selectedDir = '__custom__') {
+      const folderSel = document.getElementById('cfg-folder-select');
+      if (!folderSel) return;
       const list = Array.isArray(state.discoveredCampaigns) ? state.discoveredCampaigns : [];
-      const opts = list.map((dc) => `<option value="${escapeHtml(dc.dir)}">${escapeHtml(dc.dir ? dc.dir + '/' : '(Root Folder)')} — ${escapeHtml(dc.displayName)}</option>`);
-      opts.push('<option value="__custom__">Custom / Manual Paths</option>');
-      sel.innerHTML = opts.join(''); sel.value = list.some((dc) => dc.dir === selectedDir) ? selectedDir : '__custom__';
+      const opts = ['<option value="__custom__">Auto / Custom Paths</option>'];
+      list.forEach((dc) => {
+        const val = dc.dir;
+        opts.push(`<option value="${escapeHtml(val)}" ${val === selectedDir ? 'selected' : ''}>${escapeHtml(dc.displayName)} (${escapeHtml(val || 'root')})</option>`);
+      });
+      folderSel.innerHTML = opts.join('');
+      folderSel.value = list.some((dc) => dc.dir === selectedDir) ? selectedDir : '__custom__';
     }
-    function fillProfileForm(prof) {
-      draftProfileId = prof.id; draftCampaignDir = inferCampaignDirFromPaths(prof);
+
+    function populateMarkdownDatalist() {
+      const dl = document.getElementById('repo-md-list');
+      if (!dl) return;
+      const mdFiles = (state.repoTree || []).filter((i) => i.type === 'blob' && /\.md$/i.test(i.path)).map((i) => i.path);
+      dl.innerHTML = mdFiles.map((p) => `<option value="${escapeHtml(p)}"></option>`).join('');
+    }
+
+    function fillSettingsFromStore(store, targetProfId = null) {
+      const prof = (targetProfId && store.profiles.find((p) => p.id === targetProfId)) || getActiveProfile(store);
+      draftProfileId = prof.id;
+      document.getElementById('cfg-gemini-key').value = store.geminiKey || '';
+      document.getElementById('cfg-gemini-model').value = store.geminiModel || 'gemini-3.8-flash';
+      document.getElementById('cfg-thinking-level').value = store.thinkingLevel || 'auto';
+      document.getElementById('cfg-gh-owner').value = prof.ghOwner || store.ghOwner || '';
+      document.getElementById('cfg-gh-repo').value = prof.ghRepo || store.ghRepo || '';
+      document.getElementById('cfg-gh-branch').value = prof.ghBranch || store.ghBranch || 'main';
+      document.getElementById('cfg-gh-token').value = prof.ghToken || store.ghToken || '';
+
+      const pSel = document.getElementById('cfg-profile-select');
+      pSel.innerHTML = store.profiles.map((p) => `<option value="${escapeHtml(p.id)}" ${p.id === prof.id ? 'selected' : ''}>${escapeHtml(p.name || p.id)}</option>`).join('');
       document.getElementById('cfg-profile-name').value = prof.name || '';
-      document.getElementById('cfg-rules-path').value = prof.rulesPath ?? 'DM_INSTRUCTIONS.md';
-      document.getElementById('cfg-campaign-path').value = prof.campaignPath ?? 'CAMPAIGN_STATE.md';
-      document.getElementById('cfg-story-path').value = prof.storyPath ?? 'STORY_ENGINE.md';
+      document.getElementById('cfg-rules-path').value = prof.rulesPath || '';
+      document.getElementById('cfg-campaign-path').value = prof.campaignPath || '';
+      document.getElementById('cfg-story-path').value = prof.storyPath || '';
       document.getElementById('cfg-char-path').value = prof.charPath || '';
-      document.getElementById('cfg-session-path').value = prof.sessionLogPath ?? 'SESSION_LOG.md';
-      document.getElementById('cfg-assets-dir').value = prof.assetsDir ?? 'Assets';
-      populateFolderSelect(draftCampaignDir);
+      document.getElementById('cfg-session-path').value = prof.sessionLogPath || '';
+      document.getElementById('cfg-assets-dir').value = prof.assetsDir || '';
+      populateFolderSelect(inferCampaignDirFromPaths(prof));
+      populateMarkdownDatalist();
     }
-    function readFormIntoProfile(baseProf) {
-      const folderVal = document.getElementById('cfg-folder-select')?.value, dirToSave = (folderVal && folderVal !== '__custom__') ? folderVal : (typeof draftCampaignDir === 'string' ? draftCampaignDir : inferCampaignDirFromPaths(baseProf));
-      return makeDefaultProfile({ id: baseProf.id, name: (document.getElementById('cfg-profile-name').value || '').trim() || (document.getElementById('cfg-gh-repo').value || '').trim() || 'Campaign', campaignDir: dirToSave, ghOwner: document.getElementById('cfg-gh-owner').value.trim(), ghRepo: document.getElementById('cfg-gh-repo').value.trim(), ghBranch: document.getElementById('cfg-gh-branch').value.trim() || 'main', ghToken: document.getElementById('cfg-gh-token').value.trim(), rulesPath: document.getElementById('cfg-rules-path').value.trim(), campaignPath: document.getElementById('cfg-campaign-path').value.trim(), storyPath: document.getElementById('cfg-story-path').value.trim(), charPath: document.getElementById('cfg-char-path').value.trim(), sessionLogPath: document.getElementById('cfg-session-path').value.trim(), assetsDir: document.getElementById('cfg-assets-dir').value.trim() });
-    }
+
+    document.getElementById('btn-open-settings')?.addEventListener('click', () => {
+      const store = loadStore();
+      fillSettingsFromStore(store, store.activeProfileId);
+      const st = document.getElementById('scan-status');
+      if (st) { st.classList.add('hidden'); st.textContent = ''; }
+      settingsModal.classList.remove('hidden');
+    });
+    document.getElementById('btn-close-settings')?.addEventListener('click', () => settingsModal.classList.add('hidden'));
+
+    document.getElementById('cfg-profile-select')?.addEventListener('change', (e) => {
+      fillSettingsFromStore(loadStore(), e.target.value);
+    });
 
     document.getElementById('cfg-folder-select')?.addEventListener('change', (e) => {
-      const val = e.target.value; if (val === '__custom__') return;
-      const dc = (state.discoveredCampaigns || []).find((d) => d.dir === val); if (!dc) return;
-      draftCampaignDir = dc.dir; const nameInput = document.getElementById('cfg-profile-name');
-      if (!nameInput.value.trim() || /^Default Campaign|Campaign \d+$/i.test(nameInput.value.trim())) nameInput.value = dc.displayName;
-      document.getElementById('cfg-rules-path').value = dc.paths.rulesPath; document.getElementById('cfg-campaign-path').value = dc.paths.campaignPath; document.getElementById('cfg-story-path').value = dc.paths.storyPath; document.getElementById('cfg-char-path').value = dc.paths.charPath; document.getElementById('cfg-session-path').value = dc.paths.sessionLogPath; document.getElementById('cfg-assets-dir').value = dc.paths.assetsDir;
+      const chosenDir = e.target.value;
+      if (chosenDir === '__custom__') return;
+      const dc = (state.discoveredCampaigns || []).find((x) => x.dir === chosenDir);
+      if (!dc) return;
+      document.getElementById('cfg-rules-path').value = dc.paths.rulesPath;
+      document.getElementById('cfg-campaign-path').value = dc.paths.campaignPath;
+      document.getElementById('cfg-story-path').value = dc.paths.storyPath;
+      document.getElementById('cfg-char-path').value = dc.paths.charPath;
+      document.getElementById('cfg-session-path').value = dc.paths.sessionLogPath;
+      document.getElementById('cfg-assets-dir').value = dc.paths.assetsDir;
+      if (!document.getElementById('cfg-profile-name').value.trim()) {
+        document.getElementById('cfg-profile-name').value = dc.displayName;
+      }
     });
 
-    document.getElementById('btn-open-settings').addEventListener('click', () => {
-      const store = loadStore(), active = getActiveProfile(store), cfg = getConfig();
-      document.getElementById('cfg-gemini-key').value = store.geminiKey; document.getElementById('cfg-gemini-model').value = store.geminiModel; document.getElementById('cfg-thinking-level').value = store.thinkingLevel || 'auto';
-      document.getElementById('cfg-gh-owner').value = cfg.ghOwner; document.getElementById('cfg-gh-repo').value = cfg.ghRepo; document.getElementById('cfg-gh-branch').value = cfg.ghBranch || 'main'; document.getElementById('cfg-gh-token').value = cfg.ghToken;
-      document.getElementById('scan-status').classList.add('hidden'); document.getElementById('backup-status').classList.add('hidden');
-      populateProfileSelect(active.id, store.profiles); fillProfileForm(active); settingsModal.classList.remove('hidden');
-    });
-    document.getElementById('btn-close-settings').addEventListener('click', () => settingsModal.classList.add('hidden'));
-    document.getElementById('cfg-profile-select').addEventListener('change', (e) => { const store = loadStore(), curDraft = readFormIntoProfile({ id: draftProfileId || store.activeProfileId }), idx = store.profiles.findIndex((p) => p.id === curDraft.id); if (idx >= 0) store.profiles[idx] = curDraft; saveStore(store); const nextProf = store.profiles.find((p) => p.id === e.target.value) || store.profiles[0]; populateProfileSelect(nextProf.id, store.profiles); fillProfileForm(nextProf); });
-    document.getElementById('btn-new-profile').addEventListener('click', () => { const store = loadStore(), curDraft = readFormIntoProfile({ id: draftProfileId || store.activeProfileId }), idx = store.profiles.findIndex((p) => p.id === curDraft.id); if (idx >= 0) store.profiles[idx] = curDraft; const fresh = makeDefaultProfile({ name: `Campaign ${store.profiles.length + 1}`, ghOwner: curDraft.ghOwner, ghRepo: curDraft.ghRepo, ghBranch: curDraft.ghBranch, ghToken: curDraft.ghToken }); store.profiles.push(fresh); saveStore(store); populateProfileSelect(fresh.id, store.profiles); fillProfileForm(fresh); });
-    document.getElementById('btn-save-checkpoint').addEventListener('click', () => { const pid = draftProfileId || getConfig().profileId; if (!state.files.campaign.content && !state.files.story.content && !state.files.character.content) { appendSystemMessage('Load campaign files from GitHub first, then tap Set Start to save your start checkpoint.', 'info'); return; } saveBaselineSnapshot(pid, state.files); appendSystemMessage('Saved current repo files as the Start Checkpoint for Restart Campaign.', 'success'); });
-    document.getElementById('btn-delete-profile').addEventListener('click', () => { const store = loadStore(); if (store.profiles.length <= 1) return; const targetId = draftProfileId || store.activeProfileId, remaining = store.profiles.filter((p) => p.id !== targetId); store.profiles = remaining; if (store.activeProfileId === targetId) store.activeProfileId = remaining[0].id; saveStore(store); populateProfileSelect(remaining[0].id, remaining); fillProfileForm(remaining[0]); updateBadge(); });
-
-    document.getElementById('btn-scan-repo').addEventListener('click', async () => {
-      const owner = document.getElementById('cfg-gh-owner').value.trim(), repo = document.getElementById('cfg-gh-repo').value.trim(), branch = document.getElementById('cfg-gh-branch').value.trim() || 'main', token = document.getElementById('cfg-gh-token').value.trim() || getConfig().ghToken, statusEl = document.getElementById('scan-status');
-      statusEl.classList.remove('hidden');
-      if (!owner || !repo || !token) { statusEl.className = 'text-[11px] text-rose-300'; statusEl.textContent = 'Enter GitHub Owner, Repo, and Token first.'; return; }
-      statusEl.className = 'text-[11px] text-amber-300'; statusEl.textContent = 'Scanning repository for campaign folders...';
+    document.getElementById('btn-scan-repo')?.addEventListener('click', async () => {
+      const owner = document.getElementById('cfg-gh-owner').value.trim();
+      const repo = document.getElementById('cfg-gh-repo').value.trim();
+      const branch = document.getElementById('cfg-gh-branch').value.trim() || 'main';
+      const token = document.getElementById('cfg-gh-token').value.trim();
+      const st = document.getElementById('scan-status');
+      if (!owner || !repo || !token) {
+        if (st) { st.textContent = 'Enter GitHub Owner, Repo, and Token first.'; st.className = 'text-[11px] text-rose-300'; st.classList.remove('hidden'); }
+        return;
+      }
+      if (st) { st.textContent = 'Scanning repository tree...'; st.className = 'text-[11px] text-amber-300'; st.classList.remove('hidden'); }
       try {
-        const tree = await ghListRepoTree(owner, repo, branch, token), mdFiles = tree.filter((i) => i.type === 'blob' && /\.md$/i.test(i.path)).map((i) => i.path);
-        document.getElementById('repo-md-list').innerHTML = mdFiles.map((p) => `<option value="${escapeHtml(p)}"></option>`).join('');
-        const discovered = syncDiscoveredCampaignsToStore(tree, { ghOwner: owner, ghRepo: repo, ghBranch: branch, ghToken: token });
-        const store = loadStore(), cur = store.profiles.find((p) => p.id === draftProfileId) || getActiveProfile(store);
-        populateProfileSelect(cur.id, store.profiles); fillProfileForm(cur);
-        if (discovered.length > 0) { statusEl.className = 'text-[11px] text-emerald-300'; statusEl.textContent = `Found ${discovered.length} campaign(s): ${discovered.map((d) => d.displayName).join(', ')}.`; }
-        else { statusEl.className = 'text-[11px] text-amber-300'; statusEl.textContent = `Scanned ${mdFiles.length} markdown files, but no CAMPAIGN_STATE.md / DM_INSTRUCTIONS.md folders matched. Use Advanced paths below.`; }
-      } catch (err) { statusEl.className = 'text-[11px] text-rose-300'; statusEl.textContent = err.message; }
+        const tree = await ghListRepoTree(owner, repo, branch, token);
+        state.repoTree = tree;
+        const found = syncDiscoveredCampaignsToStore(tree, { ghOwner: owner, ghRepo: repo, ghBranch: branch, ghToken: token });
+        populateMarkdownDatalist();
+        const store = loadStore();
+        populateFolderSelect(inferCampaignDirFromPaths(getActiveProfile(store)));
+        if (st) {
+          st.textContent = found.length > 0 ? `Found ${found.length} campaign(s): ${found.map((f) => f.displayName).join(', ')}.` : 'Repo scanned; no campaign markers found. Check paths manually.';
+          st.className = 'text-[11px] text-emerald-300';
+          st.classList.remove('hidden');
+        }
+      } catch (err) {
+        if (st) { st.textContent = err.message; st.className = 'text-[11px] text-rose-300'; st.classList.remove('hidden'); }
+      }
+    });
+
+    document.getElementById('btn-new-profile')?.addEventListener('click', () => {
+      const store = loadStore();
+      const created = makeDefaultProfile({
+        name: `Campaign ${store.profiles.length + 1}`,
+        ghOwner: document.getElementById('cfg-gh-owner').value.trim(),
+        ghRepo: document.getElementById('cfg-gh-repo').value.trim(),
+        ghBranch: document.getElementById('cfg-gh-branch').value.trim() || 'main',
+        ghToken: document.getElementById('cfg-gh-token').value.trim()
+      });
+      store.profiles.push(created);
+      store.activeProfileId = created.id;
+      saveStore(store);
+      fillSettingsFromStore(store, created.id);
+    });
+
+    document.getElementById('btn-save-checkpoint')?.addEventListener('click', () => {
+      const pid = draftProfileId || loadStore().activeProfileId;
+      if (!state.files.campaign.content && !state.files.story.content && !state.files.character.content) {
+        appendSystemMessage('Load a campaign from GitHub first before saving a Start Checkpoint.', 'warn');
+        return;
+      }
+      saveBaselineSnapshot(pid, state.files);
+      appendSystemMessage('Saved current campaign & character files as the Start Checkpoint for this campaign.', 'success');
+    });
+
+    document.getElementById('btn-delete-profile')?.addEventListener('click', () => {
+      const store = loadStore();
+      if (store.profiles.length <= 1) {
+        appendSystemMessage('Cannot delete the last campaign profile.', 'warn');
+        return;
+      }
+      const targetId = draftProfileId || store.activeProfileId;
+      store.profiles = store.profiles.filter((p) => p.id !== targetId);
+      store.activeProfileId = store.profiles[0].id;
+      saveStore(store);
+      fillSettingsFromStore(store, store.activeProfileId);
     });
 
     document.getElementById('btn-export-setup')?.addEventListener('click', async () => {
-      const json = JSON.stringify(loadStore()), box = document.getElementById('cfg-backup-box'), st = document.getElementById('backup-status');
-      box.value = json; st.classList.remove('hidden');
-      try { await navigator.clipboard.writeText(json); st.className = 'text-[11px] text-emerald-300'; st.textContent = 'Backup copied to clipboard!'; }
-      catch (_) { st.className = 'text-[11px] text-amber-300'; st.textContent = 'Backup shown in box — select all and copy.'; }
+      const box = document.getElementById('cfg-backup-box');
+      const st = document.getElementById('backup-status');
+      if (!box) return;
+      const payload = JSON.stringify(loadStore(), null, 2);
+      box.value = payload;
+      try {
+        await navigator.clipboard?.writeText(payload);
+        if (st) { st.textContent = 'Backup JSON copied to clipboard and shown below.'; st.className = 'text-[11px] text-emerald-300'; st.classList.remove('hidden'); }
+      } catch (_) {
+        if (st) { st.textContent = 'Backup JSON ready below — select and copy.'; st.className = 'text-[11px] text-amber-300'; st.classList.remove('hidden'); }
+      }
     });
 
     document.getElementById('btn-import-setup')?.addEventListener('click', async () => {
-      const box = document.getElementById('cfg-backup-box'), st = document.getElementById('backup-status'); st.classList.remove('hidden');
+      const box = document.getElementById('cfg-backup-box');
+      const st = document.getElementById('backup-status');
       try {
-        const parsed = JSON.parse((box.value || '').trim());
-        if (!parsed || !Array.isArray(parsed.profiles) || parsed.profiles.length === 0) throw new Error('Invalid backup JSON (missing profiles).');
-        localStorage.setItem(STORE_KEY, JSON.stringify(parsed));
-        const store = loadStore(), active = getActiveProfile(store);
-        document.getElementById('cfg-gemini-key').value = store.geminiKey; document.getElementById('cfg-gemini-model').value = store.geminiModel; document.getElementById('cfg-thinking-level').value = store.thinkingLevel || 'auto';
-        document.getElementById('cfg-gh-owner').value = store.ghOwner; document.getElementById('cfg-gh-repo').value = store.ghRepo; document.getElementById('cfg-gh-branch').value = store.ghBranch; document.getElementById('cfg-gh-token').value = store.ghToken;
-        populateProfileSelect(active.id, store.profiles); fillProfileForm(active); updateBadge(); resetLoadedFilesState(); loadCampaignMemory(active.id);
-        st.className = 'text-[11px] text-emerald-300'; st.textContent = 'Restored setup! Tap Save & Load Campaign.';
-      } catch (err) { st.className = 'text-[11px] text-rose-300'; st.textContent = err.message; }
+        const parsed = JSON.parse((box?.value || '').trim());
+        if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) throw new Error('Invalid backup JSON: missing profiles.');
+        const normalized = {
+          activeProfileId: parsed.activeProfileId || parsed.profiles[0].id,
+          geminiKey: String(parsed.geminiKey || '').trim(),
+          geminiModel: String(parsed.geminiModel || 'gemini-3.8-flash').trim(),
+          thinkingLevel: parsed.thinkingLevel || 'auto',
+          ghOwner: String(parsed.ghOwner || '').trim(),
+          ghRepo: String(parsed.ghRepo || '').trim(),
+          ghBranch: String(parsed.ghBranch || 'main').trim() || 'main',
+          ghToken: String(parsed.ghToken || '').trim(),
+          profiles: parsed.profiles.map((p) => makeDefaultProfile(p))
+        };
+        saveStore(normalized);
+        fillSettingsFromStore(normalized, normalized.activeProfileId);
+        updateBadge();
+        if (st) { st.textContent = 'Backup restored! Click "Save & Load Campaign" below.'; st.className = 'text-[11px] text-emerald-300'; st.classList.remove('hidden'); }
+      } catch (err) {
+        if (st) { st.textContent = err.message; st.className = 'text-[11px] text-rose-300'; st.classList.remove('hidden'); }
+      }
     });
 
-    document.getElementById('btn-save-settings').addEventListener('click', async () => {
-      const prevCfg = getConfig(), store = loadStore(), targetId = draftProfileId || store.activeProfileId, existing = store.profiles.find((p) => p.id === targetId) || getActiveProfile(store), updatedProf = readFormIntoProfile(existing);
-      const idx = store.profiles.findIndex((p) => p.id === targetId); if (idx >= 0) store.profiles[idx] = updatedProf; else store.profiles.push(updatedProf);
-      store.activeProfileId = updatedProf.id; store.geminiKey = document.getElementById('cfg-gemini-key').value.trim(); store.geminiModel = document.getElementById('cfg-gemini-model').value.trim() || 'gemini-3.8-flash'; store.thinkingLevel = document.getElementById('cfg-thinking-level').value || 'auto';
-      store.ghOwner = updatedProf.ghOwner; store.ghRepo = updatedProf.ghRepo; store.ghBranch = updatedProf.ghBranch || 'main'; store.ghToken = updatedProf.ghToken;
-      saveStore(store); settingsModal.classList.add('hidden');
-      const profileChanged = prevCfg.profileId !== updatedProf.id, repoChanged = prevCfg.ghOwner !== updatedProf.ghOwner || prevCfg.ghRepo !== updatedProf.ghRepo || prevCfg.ghBranch !== updatedProf.ghBranch;
-      updateBadge(); if (profileChanged || repoChanged) { resetLoadedFilesState(); loadCampaignMemory(updatedProf.id); }
-      const nextCfg = getConfig();
-      if (nextCfg.ghToken && nextCfg.ghOwner && nextCfg.ghRepo) { await beginBusyState('Loading Campaign...', `Syncing ${nextCfg.ghOwner}/${nextCfg.ghRepo}`); try { await loadCampaignFromGitHub(); appendSystemMessage(`Loaded campaign "${nextCfg.campaignName}" from ${nextCfg.ghOwner}/${nextCfg.ghRepo}.`, 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
-      else appendSystemMessage(`Saved settings for "${nextCfg.campaignName}".`, 'success');
+    document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
+      const store = loadStore();
+      const prevActiveId = store.activeProfileId;
+      const targetId = draftProfileId || prevActiveId;
+      const prof = store.profiles.find((p) => p.id === targetId) || getActiveProfile(store);
+
+      store.geminiKey = document.getElementById('cfg-gemini-key').value.trim();
+      store.geminiModel = (document.getElementById('cfg-gemini-model').value || 'gemini-3.8-flash').trim();
+      store.thinkingLevel = document.getElementById('cfg-thinking-level').value || 'auto';
+      store.ghOwner = document.getElementById('cfg-gh-owner').value.trim();
+      store.ghRepo = document.getElementById('cfg-gh-repo').value.trim();
+      store.ghBranch = document.getElementById('cfg-gh-branch').value.trim() || 'main';
+      store.ghToken = document.getElementById('cfg-gh-token').value.trim();
+
+      prof.name = (document.getElementById('cfg-profile-name').value || prof.ghRepo || 'Solo Campaign').trim();
+      prof.ghOwner = store.ghOwner;
+      prof.ghRepo = store.ghRepo;
+      prof.ghBranch = store.ghBranch;
+      prof.ghToken = store.ghToken;
+      prof.rulesPath = document.getElementById('cfg-rules-path').value.trim();
+      prof.campaignPath = document.getElementById('cfg-campaign-path').value.trim();
+      prof.storyPath = document.getElementById('cfg-story-path').value.trim();
+      prof.charPath = document.getElementById('cfg-char-path').value.trim();
+      prof.sessionLogPath = document.getElementById('cfg-session-path').value.trim();
+      prof.assetsDir = document.getElementById('cfg-assets-dir').value.trim();
+      const folderSelVal = document.getElementById('cfg-folder-select')?.value;
+      if (folderSelVal && folderSelVal !== '__custom__') prof.campaignDir = folderSelVal;
+
+      store.activeProfileId = prof.id;
+      saveStore(store);
+      settingsModal.classList.add('hidden');
+      updateBadge();
+
+      if (prevActiveId !== prof.id) {
+        resetLoadedFilesState();
+        loadCampaignMemory(prof.id);
+      }
+
+      const cfg = getConfig();
+      if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+        await beginBusyState('Loading Campaign...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`);
+        try {
+          await loadCampaignFromGitHub();
+          appendSystemMessage(`Loaded ${cfg.campaignName} from GitHub.`, 'success');
+        } catch (err) {
+          appendSystemMessage(err.message, 'error');
+        } finally {
+          await endBusyState();
+        }
+      } else {
+        renderStoryLogFromState();
+      }
     });
 
-    document.getElementById('btn-pull-repo').addEventListener('click', async () => {
-      if (state.turnPhase !== 'IDLE') return;
-      const cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Set GitHub Owner, Repo, and Token in Settings first.', 'error'); return; }
-      await beginBusyState('Pulling Latest Repo...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo} (${cfg.ghBranch})`);
-      try { await loadCampaignFromGitHub(); appendSystemMessage(`Pulled latest files from ${cfg.ghOwner}/${cfg.ghRepo} (${cfg.ghBranch}).`, 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
-    });
-
-    const clearModal = document.getElementById('clear-modal');
-    document.getElementById('btn-clear-log').addEventListener('click', () => clearModal.classList.remove('hidden'));
-    document.getElementById('btn-cancel-clear').addEventListener('click', () => clearModal.classList.add('hidden'));
-    document.getElementById('btn-clear-chat-only').addEventListener('click', () => {
-      clearModal.classList.add('hidden'); cancelRollQueue(false);
-      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.vexAdvantage = false; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
-      renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); saveCampaignMemory(); renderStoryLogFromState();
-    });
-    document.getElementById('btn-restart-campaign').addEventListener('click', async () => { clearModal.classList.add('hidden'); cancelRollQueue(false); await restartCampaignFromCheckpoint(); });
-
-    document.getElementById('btn-cycle-model').addEventListener('click', cycleGeminiModel);
-    document.getElementById('action-form').addEventListener('submit', (e) => { e.preventDefault(); executePlayerActionTurn(document.getElementById('action-input').value.trim(), null); });
-
-    updateBadge(); loadCampaignMemory(); renderCharacterUI(parseCharacterMarkdown('')); renderCampaignTrackerUI({ location: null, clocks: [], milestones: [] }, false); renderAssetsUI();
-    if (getConfig().ghToken && getConfig().ghOwner && getConfig().ghRepo) { loadCampaignFromGitHub().catch((err) => appendSystemMessage(err.message, 'error')); }
+    // Initial boot
+    (async function initApp() {
+      const store = loadStore();
+      updateBadge();
+      loadCampaignMemory(store.activeProfileId);
+      renderCharacterUI(state.parsedChar);
+      renderCampaignTrackerUI(parseCampaignTracker('', ''), false);
+      renderAssetsUI();
+      const cfg = getConfig();
+      if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+        try {
+          await loadCampaignFromGitHub();
+        } catch (err) {
+          appendSystemMessage(err.message, 'error');
+        }
+      }
+    })();
   </script>
 </body>
 </html>
