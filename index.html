@@ -2255,18 +2255,17 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
         for (let attempt = 0; attempt < 2; attempt++) {
           try {
             const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 45000);
-            if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
+            if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); if (attempt === 0) { await sleep(900); continue; } break; }
+            if (res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); break; }
             if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
             const data = await res.json(), rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text; if (!rawJsonText) throw new Error('Gemini returned an empty response.');
             return { parsed: JSON.parse(rawJsonText), rawJsonText, modelUsed: activeModel, userPromptUsed: prompt };
           } catch (err) {
             if (err.name === 'AbortError') { failures.push(`${activeModel}: request timed out after 45s`); break; }
-            if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); if (attempt === 0) { await sleep(900); continue; } break; }
-            if (res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); break; }
+            if (/503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(900); continue; } break; }
             throw err;
           }
         }
-      }
       throw new Error(`All Gemini models busy or unavailable (${failures.join(' | ')})`);
     }
 
