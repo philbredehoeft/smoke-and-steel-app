@@ -576,9 +576,13 @@
     function formatProseHtml(rawText) {
       return String(rawText || '').split(/\n+/).map((p) => p.trim()).filter(Boolean).map((p) => {
         if (/^ROUND\s+\d+$/i.test(p)) return `<div class="mt-4 mb-2 pt-2 border-t border-amber-500/30"><span class="inline-block font-display text-xs sm:text-sm uppercase tracking-[0.2em] text-amber-300 font-bold">${escapeHtml(p.toUpperCase())}</span></div>`;
+        if (p.startsWith('::ROLL:: ')) {
+          const safeLine = escapeHtml(p.slice(9).trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+          return `<p class="my-2 px-3 py-1.5 rounded-lg bg-black/30 border-l-2 border-amber-400/75 font-sans text-xs sm:text-[13px] text-amber-200/95 tracking-wide">${safeLine}</p>`;
+        }
         if (/^(?:\[R\d+\]\s*)?(?:Attack|Damage|Initiative|.*?\b(?:Attack|Damage|Initiative|Save|Shield|Hexblade's Curse)\b:)/i.test(p)) {
           const safeLine = escapeHtml(p).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
-          return `<p class="mt-2.5 pt-2 border-t border-stone-800/90 font-sans text-xs sm:text-[13px] text-amber-200/95 bg-black/25 px-3 py-2 rounded-lg tracking-wide">${safeLine}</p>`;
+          return `<p class="my-2 px-3 py-1.5 rounded-lg bg-black/30 border-l-2 border-amber-400/75 font-sans text-xs sm:text-[13px] text-amber-200/95 tracking-wide">${safeLine}</p>`;
         }
         const safe = escapeHtml(p).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/(^|[^*])\*([^*]+?)\*(?!\*)/g, '$1<em>$2</em>');
         return `<p>${safe}</p>`;
@@ -595,11 +599,12 @@
 
     function buildStructuredDmProse(dmResult, displayRound = 0) {
       const charFullName = String(state.characterName || 'Adventurer').trim(), charFirstName = charFullName.split(/\s+/)[0] || 'Adventurer', charLastName = charFullName.split(/\s+/)[1] || '';
-      const rawNarrative = String(dmResult.narrative || '').trim(), roundNum = displayRound > 0 ? displayRound : (state.combatState?.active && !state.combatState?.awaitingInitiative ? Math.max(1, Number(state.combatState?.round) || 1) : 0);
+      const rawNarrative = String(dmResult.narrative || '').trim(), rawBeat = String(dmResult.player_beat || '').trim();
+      const roundNum = displayRound > 0 ? displayRound : (state.combatState?.active && !state.combatState?.awaitingInitiative ? Math.max(1, Number(state.combatState?.round) || 1) : 0);
       const engineLines = Array.isArray(dmResult._engineRollLines) ? dmResult._engineRollLines : [];
       const playerEchoRx = new RegExp(`^${escapeRegex(charFirstName)}(?:\\s+${escapeRegex(charLastName)})?\\s+(?:[A-Za-z]+\\s+)?(?:Attack|Damage)`, 'i');
       const bracketMath = engineLines.length > 0 ? [] : extractBracketMathLines(rawNarrative).filter((line) => !(playerEchoRx.test(line) && !/->|→|\bHP:/i.test(line)) && !/\b(?:STILL ALIVE|CONFIRMED KILL)\b/i.test(line));
-      const cleanedNarrative = stripDuplicateRollLines(rawNarrative)
+      const cleanTextBlock = (txt) => stripDuplicateRollLines(txt)
         .replace(/\[R\d+\][^\n.]*(?:Attack|Damage|Slam|Hit|Miss|HP|Surprised)[^\n.]*[.!]?/gi, '')
         .replace(/\[[^\]]*(?:Attack|Damage|Slam|Hit|Miss|HP|Initiative|Save|DC|AC|STILL ALIVE|CONFIRMED KILL)[^\]]*\]/gi, '')
         .replace(/\b(?:STILL ALIVE|CONFIRMED KILL):\s*[^\n.!?]*[.!]?/gi, '')
@@ -607,11 +612,21 @@
         .replace(/\bROUND\s+\d+\s*[—–-]\s*Turn\s+\d+\s*\([^)]+\)\s*/gi, '').replace(/\bROUND\s+\d+\s*:?\s*/gi, '')
         .replace(new RegExp(`^.*\\bwhat\\s+does\\s+${escapeRegex(charFirstName)}(?:\\s+[A-Za-z'-]+)?\\s+do\\s+next\\??.*$`, 'gim'), '')
         .replace(/^\*{3,}\s*$/gm, '').replace(/^[ \t]*[.,;:]+[ \t]*/gm, '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+      const mergedMath = [...engineLines, ...bracketMath.filter((l) => !engineLines.includes(l))];
+      const formatRollBlock = (line) => String(line || '').replace(/\s*\u00b7\s*(?=[A-Za-z0-9_' -]+\s+Initiative:)/gi, '\n').split('\n').map((s) => s.trim()).filter(Boolean).map((s) => `::ROLL:: ${s}`).join('\n\n');
+      const usedIdx = new Set();
+      const injectTokens = (txt) => cleanTextBlock(txt).replace(/\[\[ROLL_(\d+)\]\]/gi, (_, numStr) => {
+        const idx = Number(numStr) - 1;
+        if (idx >= 0 && idx < mergedMath.length && !usedIdx.has(idx)) { usedIdx.add(idx); return `\n\n${formatRollBlock(mergedMath[idx])}\n\n`; }
+        return '';
+      }).replace(/\n{3,}/g, '\n\n').trim();
+      dmResult._cleanBeat = rawBeat ? injectTokens(rawBeat) : '';
+      const cleanedNarrative = injectTokens(rawNarrative);
+      const unplacedLines = mergedMath.filter((_, idx) => !usedIdx.has(idx));
       const parts = [];
       if (roundNum > 0) parts.push(`ROUND ${roundNum}`);
       if (cleanedNarrative) parts.push(cleanedNarrative);
-      const mergedMath = [...engineLines, ...bracketMath.filter((l) => !engineLines.includes(l))];
-      if (mergedMath.length > 0) parts.push(mergedMath.map((l) => l.replace(/\s*\u00b7\s*(?=[A-Za-z0-9_' -]+\s+Initiative:)/gi, '\n')).join('\n'));
+      if (unplacedLines.length > 0) parts.push(unplacedLines.map(formatRollBlock).join('\n\n'));
       parts.push(`What does ${charFirstName} do next?`);
       return parts.join('\n\n').trim();
     }
@@ -1977,6 +1992,14 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
                 engineRollLines.push(svLine); engineLog.push(svLine);
               }
               engineLog.push(target.hp <= 0 ? `CONFIRMED KILL: ${target.name} is DEAD (0/${target.max_hp} HP).` : `STILL ALIVE: ${target.name} has ${target.hp}/${target.max_hp} HP remaining — DO NOT narrate ${target.name}'s death or award kill XP!`);
+            } else {
+              const ca = r.chainedAttack, caAc = ca ? (ca.targetAc || ca.dc || getPrimaryEnemyAC()) : null, hitTag = ca ? `${ca.label} (${ca.total} vs AC ${caAc}) ` : '';
+              const bdParts = [`Die ${r.raw ?? dmg}`];
+              if (r.mod) bdParts.push(`Mod ${r.mod > 0 ? `+${r.mod}` : r.mod}`);
+              if (Array.isArray(r.riders) && r.riders.length > 0) r.riders.forEach((rd) => bdParts.push(`${rd.name} +${rd.total}`));
+              if (r.bonus && r.bonus.total) bdParts.push(`${r.bonus.label} +${r.bonus.total}`);
+              const followLine = `${playerName} ${hitTag}Damage: ${dmg} dmg [${bdParts.join(' + ')}] (Target already defeated)`;
+              engineRollLines.push(followLine); engineLog.push(followLine);
             }
           }
         }
@@ -2200,7 +2223,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       return matched ? matched.path : '';
     }
 
-    function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '') {
+    function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
       const recentTurns = state.turnHistory.slice(-MAX_GEMINI_TURNS), maxNotes = recentTurns.length <= 2 ? 12 : 6, combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
       const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
       const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? (econ.actionUsed ? 0 : 1)}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}${econ.tempAcBonus ? ` +${econ.tempAcBonus} ${econ.tempAcSource || 'Shield'}` : ''}), Dodging: ${Boolean(econ.dodging)}, Disengaged: ${Boolean(econ.disengaged)}, LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
@@ -2223,7 +2246,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
           assetArt.length > 0 ? `Available Scene Art Files: ${assetArt.map((p) => p.split('/').pop()).join(', ')}` : '',
           `Combat State: ${inCombat ? `ACTIVE (Round ${combat.round || 1}, Turn: ${combat.current_turn || 'Player'})` : 'INACTIVE (Exploration/Social)'}`, `Turn Economy: ${econSummary}`, `Active Enemies: ${enemySummary}`,
           state.enemyCardsMarkdown ? `\n=== ENEMY / MONSTER REFERENCE CARDS ===\n${state.enemyCardsMarkdown}` : '',
-          `\n=== PLAYER ACTION ===\n${actionText || 'Act on the roll.'}`, setupBeat ? `\n=== ACTION BUILDUP (BEFORE DICE) ===\n${setupBeat}` : '', `\n=== DICE ROLL RESULT ===\n${rollBlock}`, engineBlock,
+          `\n=== PLAYER ACTION ===\n${actionText || 'Act on the roll.'}`, setupBeat ? `\n=== ACTION BUILDUP (BEFORE DICE) ===\n${setupBeat}` : '', `\n=== DICE ROLL RESULT ===\n${rollBlock}`, Array.isArray(preDmRollLines) && preDmRollLines.length > 0 ? `\n=== ROLL LINES TO PLACE INLINE (PLACE TOKEN ONLY, NEVER WRITE MATH) ===\n${preDmRollLines.map((l, i) => `[[ROLL_${i + 1}]] ${l}`).join('\n')}` : '', engineBlock,
           state.files.rules.content ? `\n=== RULES / DM INSTRUCTIONS (${state.files.rules.path}) ===\n${trimMarkdownNotes(state.files.rules.content, maxNotes)}` : '',
           state.files.campaign.content ? `\n=== CAMPAIGN STATE (${state.files.campaign.path}) ===\n${trimMarkdownNotes(state.files.campaign.content, maxNotes)}` : '',
           state.files.story.content ? `\n=== STORY ENGINE (${state.files.story.path}) ===\n${trimMarkdownNotes(state.files.story.content, maxNotes)}` : '',
@@ -2233,17 +2256,18 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       };
     }
 
-    async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '') {
+    async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
       const activeChar = state.characterName || 'the player character', activeFirst = activeChar.split(/\s+/)[0] || 'the adventurer', inCombatNow = Boolean(state.combatState?.active), isMultiRollSequence = Array.isArray(allQueueResults) && allQueueResults.length > 1;
       const systemInstruction = `You are the Dungeon Master for a solo D&D 5e (2024 PHB Rules) campaign (Hard Mode). Always keep ${activeChar} (${activeFirst}) as the active character. Follow 2024 5e rules: Potions of Healing are a Bonus Action, Surprise grants Initiative Disadvantage (no skipped turns), max 1 spell slot per turn, Heroic Inspiration allows rerolling any die, and Long Rests restore all Hit Dice.
 CRITICAL RULES FOR NARRATIVE, MATH & STATE:
 1. NEVER invent, re-roll, or alter dice numbers, hit/miss outcomes, HP math, or enemy deaths/kills — the client dice & combat engine is authoritative. When [ENGINE COMBAT & ROLL LOG] is provided, treat every hit, miss, Shield block, damage number, enemy HP change, kill, and round/turn transition in it as final fact!
 2. Outside active melee combat, populate \`state_delta\` with exact numeric \`hp_delta\`, \`temp_hp\`, \`add_conditions\`, \`remove_conditions\`, and \`notes\`. Inside active combat, leave \`state_delta.hp_delta\` as 0.
-3. Never write ANY dice math or roll lines inside \`narrative\`. If you ever perform an off-screen/NPC auto-roll (e.g., enemy Perception, Stealth, or Save), put the full math string in \`auto_rolls\` (e.g. \`Auto Roll — Goblin Perception: d20 (11) + 1 = 12 vs DC 12 — Success!\`) so the player sees it. Never mention "suggested options", "dice pool", or UI buttons in \`narrative\`.4. Always provide an accurate \`location\` and a crisp 1-sentence \`scene_summary\`. If an image in \`Available Scene Art Files\` fits this location/scene, put its filename in \`scene_image\` (otherwise empty string). If an objective/milestone completes or transitions, list it in \`milestone_updates\`.
+3. Never write dice numbers or roll math yourself inside \`player_beat\` or \`narrative\`. Whenever \`=== ROLL LINES TO PLACE INLINE ===\` provides tokens like \`[[ROLL_1]]\`, \`[[ROLL_2]]\`, place each token on its own line inside \`player_beat\` or \`narrative\` right where that check, strike, or enemy attack occurs. If you ever perform an off-screen/NPC auto-roll (e.g., enemy Perception, Stealth, or Save), put the full math string in \`auto_rolls\` (e.g. \`Auto Roll — Goblin Perception: d20 (11) + 1 = 12 vs DC 12 — Success!\`) so the player sees it. Never mention "suggested options", "dice pool", or UI buttons in \`narrative\`.
+4. Always provide an accurate \`location\` and a crisp 1-sentence \`scene_summary\`. If an image in \`Available Scene Art Files\` fits this location/scene, put its filename in \`scene_image\` (otherwise empty string). If an objective/milestone completes or transitions, list it in \`milestone_updates\`.
 5. PACING & STORYTELLING: ${inCombatNow ? 'COMBAT MODE: Keep `player_beat` to 1-2 crisp sentences and `narrative` to 1-2 kinetic paragraphs—UNLESS this turn lands a Critical Hit or defeats an enemy, in which case give it a vivid dramatic flourish!' : `STORY MODE: Write like an immersive fantasy novel! Channel ${activeFirst}'s persona, attitude, and key phrases from the character sheet. Put 2-3 vivid sentences in \`player_beat\`, and write 2-4 rich, atmospheric paragraphs in \`narrative\` weaving in ${activeFirst}'s internal thoughts, feelings, sensory details, and personal reactions to every success or complication.`} Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
 6. Provide 3-4 diverse \`suggested_options\` as pure narrative flavor hooks with wide dynamic range (${inCombatNow ? 'direct strike, spell/environmental gambit, defensive move, or bluff/maneuver' : 'bold exploration, investigation/trickery, social probe, or cautious preparation'}). Write purely in natural story language — NEVER include dice formulas, DCs, ACs, or [ACTION]/[FREE] tags.`;
       const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, player_beat: { type: 'STRING' }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'player_beat', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
-      const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat), contents = [];
+      const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt }] });
       const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)], failures = [];
@@ -2486,7 +2510,23 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const slotLogs = applyPlayerSpellSlotsAndReaction(actionText), alreadyInActiveCombat = Boolean(state.combatState?.active), isInitTurnNow = Boolean(primaryRoll && /\binitiative\b/i.test(String(primaryRoll.label || '')));
         if ((alreadyInActiveCombat && (!state.combatState?.awaitingInitiative || isInitTurnNow || allResults.some((q) => q.purpose === 'initiative'))) || (!alreadyInActiveCombat && primaryRoll)) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
         if (slotLogs.length > 0) { engineMeta.usedSpellSlot = true; engineMeta.engineLog = [...slotLogs, ...(engineMeta.engineLog || [])]; engineMeta.engineRollLines = [...slotLogs, ...(engineMeta.engineRollLines || [])]; }
-        const dmResponse = await callGeminiDM(cfg, actionText, primaryRoll, allResults, engineMeta.engineLog, setupBeat), dm = dmResponse.parsed || {};
+        const buildUnifiedRollLines = (resList = [], engLines = [], autoLines = []) => {
+          const out = [...(Array.isArray(engLines) ? engLines : [])];
+          const hasEngineCombatOrHeal = Boolean(state.combatState?.active) || out.some((l) => /\b(Damage ->|Damage:|vs AC|Initiative:|healed \+)\b/i.test(l));
+          (Array.isArray(resList) ? resList : []).forEach((qr) => {
+            const r = qr?.roll; if (!r) return;
+            const isCombatOrHealStep = Boolean(r.chainedAttack) || qr.purpose === 'attack' || qr.purpose === 'damage' || qr.purpose === 'initiative' || /\b(attack|damage|dmg|initiative|healing|second\s*wind|potion|burning\s*hands|toll\s*the\s*dead)\b/i.test(r.label || '');
+            if (hasEngineCombatOrHeal && isCombatOrHealStep) return;
+            let line = '';
+            if (r.chainedAttack) { const ca = r.chainedAttack, caAc = ca.targetAc || ca.dc || getPrimaryEnemyAC(); line = `${ca.label}: ${ca.total} vs AC ${caAc} (${ca.isCrit ? 'CRITICAL HIT' : 'HIT'}) -> ${r.label}: ${r.total}`; }
+            else line = formatRollBadge(r);
+            if (line && !out.includes(line)) out.push(line);
+          });
+          (Array.isArray(autoLines) ? autoLines : []).forEach((l) => { const clean = String(l || '').trim(); if (clean && !out.includes(clean)) out.push(clean); });
+          return out;
+        };
+        const preDmRollLines = buildUnifiedRollLines(allResults, engineMeta.engineRollLines || [], []);
+        const dmResponse = await callGeminiDM(cfg, actionText, primaryRoll, allResults, engineMeta.engineLog, setupBeat, preDmRollLines), dm = dmResponse.parsed || {};
         applyGeminiCombatEvents(dm, primaryRoll, actionText);
         if (!alreadyInActiveCombat && state.combatState?.active && !state.combatState?.awaitingInitiative) {
           const postInitMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
@@ -2496,20 +2536,15 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const effectiveAction = primaryRoll?.chainedAttack ? `${actionText} (${primaryRoll.chainedAttack.label}: ${primaryRoll.chainedAttack.total})` : actionText;
         const dirty = applyTurnUpdatesToState(dm, primaryRoll, effectiveAction, engineMeta, allResults);
         applyConcentrationAndDeathSaveRules(effectiveAction, dm, primaryRoll, prevHpBeforeTurn);
-        const perStepLines = allResults.map((qr) => {
-          const r = qr.roll || {}; if (r.chainedAttack) { const ca = r.chainedAttack, caAc = ca.targetAc || ca.dc || getPrimaryEnemyAC(); return `${ca.label}: ${ca.total} vs AC ${caAc} (${ca.isCrit ? 'CRITICAL HIT' : 'HIT'}) -> ${r.label}: ${r.total}`; }
-          const isDmg = qr.purpose === 'damage' || (/\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(r.label || '') && !r.isAttack);
-          return isDmg ? `${r.label}: ${r.total}` : `${r.label}: ${r.total}${Number(qr.dcOrAc) > 0 ? ` vs ${qr.purpose === 'attack' ? 'AC' : 'DC'} ${qr.dcOrAc} (${qr.passed ? 'Success' : (qr.purpose === 'attack' ? 'Miss' : 'Failure')})` : ''}`;
-        });
-        const showPerStepBottom = allResults.length > 1 || (engineMeta.engineRollLines || []).length > 0;
         const aiAutoLines = Array.isArray(dm.auto_rolls) ? dm.auto_rolls.filter((x) => String(x || '').trim()) : [];
-        const combinedRollLines = [...(showPerStepBottom ? perStepLines.filter((l) => !(engineMeta.engineRollLines || []).some((el) => el.includes(l))) : []), ...(engineMeta.engineRollLines || []), ...aiAutoLines];
-        const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: combinedRollLines }, engineMeta.displayRound || 0);
+        const combinedRollLines = buildUnifiedRollLines(allResults, engineMeta.engineRollLines || [], aiAutoLines);
+        const dmRenderObj = { ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: combinedRollLines };
+        const cleanedProse = buildStructuredDmProse(dmRenderObj, engineMeta.displayRound || 0);
         const options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [], sceneImagePath = resolveSceneImagePath(dm);
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
         state.lastFailedRequest = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI();
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound: engineMeta.displayRound || 0, combinedRollLines };
-        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, sceneImagePath, rollSummary: badge, stateBadges: engineMeta._stateBadges || [], playerBeat: (dm.player_beat || '').trim(), narrative: cleanedProse, suggestedOptions: options }, true);
+        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], playerBeat: (dmRenderObj._cleanBeat ?? dm.player_beat ?? '').trim(), narrative: cleanedProse, suggestedOptions: options }, true);
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
           if (dirty.size > 0) { updateBusyState('Saving to GitHub...', `Updating ${Array.from(dirty).join(', ')}`); await persistMarkdownToGitHub(cfg, dirty, primaryRoll); }
@@ -2532,12 +2567,14 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       if (state.turnHistory.length > 0) state.turnHistory = state.turnHistory.slice(0, -1);
       try {
         const rewriteNote = `${ctx.setupBeat ? ctx.setupBeat + '\n' : ''}[REWRITE REQUEST: Keep the exact same dice results and outcomes, but rewrite with richer storytelling, character voice, internal feelings, and sensory atmosphere.]`;
-        const dmResponse = await callGeminiDM(cfg, ctx.actionText, ctx.primaryRoll, ctx.allResults, ctx.engineLogs, rewriteNote), dm = dmResponse.parsed || {};
-        const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: ctx.combinedRollLines }, ctx.displayRound);
+        const dmResponse = await callGeminiDM(cfg, ctx.actionText, ctx.primaryRoll, ctx.allResults, ctx.engineLogs, rewriteNote, ctx.combinedRollLines || []), dm = dmResponse.parsed || {};
+        const dmRenderObj = { ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: ctx.combinedRollLines };
+        const cleanedProse = buildStructuredDmProse(dmRenderObj, ctx.displayRound);
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
         const targetEntry = state.storyEntries[lastDmIdx];
         targetEntry.label = `Dungeon Master · ${dmResponse.modelUsed}`;
-        targetEntry.playerBeat = (dm.player_beat || '').trim();
+        targetEntry.rollSummary = '';
+        targetEntry.playerBeat = (dmRenderObj._cleanBeat ?? dm.player_beat ?? '').trim();
         targetEntry.narrative = cleanedProse;
         targetEntry.suggestedOptions = Array.isArray(dm.suggested_options) ? dm.suggested_options : targetEntry.suggestedOptions;
         saveCampaignMemory(); renderStoryLogFromState();
