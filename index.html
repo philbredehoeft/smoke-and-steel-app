@@ -2290,6 +2290,7 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
             throw err;
           }
         }
+      }
       throw new Error(`All Gemini models busy or unavailable (${failures.join(' | ')})`);
     }
 
@@ -2308,8 +2309,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       for (let i = 0; i < candidateModels.length; i++) {
         const m = candidateModels[i], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
         try {
-          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt }] }, contents, generationConfig: { temperature: 0.4 } }) }, 30000);
-          if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), m)); continue; }
+          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 35000);
+          if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
           if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), m));
           const ans = String((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); if (!ans) throw new Error('Empty OOC response.'); return ans;
         } catch (err) { failures.push(`${m}: ${err.message}`); }
