@@ -644,6 +644,41 @@
       return lines.map((line, idx) => { if (noteRx.test(line) && !keepSet.has(idx)) { if (!insertedMarker) { insertedMarker = true; return `... (${omitted} older turn/session notes omitted) ...`; } return null; } return line; }).filter((x) => x !== null).join('\n');
     }
 
+    function parseGeminiError(status, errText, modelName) { try { return `${modelName} (${status}): ${JSON.parse(errText)?.error?.message || errText}`; } catch (_) { return `${modelName} (${status}): ${String(errText || '').slice(0, 260)}`; } }
+
+    async function callOpenRouterFallback(cfg, systemPrompt, messages = [], jsonMode = true, temp = 0.7) {
+      if (!cfg.openrouterKey) throw new Error('No OpenRouter backup key configured.');
+      const startM = cfg.openrouterModel || 'google/gemma-4-31b-it:free';
+      const models = [startM, ...OPENROUTER_PRESETS.filter((m) => m !== startM)];
+      const errs = [];
+      for (const model of models) {
+        const body = { model, messages: [{ role: 'system', content: systemPrompt }, ...messages], temperature: temp };
+        if (jsonMode) body.response_format = { type: 'json_object' };
+        try {
+          const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${cfg.openrouterKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': location.href || 'https://localhost', 'X-Title': 'Solo Campaign Engine' },
+            body: JSON.stringify(body)
+          }, 45000);
+          if (!res.ok) {
+            const errTxt = await res.text();
+            errs.push(`${model} (${res.status}): ${errTxt.slice(0, 160)}`);
+            if (res.status === 401) throw new Error('OpenRouter key invalid (401).');
+            continue;
+          }
+          const data = await res.json();
+          let text = String(data.choices?.[0]?.message?.content || '').trim();
+          if (jsonMode) text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+          if (!text) { errs.push(`${model}: empty response`); continue; }
+          return { text, modelUsed: `OR:${model}` };
+        } catch (err) {
+          if (/invalid \(401\)/i.test(err.message)) throw err;
+          errs.push(`${model}: ${err.message}`);
+        }
+      }
+      throw new Error(`OpenRouter backup failed (${errs.join(' | ')})`);
+    }
+
     async function fetchWithTimeout(url, options, timeoutMs = 45000) { const c = new AbortController(), t = setTimeout(() => c.abort(), timeoutMs); try { return await fetch(url, { ...options, signal: c.signal }); } finally { clearTimeout(t); } }
 
     function makeDefaultProfile(overrides = {}) {
@@ -915,24 +950,47 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
-      
-          if (!Array.isArray(evalRes.rolls)) evalRes.rolls = [];
-          const actLower = String(actionText || '').toLowerCase();
-          if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(actLower)) { evalRes.requiresRolls = false; evalRes.rolls = []; return evalRes; }
-          if (/\btoll\s*the\s*dead\b/i.test(actLower) && !/\b(?:shortsword|dagger|booming\s*blade)\b/i.test(actLower)) {
-            const en = getPrimaryEnemyObj(), hurt = Boolean(en && Number(en.hp) < Number(en.max_hp)), dieS = hurt ? 12 : 8, cDice = getCantripDiceCount(getCharacterLevel());
-            evalRes.requiresRolls = true; evalRes.rolls = [{ id: 'ttd_dmg', label: `Toll the Dead (${cDice}d${dieS} Necrotic)`, skillOrStat: 'Toll the Dead', formula: `${cDice}d${dieS}`, dcOrAc: 0, purpose: 'damage', stakesIfFail: '' }];
-          } else if (/\bburning\s*hands\b/i.test(actLower)) { evalRes.requiresRolls = true; evalRes.rolls = [{ id: 'bh_dmg', label: 'Burning Hands (3d6 Fire)', skillOrStat: 'Burning Hands', formula: '3d6', dcOrAc: 0, purpose: 'damage', stakesIfFail: '' }]; }else if (/\bscorching\s*ray\b/i.test(actLower)) { const targetAc = getPrimaryEnemyAC(), rayAtkMod = getSpellAttackMod(state.files.character.content || ''), modStr = rayAtkMod >= 0 ? `+${rayAtkMod}` : `${rayAtkMod}`; evalRes.requiresRolls = true; evalRes.rolls = [1, 2, 3].map((n) => ({ id: `ray_${n}`, label: `Scorching Ray Attack (Ray ${n})`, skillOrStat: 'Scorching Ray', formula: `1d20${modStr}`, dcOrAc: targetAc, purpose: 'attack', stakesIfFail: `Ray ${n} misses and deals no damage.` })); }
-          else {
-            const hasAttackRoll = evalRes.rolls.some((r) => r && r.purpose === 'attack');
-            evalRes.rolls = evalRes.rolls.filter((r) => r && (!hasAttackRoll || r.purpose !== 'damage')).map((r) => { const copy = { ...r }; if (copy.purpose === 'damage' || copy.purpose === 'initiative') copy.dcOrAc = 0; if (copy.purpose === 'attack' && Number(copy.dcOrAc) <= 0) copy.dcOrAc = getPrimaryEnemyAC(); return copy; });
-          }
-          if (state.combatState?.active && state.combatState?.awaitingInitiative && !evalRes.rolls.some((r) => r.purpose === 'initiative' || /\binitiative\b/i.test(r.label || ''))) {
-            const modStr = initMod >= 0 ? `+${initMod}` : `${initMod}`; evalRes.requiresRolls = true;
-            evalRes.rolls.unshift({ id: 'init_auto', label: 'Initiative', skillOrStat: 'Initiative', formula: `1d20${modStr}`, dcOrAc: 0, purpose: 'initiative', stakesIfFail: 'Enemies may act earlier in the turn order.' });
-          }
-          return evalRes;
+      const step2Order = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-3.8-flash', ...MODEL_PRESETS];
+      const candidateModels = cfg.geminiKey ? [...new Set(step2Order.filter(Boolean))] : [], failures = [];
+      const step2JsonHint = `\nReturn ONLY valid JSON with keys: requiresRolls (boolean), setupNarration (string), rolls (array of {id, label, skillOrStat, formula, dcOrAc, purpose, stakesIfFail}), immediateStateDelta ({hpChange, tempHp, addCondition, removeCondition, notes}).`;
+      const normalizeStep2 = (evalRes) => {
+        if (!Array.isArray(evalRes.rolls)) evalRes.rolls = [];
+        const actLower = String(actionText || '').toLowerCase();
+        if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(actLower)) { evalRes.requiresRolls = false; evalRes.rolls = []; return evalRes; }
+        if (/\btoll\s*the\s*dead\b/i.test(actLower) && !/\b(?:shortsword|dagger|booming\s*blade)\b/i.test(actLower)) {
+          const en = getPrimaryEnemyObj(), hurt = Boolean(en && Number(en.hp) < Number(en.max_hp)), dieS = hurt ? 12 : 8, cDice = getCantripDiceCount(getCharacterLevel());
+          evalRes.requiresRolls = true; evalRes.rolls = [{ id: 'ttd_dmg', label: `Toll the Dead (${cDice}d${dieS} Necrotic)`, skillOrStat: 'Toll the Dead', formula: `${cDice}d${dieS}`, dcOrAc: 0, purpose: 'damage', stakesIfFail: '' }];
+        } else if (/\bburning\s*hands\b/i.test(actLower)) { evalRes.requiresRolls = true; evalRes.rolls = [{ id: 'bh_dmg', label: 'Burning Hands (3d6 Fire)', skillOrStat: 'Burning Hands', formula: '3d6', dcOrAc: 0, purpose: 'damage', stakesIfFail: '' }]; }
+        else if (/\bscorching\s*ray\b/i.test(actLower)) { const targetAc = getPrimaryEnemyAC(), rayAtkMod = getSpellAttackMod(state.files.character.content || ''), modStr = rayAtkMod >= 0 ? `+${rayAtkMod}` : `${rayAtkMod}`; evalRes.requiresRolls = true; evalRes.rolls = [1, 2, 3].map((n) => ({ id: `ray_${n}`, label: `Scorching Ray Attack (Ray ${n})`, skillOrStat: 'Scorching Ray', formula: `1d20${modStr}`, dcOrAc: targetAc, purpose: 'attack', stakesIfFail: `Ray ${n} misses and deals no damage.` })); }
+        else {
+          const hasAttackRoll = evalRes.rolls.some((r) => r && r.purpose === 'attack');
+          evalRes.rolls = evalRes.rolls.filter((r) => r && (!hasAttackRoll || r.purpose !== 'damage')).map((r) => { const copy = { ...r }; if (copy.purpose === 'damage' || copy.purpose === 'initiative') copy.dcOrAc = 0; if (copy.purpose === 'attack' && Number(copy.dcOrAc) <= 0) copy.dcOrAc = getPrimaryEnemyAC(); return copy; });
+        }
+        if (state.combatState?.active && state.combatState?.awaitingInitiative && !evalRes.rolls.some((r) => r.purpose === 'initiative' || /\binitiative\b/i.test(r.label || ''))) {
+          const modStr = initMod >= 0 ? `+${initMod}` : `${initMod}`; evalRes.requiresRolls = true;
+          evalRes.rolls.unshift({ id: 'init_auto', label: 'Initiative', skillOrStat: 'Initiative', formula: `1d20${modStr}`, dcOrAc: 0, purpose: 'initiative', stakesIfFail: 'Enemies may act earlier in the turn order.' });
+        }
+        return evalRes;
+      };
+      for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+        const activeModel = candidateModels[mIdx], isGemma = /^gemma-/i.test(activeModel), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
+        const genConfig = isGemma ? { responseMimeType: 'application/json', temperature: 0.35 } : { responseMimeType: 'application/json', responseSchema: step2Schema, temperature: 0.35 };
+        if (cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-[34]/i.test(activeModel)) genConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
+        const sysTxt = isGemma ? `${step2SystemPrompt}${step2JsonHint}` : step2SystemPrompt;
+        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: sysTxt }] }, contents: [{ role: 'user', parts: [{ text: `Chosen Player Action: ${actionText}` }] }], generationConfig: genConfig });
+        try {
+          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 35000);
+          if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
+          if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
+          const data = await res.json(), evalRes = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          return normalizeStep2(evalRes);
         } catch (err) { failures.push(`${activeModel}: ${err.message}`); }
+      }
+      if (cfg.openrouterKey) {
+        try {
+          const orRes = await callOpenRouterFallback(cfg, `${step2SystemPrompt}${step2JsonHint}`, [{ role: 'user', content: `Chosen Player Action: ${actionText}` }], true, 0.35);
+          return normalizeStep2(JSON.parse(orRes.text || '{}'));
+        } catch (orErr) { failures.push(orErr.message); }
       }
       throw new Error(`Option evaluation failed (${failures.join(' | ')})`);
     }
@@ -2263,7 +2321,39 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
       const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt }] });
-      
+      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
+      const dmJsonHint = `\nReturn ONLY valid JSON with keys: location (string), scene_summary (string), scene_image (string), auto_rolls (string[]), player_beat (string), narrative (string), hp_delta (int), gold_delta (int), xp_delta (int), milestone_updates ([{title_match, status}]), state_delta ({hp_delta, temp_hp, add_conditions, remove_conditions, notes}), campaign_note (string), story_note (string), character_note (string), combat ({active, round, current_turn, turn_order, enemies}), combat_events ({spawn_enemies, remove_enemies, apply_statuses}), suggested_options ([{label, action}]).`;
+      for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
+        const activeModel = candidateModels[mIdx], isGemma = /^gemma-/i.test(activeModel), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
+        const genConfig = isGemma ? { responseMimeType: 'application/json', temperature: inCombatNow ? 0.72 : 0.88 } : { responseMimeType: 'application/json', responseSchema, temperature: inCombatNow ? 0.72 : 0.88 };
+        if (cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-[34]/i.test(activeModel)) genConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
+        const sysTxt = isGemma ? `${systemInstruction}${dmJsonHint}` : systemInstruction;
+        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: sysTxt }] }, contents, generationConfig: genConfig });
+        for (let attempt = 0; attempt < 2; attempt++) {
+          try {
+            const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 45000);
+            if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); if (attempt === 0) { await sleep(900); continue; } break; }
+            if (res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); break; }
+            if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
+            const data = await res.json(), rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text; if (!rawJsonText) throw new Error('Gemini returned an empty response.');
+            return { parsed: JSON.parse(rawJsonText), rawJsonText, modelUsed: activeModel, userPromptUsed: prompt };
+          } catch (err) {
+            if (err.name === 'AbortError') { failures.push(`${activeModel}: request timed out after 45s`); break; }
+            if (/503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(900); continue; } break; }
+            throw err;
+          }
+        }
+      }
+      if (cfg.openrouterKey) {
+        try {
+          const orMsgs = [];
+          recentTurns.forEach((t) => { if (t.user) orMsgs.push({ role: 'user', content: t.user }); if (t.model) orMsgs.push({ role: 'assistant', content: t.model }); });
+          orMsgs.push({ role: 'user', content: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt });
+          const orRes = await callOpenRouterFallback(cfg, `${systemInstruction}${dmJsonHint}`, orMsgs, true, inCombatNow ? 0.72 : 0.88);
+          return { parsed: JSON.parse(orRes.text), rawJsonText: orRes.text, modelUsed: orRes.modelUsed, userPromptUsed: prompt };
+        } catch (orErr) { failures.push(orErr.message); }
+      }
+      throw new Error(`All Gemini models busy or unavailable (${failures.join(' | ')})`);
     }
 
     async function callGeminiOOC(cfg, questionText) {
