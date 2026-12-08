@@ -679,6 +679,41 @@
       throw new Error(`OpenRouter backup failed (${errs.join(' | ')})`);
     }
 
+    function parseGeminiError(status, errText, modelName) { try { return `${modelName} (${status}): ${JSON.parse(errText)?.error?.message || errText}`; } catch (_) { return `${modelName} (${status}): ${String(errText || '').slice(0, 260)}`; } }
+
+    async function callOpenRouterFallback(cfg, systemPrompt, messages = [], jsonMode = true, temp = 0.7) {
+      if (!cfg.openrouterKey) throw new Error('No OpenRouter backup key configured.');
+      const startM = cfg.openrouterModel || 'google/gemma-4-31b-it:free';
+      const models = [startM, ...OPENROUTER_PRESETS.filter((m) => m !== startM)];
+      const errs = [];
+      for (const model of models) {
+        const body = { model, messages: [{ role: 'system', content: systemPrompt }, ...messages], temperature: temp };
+        if (jsonMode) body.response_format = { type: 'json_object' };
+        try {
+          const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'Authorization': `Bearer ${cfg.openrouterKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': location.href || 'https://localhost', 'X-Title': 'Solo Campaign Engine' },
+            body: JSON.stringify(body)
+          }, 45000);
+          if (!res.ok) {
+            const errTxt = await res.text();
+            errs.push(`${model} (${res.status}): ${errTxt.slice(0, 160)}`);
+            if (res.status === 401) throw new Error('OpenRouter key invalid (401).');
+            continue;
+          }
+          const data = await res.json();
+          let text = String(data.choices?.[0]?.message?.content || '').trim();
+          if (jsonMode) text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+          if (!text) { errs.push(`${model}: empty response`); continue; }
+          return { text, modelUsed: `OR:${model}` };
+        } catch (err) {
+          if (/invalid \(401\)/i.test(err.message)) throw err;
+          errs.push(`${model}: ${err.message}`);
+        }
+      }
+      throw new Error(`OpenRouter backup failed (${errs.join(' | ')})`);
+    }
+    
     async function fetchWithTimeout(url, options, timeoutMs = 45000) { const c = new AbortController(), t = setTimeout(() => c.abort(), timeoutMs); try { return await fetch(url, { ...options, signal: c.signal }); } finally { clearTimeout(t); } }
 
     function makeDefaultProfile(overrides = {}) {
@@ -949,7 +984,6 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 === AUTHORITATIVE GAME STATE ===\n${JSON.stringify(authStateSnapshot, null, 2)}
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
-      const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
       const step2Order = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-3.8-flash', ...MODEL_PRESETS];
       const candidateModels = cfg.geminiKey ? [...new Set(step2Order.filter(Boolean))] : [], failures = [];
       const step2JsonHint = `\nReturn ONLY valid JSON with keys: requiresRolls (boolean), setupNarration (string), rolls (array of {id, label, skillOrStat, formula, dcOrAc, purpose, stakesIfFail}), immediateStateDelta ({hpChange, tempHp, addCondition, removeCondition, notes}).`;
