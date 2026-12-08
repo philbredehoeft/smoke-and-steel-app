@@ -461,6 +461,10 @@
             <div><label class="block text-stone-400 mb-1">Google AI Studio API Key</label><input id="cfg-gemini-key" type="password" placeholder="AIza..." class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
             <div><label class="block text-stone-400 mb-1">Gemini Model</label><input id="cfg-gemini-model" type="text" placeholder="gemini-3.8-flash" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div><label class="block text-stone-400 mb-1">OpenRouter Backup Key (optional)</label><input id="cfg-openrouter-key" type="password" placeholder="sk-or-v1-... (free fallback)" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+            <div><label class="block text-stone-400 mb-1">OpenRouter Backup Model</label><input id="cfg-openrouter-model" type="text" placeholder="google/gemma-4-31b-it:free" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+          </div>
           <div>
             <label class="block text-stone-400 mb-1">DM Thinking Depth</label>
             <select id="cfg-thinking-level" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100">
@@ -542,7 +546,8 @@
     const MAX_REPO_LOG_ENTRIES = 12;
     const MAX_GEMINI_TURNS = 6;
 
-    const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+    const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
+    const OPENROUTER_PRESETS = ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'openrouter/free'];
     const DEFAULT_SKILLS = [{ name: 'Persuasion', mod: 0 }, { name: 'Stealth', mod: 0 }, { name: 'Perception', mod: 0 }, { name: 'Arcana', mod: 0 }];
     const STANDARD_SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival', 'Initiative'];
     const DND_5E_XP_THRESHOLDS = [0, 300, 900, 2700, 6500, 14000, 23000, 34000, 48000, 64000, 85000, 100000, 120000, 140000, 165000, 195000, 225000, 265000, 305000, 355000];
@@ -639,8 +644,6 @@
       return lines.map((line, idx) => { if (noteRx.test(line) && !keepSet.has(idx)) { if (!insertedMarker) { insertedMarker = true; return `... (${omitted} older turn/session notes omitted) ...`; } return null; } return line; }).filter((x) => x !== null).join('\n');
     }
 
-    function parseGeminiError(status, errText, modelName) { try { return `${modelName} (${status}): ${JSON.parse(errText)?.error?.message || errText}`; } catch (_) { return `${modelName} (${status}): ${String(errText || '').slice(0, 260)}`; } }
-
     async function fetchWithTimeout(url, options, timeoutMs = 45000) { const c = new AbortController(), t = setTimeout(() => c.abort(), timeoutMs); try { return await fetch(url, { ...options, signal: c.signal }); } finally { clearTimeout(t); } }
 
     function makeDefaultProfile(overrides = {}) {
@@ -656,7 +659,7 @@
           const p = JSON.parse(raw);
           if (Array.isArray(p.profiles) && p.profiles.length > 0) {
             const profiles = p.profiles.map((x) => makeDefaultProfile(x)), active = profiles.find((x) => x.id === p.activeProfileId) || profiles[0];
-            return { activeProfileId: active.id, geminiKey: (p.geminiKey || '').trim(), geminiModel: (p.geminiModel || 'gemini-3.8-flash').trim(), thinkingLevel: p.thinkingLevel || 'auto', ghOwner: (p.ghOwner ?? active.ghOwner ?? '').trim(), ghRepo: (p.ghRepo ?? active.ghRepo ?? '').trim(), ghBranch: (p.ghBranch ?? active.ghBranch ?? 'main').trim() || 'main', ghToken: (p.ghToken ?? active.ghToken ?? '').trim(), profiles };
+            return { activeProfileId: active.id, geminiKey: (p.geminiKey || '').trim(), geminiModel: (p.geminiModel || 'gemini-3.8-flash').trim(), openrouterKey: (p.openrouterKey || '').trim(), openrouterModel: (p.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: p.thinkingLevel || 'auto', ghOwner: (p.ghOwner ?? active.ghOwner ?? '').trim(), ghRepo: (p.ghRepo ?? active.ghRepo ?? '').trim(), ghBranch: (p.ghBranch ?? active.ghBranch ?? 'main').trim() || 'main', ghToken: (p.ghToken ?? active.ghToken ?? '').trim(), profiles };
           }
         }
         const legRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
@@ -670,7 +673,7 @@
     function getActiveProfile(store = loadStore()) { return store.profiles.find((p) => p.id === store.activeProfileId) || store.profiles[0]; }
     function getConfig() {
       const store = loadStore(), prof = getActiveProfile(store);
-      return { profileId: prof.id, campaignName: (prof.name || 'Solo Campaign').trim(), campaignDir: inferCampaignDirFromPaths(prof), geminiKey: (store.geminiKey || '').trim(), geminiModel: (store.geminiModel || 'gemini-3.8-flash').trim(), thinkingLevel: store.thinkingLevel || 'auto', ghOwner: (prof.ghOwner || store.ghOwner || '').trim(), ghRepo: (prof.ghRepo || store.ghRepo || '').trim(), ghBranch: (prof.ghBranch || store.ghBranch || 'main').trim() || 'main', ghToken: (prof.ghToken || store.ghToken || '').trim(), rulesPath: (prof.rulesPath || '').trim(), campaignPath: (prof.campaignPath || '').trim(), storyPath: (prof.storyPath || '').trim(), charPath: (prof.charPath || '').trim(), sessionLogPath: (prof.sessionLogPath || '').trim(), assetsDir: (prof.assetsDir || '').trim() };
+      return { profileId: prof.id, campaignName: (prof.name || 'Solo Campaign').trim(), campaignDir: inferCampaignDirFromPaths(prof), geminiKey: (store.geminiKey || '').trim(), geminiModel: (store.geminiModel || 'gemini-3.8-flash').trim(), openrouterKey: (store.openrouterKey || '').trim(), openrouterModel: (store.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: store.thinkingLevel || 'auto', ghOwner: (prof.ghOwner || store.ghOwner || '').trim(), ghRepo: (prof.ghRepo || store.ghRepo || '').trim(), ghBranch: (prof.ghBranch || store.ghBranch || 'main').trim() || 'main', ghToken: (prof.ghToken || store.ghToken || '').trim(), rulesPath: (prof.rulesPath || '').trim(), campaignPath: (prof.campaignPath || '').trim(), storyPath: (prof.storyPath || '').trim(), charPath: (prof.charPath || '').trim(), sessionLogPath: (prof.sessionLogPath || '').trim(), assetsDir: (prof.assetsDir || '').trim() };
     }
 
     function loadBaselineSnapshot(profileId) { if (!profileId) return null; try { const r = localStorage.getItem(BASELINE_STORAGE_PREFIX + profileId); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
@@ -912,17 +915,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
-      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)], failures = [];
-      for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
-        const activeModel = candidateModels[mIdx], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
-        const genConfig = { responseMimeType: 'application/json', responseSchema: step2Schema, temperature: 0.35 };
-        if (cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-[34]/i.test(activeModel)) genConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
-        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: step2SystemPrompt }] }, contents: [{ role: 'user', parts: [{ text: `Chosen Player Action: ${actionText}` }] }], generationConfig: genConfig });
-        try {
-          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 35000);
-          if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
-          if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
-          const data = await res.json(), evalRes = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+      
           if (!Array.isArray(evalRes.rolls)) evalRes.rolls = [];
           const actLower = String(actionText || '').toLowerCase();
           if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(actLower)) { evalRes.requiresRolls = false; evalRes.rolls = []; return evalRes; }
@@ -2270,28 +2263,7 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
       const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt }] });
-      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)], failures = [];
-      for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
-        const activeModel = candidateModels[mIdx], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
-        const genConfig = { responseMimeType: 'application/json', responseSchema, temperature: inCombatNow ? 0.72 : 0.88 };
-        if (cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-[34]/i.test(activeModel)) genConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
-        const payload = JSON.stringify({ systemInstruction: { parts: [{ text: systemInstruction }] }, contents, generationConfig: genConfig });
-        for (let attempt = 0; attempt < 2; attempt++) {
-          try {
-            const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 45000);
-            if (res.status === 503 || res.status === 429) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); if (attempt === 0) { await sleep(900); continue; } break; }
-            if (res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); break; }
-            if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
-            const data = await res.json(), rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text; if (!rawJsonText) throw new Error('Gemini returned an empty response.');
-            return { parsed: JSON.parse(rawJsonText), rawJsonText, modelUsed: activeModel, userPromptUsed: prompt };
-          } catch (err) {
-            if (err.name === 'AbortError') { failures.push(`${activeModel}: request timed out after 45s`); break; }
-            if (/503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(900); continue; } break; }
-            throw err;
-          }
-        }
-      }
-      throw new Error(`All Gemini models busy or unavailable (${failures.join(' | ')})`);
+      
     }
 
     async function callGeminiOOC(cfg, questionText) {
@@ -2305,15 +2277,23 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 === RECENT TURNS & ROLLS ===\n${recentTurns}
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
       const contents = []; (state.oocHistory || []).slice(-4).forEach((h) => { if (h.q) contents.push({ role: 'user', parts: [{ text: h.q }] }); if (h.a) contents.push({ role: 'model', parts: [{ text: h.a }] }); }); contents.push({ role: 'user', parts: [{ text: questionText }] });
-      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)], failures = [];
+      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
       for (let i = 0; i < candidateModels.length; i++) {
         const m = candidateModels[i], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
         try {
-          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload }, 35000);
-          if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); continue; }
+          const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: sysPrompt }] }, contents, generationConfig: { temperature: 0.4 } }) }, 30000);
+          if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), m)); continue; }
           if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), m));
           const ans = String((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text || '').trim(); if (!ans) throw new Error('Empty OOC response.'); return ans;
         } catch (err) { failures.push(`${m}: ${err.message}`); }
+      }
+      if (cfg.openrouterKey) {
+        try {
+          const orMsgs = [];
+          (state.oocHistory || []).slice(-4).forEach((h) => { if (h.q) orMsgs.push({ role: 'user', content: h.q }); if (h.a) orMsgs.push({ role: 'assistant', content: h.a }); });
+          orMsgs.push({ role: 'user', content: questionText });
+          return (await callOpenRouterFallback(cfg, sysPrompt, orMsgs, false, 0.4)).text;
+        } catch (orErr) { failures.push(orErr.message); }
       }
       throw new Error(`OOC lookup failed (${failures.join(' | ')})`);
     }
@@ -2605,8 +2585,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       }
       if (!cleanAction) return;
       document.getElementById('action-input').value = '';
-      if (!cfg.geminiKey) { pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: cleanAction, rollBadge: '' }); appendSystemMessage('Local mode: action noted. Add a Google AI Studio API key in Settings to run DM turns.', 'info'); return; }
-      if (/^(?:cast\s+shield|shield\s+reaction|use\s+shield|dodge|disengage|dash|end\s+turn)$/i.test(cleanAction)) { state.rollQueueState = { actionText: cleanAction, setupNarration: '', requests: [], currentIndex: 0, results: [] }; await resolveQueuedRollsOutcome(state.rollQueueState, null); return; }
+      if (!cfg.geminiKey && !cfg.openrouterKey) { pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: cleanAction, rollBadge: '' }); appendSystemMessage('Local mode: action noted. Add a Gemini or OpenRouter API key in Settings to run DM turns.', 'info'); return; }
+      if (/^(?:cast\s+shield|shield\s+reaction|use\s+shield|dodge|disengage|dash|end\s+turn|take\s+a\s+short\s+rest|take\s+a\s+long\s+rest|short\s+rest|long\s+rest)$/i.test(cleanAction)) { state.rollQueueState = { actionText: cleanAction, setupNarration: '', requests: [], currentIndex: 0, results: [] }; await resolveQueuedRollsOutcome(state.rollQueueState, null); return; }
       state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI();
       await beginBusyState('Evaluating Action...', 'Checking whether dice are needed');
       try {
@@ -3296,6 +3276,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       draftProfileId = prof.id;
       document.getElementById('cfg-gemini-key').value = store.geminiKey || '';
       document.getElementById('cfg-gemini-model').value = store.geminiModel || 'gemini-3.8-flash';
+      document.getElementById('cfg-openrouter-key').value = store.openrouterKey || '';
+      document.getElementById('cfg-openrouter-model').value = store.openrouterModel || 'google/gemma-4-31b-it:free';
       document.getElementById('cfg-thinking-level').value = store.thinkingLevel || 'auto';
       document.getElementById('cfg-gh-owner').value = prof.ghOwner || store.ghOwner || '';
       document.getElementById('cfg-gh-repo').value = prof.ghRepo || store.ghRepo || '';
@@ -3434,6 +3416,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
           activeProfileId: parsed.activeProfileId || parsed.profiles[0].id,
           geminiKey: String(parsed.geminiKey || '').trim(),
           geminiModel: String(parsed.geminiModel || 'gemini-3.8-flash').trim(),
+          openrouterKey: String(parsed.openrouterKey || '').trim(),
+          openrouterModel: String(parsed.openrouterModel || 'google/gemma-4-31b-it:free').trim(),
           thinkingLevel: parsed.thinkingLevel || 'auto',
           ghOwner: String(parsed.ghOwner || '').trim(),
           ghRepo: String(parsed.ghRepo || '').trim(),
@@ -3458,6 +3442,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
       store.geminiKey = document.getElementById('cfg-gemini-key').value.trim();
       store.geminiModel = (document.getElementById('cfg-gemini-model').value || 'gemini-3.8-flash').trim();
+      store.openrouterKey = document.getElementById('cfg-openrouter-key').value.trim();
+      store.openrouterModel = (document.getElementById('cfg-openrouter-model').value || 'google/gemma-4-31b-it:free').trim();
       store.thinkingLevel = document.getElementById('cfg-thinking-level').value || 'auto';
       store.ghOwner = document.getElementById('cfg-gh-owner').value.trim();
       store.ghRepo = document.getElementById('cfg-gh-repo').value.trim();
