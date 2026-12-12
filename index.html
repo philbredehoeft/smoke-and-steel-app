@@ -121,7 +121,6 @@
             <button id="btn-clear-roll" type="button" class="text-amber-300 hover:text-white ml-2">Clear</button>
           </div>
 
-          <!-- SHOWN ONLY DURING ACTIVE COMBAT -->
           <div id="prepared-moves-wrap" class="hidden space-y-1">
             <div class="flex items-center justify-between gap-2 text-[11px]">
               <button id="btn-toggle-moves" type="button" class="flex items-center gap-1.5 text-amber-300/95 hover:text-amber-200 font-semibold">
@@ -203,7 +202,7 @@
         </div>
 
         <div id="rest-actions-wrap" class="grid grid-cols-2 gap-2">
-          <button id="btn-short-rest" type="button" title="Take a 1-hour Short Rest (recharges short-rest abilities)" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-xs font-medium transition">Short Rest</button>
+          <button id="btn-short-rest" type="button" title="Take a 1-hour Short Rest (recharges short-rest & Pact abilities)" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-xs font-medium transition">Short Rest</button>
           <button id="btn-long-rest" type="button" title="Take an 8-hour Long Rest (restores full HP & all resources)" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-amber-200 text-xs font-medium transition">Long Rest</button>
         </div>
 
@@ -243,7 +242,6 @@
         <div id="resources-wrap" class="hidden space-y-1.5"><p class="text-xs font-semibold text-stone-300">Class Resources</p><div id="resources-box" class="space-y-1.5"></div></div>
         <div id="inventory-wrap" class="hidden space-y-1.5"><p class="text-xs font-semibold text-stone-300">Consumables &amp; Gear</p><div id="inventory-box" class="space-y-1.5"></div></div>
 
-        <!-- PREPARED MOVES ON CHARACTER SHEET (EDITABLE & SAVED TO GITHUB) -->
         <div id="char-prepared-moves-wrap" class="space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <p class="text-xs font-semibold text-stone-300">Prepared Moves</p>
@@ -270,11 +268,11 @@
       <section id="view-adventures" class="page-view hidden lg:flex lg:col-span-3 min-h-0 flex-col bg-surface rounded-2xl border border-stone-800 p-4 space-y-3 overflow-y-auto">
         <div class="border-b border-stone-800 pb-3">
           <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Campaign Tracker</p>
-          <h2 id="campaign-tracker-title" class="font-display text-lg text-stone-100 mt-0.5">Clocks & Milestones</h2>
+          <h2 id="campaign-tracker-title" class="font-display text-lg text-stone-100 mt-0.5">Clocks &amp; Milestones</h2>
           <p id="sync-status-text" class="text-xs text-stone-400">No repository linked</p>
         </div>
         <div id="clocks-box" class="space-y-2.5 text-xs"><p class="text-stone-400">No active clocks loaded yet.</p></div>
-        <div id="milestones-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Milestones & Quests</p><p class="text-stone-400">Load a campaign repo to track objectives.</p></div>
+        <div id="milestones-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">Load a campaign repo to track objectives.</p></div>
         <div id="assets-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets loaded yet.</p></div>
       </section>
     </main>
@@ -406,8 +404,9 @@
         <span>Fast Roll (auto-submit when all dice finish)</span>
       </label>
 
-      <div class="flex items-center justify-between gap-3 pt-0.5">
+      <div class="flex items-center justify-between gap-2 pt-0.5">
         <button id="btn-close-roll" type="button" class="flex-1 py-2.5 rounded-xl bg-surfaceAlt border border-stone-700 text-stone-300 text-xs font-medium cursor-pointer">Close</button>
+        <button id="btn-roll-all" type="button" class="hidden flex-1 py-2.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/60 text-violet-100 text-xs font-bold cursor-pointer">Roll All</button>
         <button id="btn-use-roll" type="button" disabled class="flex-1 py-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-stone-950 text-xs font-bold cursor-pointer">Use Roll</button>
       </div>
     </div>
@@ -579,7 +578,7 @@
     }
 
     function formatProseHtml(rawText) {
-      return String(rawText || '').split(/\n+/).map((p) => p.trim()).filter(Boolean).map((p) => {
+      return String(rawText || '').replace(/\s*(::ROLL::\s*)/g, '\n$1').split(/\n+/).map((p) => p.trim()).filter(Boolean).map((p) => {
         if (/^ROUND\s+\d+$/i.test(p)) return `<div class="mt-4 mb-2 pt-2 border-t border-amber-500/30"><span class="inline-block font-display text-xs sm:text-sm uppercase tracking-[0.2em] text-amber-300 font-bold">${escapeHtml(p.toUpperCase())}</span></div>`;
         if (p.startsWith('::ROLL:: ')) {
           const safeLine = escapeHtml(p.slice(9).trim()).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
@@ -616,7 +615,7 @@
         .replace(/\*\*\s*ROUND\s+\d+[^*\n]*\*\*/gi, '')
         .replace(/\bROUND\s+\d+\s*[—–-]\s*Turn\s+\d+\s*\([^)]+\)\s*/gi, '').replace(/\bROUND\s+\d+\s*:?\s*/gi, '')
         .replace(new RegExp(`^.*\\bwhat\\s+does\\s+${escapeRegex(charFirstName)}(?:\\s+[A-Za-z'-]+)?\\s+do\\s+next\\??.*$`, 'gim'), '')
-        .replace(/^\*{3,}\s*$/gm, '').replace(/^[ \t]*[.,;:]+[ \t]*/gm, '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        .replace(/^\*{3,}\s*$/gm, '').replace(/^[ \t]*[.,;:]+[ \t]*/gm, '').replace(/[ \t]+([.,!?;:])/g, '$1').replace(/([.!?])[ \t]*\.(?=\s|$)/g, '$1').replace(/[ \t]{2,}/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
       const mergedMath = [...engineLines, ...bracketMath.filter((l) => !engineLines.includes(l))];
       const formatRollBlock = (line) => String(line || '').replace(/\s*\u00b7\s*(?=[A-Za-z0-9_' -]+\s+Initiative:)/gi, '\n').split('\n').map((s) => s.trim()).filter(Boolean).map((s) => `::ROLL:: ${s}`).join('\n\n');
       const usedIdx = new Set();
@@ -679,41 +678,6 @@
       throw new Error(`OpenRouter backup failed (${errs.join(' | ')})`);
     }
 
-    function parseGeminiError(status, errText, modelName) { try { return `${modelName} (${status}): ${JSON.parse(errText)?.error?.message || errText}`; } catch (_) { return `${modelName} (${status}): ${String(errText || '').slice(0, 260)}`; } }
-
-    async function callOpenRouterFallback(cfg, systemPrompt, messages = [], jsonMode = true, temp = 0.7) {
-      if (!cfg.openrouterKey) throw new Error('No OpenRouter backup key configured.');
-      const startM = cfg.openrouterModel || 'google/gemma-4-31b-it:free';
-      const models = [startM, ...OPENROUTER_PRESETS.filter((m) => m !== startM)];
-      const errs = [];
-      for (const model of models) {
-        const body = { model, messages: [{ role: 'system', content: systemPrompt }, ...messages], temperature: temp };
-        if (jsonMode) body.response_format = { type: 'json_object' };
-        try {
-          const res = await fetchWithTimeout('https://openrouter.ai/api/v1/chat/completions', {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${cfg.openrouterKey}`, 'Content-Type': 'application/json', 'HTTP-Referer': location.href || 'https://localhost', 'X-Title': 'Solo Campaign Engine' },
-            body: JSON.stringify(body)
-          }, 45000);
-          if (!res.ok) {
-            const errTxt = await res.text();
-            errs.push(`${model} (${res.status}): ${errTxt.slice(0, 160)}`);
-            if (res.status === 401) throw new Error('OpenRouter key invalid (401).');
-            continue;
-          }
-          const data = await res.json();
-          let text = String(data.choices?.[0]?.message?.content || '').trim();
-          if (jsonMode) text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-          if (!text) { errs.push(`${model}: empty response`); continue; }
-          return { text, modelUsed: `OR:${model}` };
-        } catch (err) {
-          if (/invalid \(401\)/i.test(err.message)) throw err;
-          errs.push(`${model}: ${err.message}`);
-        }
-      }
-      throw new Error(`OpenRouter backup failed (${errs.join(' | ')})`);
-    }
-    
     async function fetchWithTimeout(url, options, timeoutMs = 45000) { const c = new AbortController(), t = setTimeout(() => c.abort(), timeoutMs); try { return await fetch(url, { ...options, signal: c.signal }); } finally { clearTimeout(t); } }
 
     function makeDefaultProfile(overrides = {}) {
@@ -757,7 +721,7 @@
       chainedAttack: null, dmgSpec: null, armedManeuver: null, activeRiders: [], vexAdvantage: false,
       movesCollapsed: false, movesMixMode: false, preparedMoves: [],
       turnPhase: 'IDLE', rollQueueState: null, fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, lastDmRenderContext: null, wakeLock: null,
-      oocMode: false, oocArtMode: false, oocHistory: [], oocArtDrafts: {},
+      oocMode: false, oocArtMode: false, oocHistory: [], oocArtDrafts: {}, lastSceneImagePath: '',
       characterName: 'Player', concentrationSpell: '', activeConditions: [], deathSaves: { successes: 0, failures: 0 },
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
       logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
@@ -809,30 +773,71 @@
       return { diceCount, sides, mod, rollMode };
     }
 
-    function getCharacterLevel() { const subM = String(state.parsedChar?.subtitle || '').match(/(?:Level|Lvl)\s*(\d+)/i); if (subM) return Math.max(1, Math.min(20, Number(subM[1]))); const mdM = String(state.files?.character?.content || '').match(/(?:Level|Lvl)\s*:?\s*(\d+)/i); return mdM ? Math.max(1, Math.min(20, Number(mdM[1]))) : 1; }
+    function getCharacterLevel() {
+      const sub = String(state.parsedChar?.subtitle || ''), md = String(state.files?.character?.content || '');
+      const explicit = sub.match(/(?:Level|Lvl)\s*:?\s*(\d+)/i) || md.match(/(?:^|\n|\|)\s*(?:[-*]\s*)?(?:\*\*|__)?(?:Total\s+)?(?:Character\s+)?(?:Level|Lvl)(?:\*\*|__)?\s*[:|]\s*(\d+)/i);
+      if (explicit) return Math.max(1, Math.min(20, Number(explicit[1])));
+      const classLine = (typeof extractStatValue === 'function' ? extractStatValue(md, 'Class(?:\\s*&\\s*Level)?|Class\\s*/\\s*Level|Archetype') : '') || sub;
+      let sum = 0;
+      const rx = /[A-Za-z][A-Za-z\s'()-]{1,28}?\s+(\d{1,2})(?=\s*(?:\/|,|$|\|))/g;
+      let m;
+      while ((m = rx.exec(classLine)) !== null) {
+        const n = Number(m[1]);
+        if (n >= 1 && n <= 20) sum += n;
+      }
+      if (sum >= 1 && sum <= 20) return sum;
+      const mdM = md.match(/(?:Level|Lvl)\s*:?\s*(\d+)/i);
+      return mdM ? Math.max(1, Math.min(20, Number(mdM[1]))) : 1;
+    }
+
     function getProficiencyBonus() { return 2 + Math.floor((getCharacterLevel() - 1) / 4); }
     function getCantripDiceCount(level = getCharacterLevel()) { const lvl = Number(level) || 1; return lvl >= 17 ? 4 : lvl >= 11 ? 3 : lvl >= 5 ? 2 : 1; }
     function hasTwoWeaponFighting(md = state.files?.character?.content || '') { return /\btwo[-\s]*weapon\s+fighting\b/i.test(String(md || '')); }
     function parseSneakAttackDice(md = state.files?.character?.content || '') {
       const text = String(md || ''), m = text.match(/Sneak\s*Attack[^\n\d]{0,18}(\d+)\s*d\s*6/i);
       if (m) return Math.max(1, Math.min(10, Number(m[1]) || 1));
-      const rogueM = text.match(/\bRogue\s*(?:Level|Lvl)?\s*(\d+)/i);
+      const rogueM = text.match(/\bRogue\b[^\n\d]{0,16}(\d+)/i);
       if (rogueM) return Math.max(1, Math.ceil(Number(rogueM[1]) / 2));
       return /\bsneak\s*attack\b/i.test(text) ? 1 : 0;
     }
     function getSpellSaveDC(md = state.files?.character?.content || '') { const m = String(md || '').match(/(?:Spell\s*Save\s*DC|Save\s*DC)\s*[:(]?\s*(\d+)/i); if (m) return Math.max(8, Math.min(30, Number(m[1]))); const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return 8 + getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
     function getSpellAttackMod(md = state.files?.character?.content || '') { const m = String(md || '').match(/Spell\s*Attack[^\n\d+-]{0,14}([+-]\d+)/i) || String(md || '').match(/(?:Fire\s*Bolt|Scorching\s*Ray|Toll\s*the\s*Dead|Eldritch\s*Blast)[^\n\d+-]{0,20}([+-]\d+)\s*(?:to\s*hit|atk|attack)?/i); if (m) return Number(m[1]) || 0; const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
-    function getSpellSlotResource(level = 1) { const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [], slotPool = resources.filter((r) => /\bslots?\b/i.test(r.name) && Number(r.cur) > 0), lvlRx = level === 1 ? /\b(?:1st|lvl\s*1|level\s*1|first)\b/i : level === 2 ? /\b(?:2nd|lvl\s*2|level\s*2|second)\b/i : new RegExp(`\\b(?:${level}(?:rd|th)|lvl\\s*${level}|level\\s*${level})\\b`, 'i'); return slotPool.find((r) => lvlRx.test(r.name)) || slotPool.find((r) => /\bpact\b/i.test(r.name)) || slotPool.find((r) => { const m = r.name.match(/(\d+)/); return m ? Number(m[1]) >= level : false; }) || null; }
-    function deductSpellSlot(level = 1) { const res = getSpellSlotResource(level); if (!res || Number(res.cur) <= 0) return { ok: false, reason: `No Level ${level} spell slots remaining.` }; res.cur = Math.max(0, Number(res.cur) - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.cur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); return { ok: true, resourceName: res.name, current: res.cur, max: res.max }; }
+
+    function getSpellSlotResource(level = 1, preferPact = false) {
+      const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [];
+      const slotPool = resources.filter((r) => /\b(?:slots?|pact\s*magic)\b/i.test(r.name) && Number(r.cur) > 0);
+      if (slotPool.length === 0) return null;
+      const pactSlots = slotPool.filter((r) => /\bpact\b/i.test(r.name));
+      const normalSlots = slotPool.filter((r) => !/\bpact\b/i.test(r.name));
+      const lvlRx = level === 1 ? /\b(?:1st|lvl\s*1|level\s*1|first)\b/i : level === 2 ? /\b(?:2nd|lvl\s*2|level\s*2|second)\b/i : new RegExp(`\\b(?:${level}(?:rd|th)|lvl\\s*${level}|level\\s*${level})\\b`, 'i');
+      const exactNormal = normalSlots.find((r) => lvlRx.test(r.name));
+      const higherNormal = normalSlots.find((r) => { const m = r.name.match(/(\d+)/); return m ? Number(m[1]) >= level : false; });
+      const matchingPact = pactSlots.find((r) => { const m = r.name.match(/(\d+)/); return m ? Number(m[1]) >= level : true; }) || pactSlots[0] || null;
+      if (preferPact) return matchingPact || exactNormal || higherNormal || null;
+      if (level <= 1) return exactNormal || matchingPact || higherNormal || null;
+      return exactNormal || matchingPact || higherNormal || null;
+    }
+
+    function deductSpellSlot(level = 1, preferPact = false) {
+      const res = getSpellSlotResource(level, preferPact);
+      if (!res || Number(res.cur) <= 0) return { ok: false, reason: `No Level ${level} spell or Pact slots remaining.` };
+      res.cur = Math.max(0, Number(res.cur) - 1);
+      if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.cur, res.max);
+      renderCharacterUI(state.parsedChar);
+      scheduleCharacterStatCommit();
+      return { ok: true, resourceName: res.name, current: res.cur, max: res.max };
+    }
+
     function characterKnowsShield() { return /\bshield\b/i.test(String(state.files?.character?.content || '').replace(/\bshield\s*(?:wall|bash|master|proficiency)\b/gi, '')); }
     function getEffectiveAc() { const baseAc = Number(state.parsedChar?.ac), safeBase = Number.isFinite(baseAc) && baseAc > 0 ? baseAc : 10; return safeBase + (state.combatState?.active ? (Number(state.combatState?.economy?.tempAcBonus) || 0) : 0); }
 
-    function castShieldReaction() {
+    function castShieldReaction(preferPact = false) {
       const econ = ensureCombatEconomy(); if (state.combatState?.active && econ.reactionUsed) return { ok: false, reason: 'Reaction already used this round.' };
-      const slotRes = deductSpellSlot(1); if (!slotRes.ok) return slotRes;
+      const slotRes = deductSpellSlot(1, preferPact); if (!slotRes.ok) return slotRes;
       if (econ.tempAcBonus < 5) econ.tempAcBonus = 5; econ.tempAcExpiresAtTurnStart = true; econ.tempAcSource = 'Shield'; if (state.combatState?.active) econ.reactionUsed = true;
       renderCharacterUI(state.parsedChar); renderCombatTrackerUI(); saveCampaignMemory(); return { ok: true, effectiveAc: getEffectiveAc(), slot: slotRes };
     }
+
     function clearTurnStartTempAc() { const econ = ensureCombatEconomy(); let expiredSource = ''; if (econ.tempAcExpiresAtTurnStart) { expiredSource = econ.tempAcSource || 'Shield'; econ.tempAcBonus = 0; econ.tempAcExpiresAtTurnStart = false; econ.tempAcSource = ''; } econ.reactionUsed = false; renderCharacterUI(state.parsedChar); return expiredSource; }
     function resolveIncomingAttack(attackRollTotal, isCrit, isFumble, dmgSpec) { const effectiveAc = getEffectiveAc(), hit = Boolean(isCrit) || (!Boolean(isFumble) && Number(attackRollTotal) >= effectiveAc); if (!hit) return { hit: false, damageDealt: 0, effectiveAc, dmgRoll: null, critNote: '' }; const dmg1 = rollDiceExpr(dmgSpec || '1d6+2'); let totalDmg = dmg1.total, critNote = ''; if (isCrit) { const dmg2 = rollDiceExpr(dmgSpec || '1d6+2'); totalDmg = Math.max(1, dmg1.total + dmg2.total - dmg2.mod); critNote = ' CRIT!'; } return { hit: true, damageDealt: Math.max(0, totalDmg), effectiveAc, dmgRoll: dmg1, critNote }; }
 
@@ -840,7 +845,7 @@
       return new Promise((resolve) => {
         const modal = document.getElementById('reaction-modal'), desc = document.getElementById('reaction-modal-desc'), castBtn = document.getElementById('btn-cast-shield-reaction'), declineBtn = document.getElementById('btn-decline-shield-reaction');
         if (!modal || !desc || !castBtn || !declineBtn) { resolve(false); return; }
-        const slotRes = getSpellSlotResource(1), slotInfo = slotRes ? `${slotRes.name}: ${slotRes.cur}/${slotRes.max}` : '1 slot';
+        const slotRes = getSpellSlotResource(1, false), slotInfo = slotRes ? `${slotRes.name}: ${slotRes.cur}/${slotRes.max}` : '1 slot';
         desc.innerHTML = `<strong>${escapeHtml(enemyName)}</strong> rolled <strong>${attackTotal}</strong> to hit against your AC <strong>${baseAc}</strong>.<br/><br/>Casting <strong>Shield</strong> boosts your AC by <strong>+5</strong> (to <strong>${baseAc + 5}</strong>) until the start of your next turn, turning this hit into a <strong>Miss</strong>! (${escapeHtml(slotInfo)})`;
         const cleanup = (choice) => { castBtn.removeEventListener('click', onCast); declineBtn.removeEventListener('click', onDecline); modal.classList.add('hidden'); resolve(choice); };
         const onCast = () => cleanup(true), onDecline = () => cleanup(false);
@@ -850,31 +855,66 @@
 
     function applyPlayerSpellSlotsAndReaction(actionText) {
       const logs = [], act = String(actionText || '').trim(); if (!act) return logs;
-      if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(act)) { const res = castShieldReaction(); if (res.ok) { const msg = `${state.characterName || 'Player'} cast Shield (+5 AC -> effective AC ${res.effectiveAc} until start of next turn; spent 1× ${res.slot.resourceName}, ${res.slot.current}/${res.slot.max} left).`; logs.push(msg); appendSystemMessage(msg, 'success'); } else if (res.reason) appendSystemMessage(`Shield unavailable: ${res.reason}`, 'warn'); return logs; }
+      const preferPact = /\bpact\b/i.test(act);
+      const isQueryOrInspect = /\b(?:check\s+(?:if|how|my)|how\s+many|whether|still\s+active|wearing\s+off|look\s+at|inspect|examine|recall|remember|where\s+[^\n]{0,25}\bcast)\b/i.test(act);
+      if (isQueryOrInspect) return logs;
+
+      if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(act)) {
+        const res = castShieldReaction(preferPact);
+        if (res.ok) { const msg = `${state.characterName || 'Player'} cast Shield (+5 AC -> effective AC ${res.effectiveAc} until start of next turn; spent 1× ${res.slot.resourceName}, ${res.slot.current}/${res.slot.max} left).`; logs.push(msg); appendSystemMessage(msg, 'success'); }
+        else if (res.reason) appendSystemMessage(`Shield unavailable: ${res.reason}`, 'warn');
+        return logs;
+      }
       if (/\bhexblade'?s\s*curse\b/i.test(act) && state.combatState?.active) {
         const target = findTargetEnemyFromText(act, state.combatState.enemies);
         if (target && !/\bcursed\b/i.test(target.status || '')) { target.status = (target.status && target.status !== 'Active') ? `${target.status}, Cursed` : 'Cursed'; logs.push(`${state.characterName || 'Player'} invoked Hexblade's Curse on ${target.name} (+${getProficiencyBonus()} dmg, 19–20 Crit).`); renderCombatTrackerUI(); }
         const curseRes = (state.parsedChar?.resources || []).find((r) => /hexblade'?s?\s*curse/i.test(r.name) && Number(r.cur) > 0);
         if (curseRes) { curseRes.cur = Math.max(0, curseRes.cur - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, curseRes.name, curseRes.cur, curseRes.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); }
       }
-      if (/\bhex\b/i.test(act) && !/\bhexblade/i.test(act)) {
+      if (/\bhex\b/i.test(act)) {
         const isShifting = /\b(shift|move|transfer|reapply|switch)\b/i.test(act) || (/hex/i.test(state.concentrationSpell || '') && !/\bcast\s+hex\b/i.test(act));
         state.concentrationSpell = 'Hex'; renderConcentrationUI();
-        if (!isShifting) { const res = deductSpellSlot(1); if (res.ok) logs.push(`${state.characterName || 'Player'} cast Hex (+1d6 necrotic on hits; spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`); }
-        else logs.push(`${state.characterName || 'Player'} shifted Hex onto the new target (+1d6 necrotic on hits).`);
-        return logs;
+        if (!isShifting) {
+          const res = deductSpellSlot(1, preferPact);
+          if (res.ok) logs.push(`${state.characterName || 'Player'} cast Hex (+1d6 necrotic on hits; spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`);
+        } else logs.push(`${state.characterName || 'Player'} shifted Hex onto the new target (+1d6 necrotic on hits).`);
       }
       if (/\bfaerie\s*fire\b/i.test(act)) {
         state.concentrationSpell = 'Faerie Fire'; renderConcentrationUI();
         if (state.combatState?.active) (state.combatState.enemies || []).forEach((e) => { if ((Number(e.hp) || 0) > 0 && !/faerie\s*fire/i.test(e.status || '')) e.status = (e.status && e.status !== 'Active') ? `${e.status}, Faerie Fire` : 'Faerie Fire'; });
         const drowRes = (state.parsedChar?.resources || []).find((r) => /faerie\s*fire|drow/i.test(r.name) && Number(r.cur) > 0);
         if (drowRes) { drowRes.cur = Math.max(0, drowRes.cur - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, drowRes.name, drowRes.cur, drowRes.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); logs.push(`${state.characterName || 'Player'} cast Faerie Fire (${drowRes.cur}/${drowRes.max} left).`); }
-        else if (!/\bdrow\s+free|innate/i.test(act)) { const res = deductSpellSlot(1); if (res.ok) logs.push(`${state.characterName || 'Player'} cast Faerie Fire (spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`); }
+        else if (!/\bdrow\s+free|innate/i.test(act)) { const res = deductSpellSlot(1, preferPact); if (res.ok) logs.push(`${state.characterName || 'Player'} cast Faerie Fire (spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`); }
         renderCombatTrackerUI(); return logs;
       }
-      if (/\b(burning\s*hands|magic\s*missile|mage\s*armor|chromatic\s*orb|sleep|thunderwave|healing\s*word|grease|shield\s+of\s+faith|bless|cure\s*wounds|armor\s+of\s+agathys|arms\s+of\s+hadar|hellish\s+rebuke|witch\s+bolt|expeditious\s+retreat|wrathful\s*smite)\b/i.test(act)) { const res = deductSpellSlot(1); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`); return logs; }
-      if (/\b(scorching\s*ray|misty\s*step|shatter|hold\s*person|web|mirror\s*image|blur|invisibility|spiritual\s*weapon|lesser\s*restoration)\b/i.test(act)) { const res = deductSpellSlot(2); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`); return logs; }
-      if (/\b(fireball|lightning\s*bolt|counterspell|dispel\s*magic|haste|fly|hypnotic\s*pattern|spirit\s*guardians)\b/i.test(act)) { const res = deductSpellSlot(3); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`); return logs; }
+      if (/\bdarkness\b/i.test(act)) {
+        const drowDark = (state.parsedChar?.resources || []).find((r) => /\bdarkness\b/i.test(r.name) && Number(r.cur) > 0);
+        if (drowDark && !preferPact) { drowDark.cur = Math.max(0, drowDark.cur - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, drowDark.name, drowDark.cur, drowDark.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); state.concentrationSpell = 'Darkness'; renderConcentrationUI(); logs.push(`${state.characterName || 'Player'} cast Darkness (${drowDark.cur}/${drowDark.max} left).`); return logs; }
+        state.concentrationSpell = 'Darkness'; renderConcentrationUI();
+        const res = deductSpellSlot(2, true); if (res.ok) logs.push(`${state.characterName || 'Player'} cast Darkness (spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`);
+        return logs;
+      }
+      if (/\beldritch\s*smite\b/i.test(act)) {
+        const res = deductSpellSlot(1, true);
+        if (res.ok) logs.push(`${state.characterName || 'Player'} triggered Eldritch Smite (spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`);
+        return logs;
+      }
+      if (/\bshadow\s*blade\b/i.test(act)) { state.concentrationSpell = 'Shadow Blade'; renderConcentrationUI(); const res = deductSpellSlot(2, true); if (res.ok) logs.push(`${state.characterName || 'Player'} cast Shadow Blade (spent 1× ${res.resourceName}, ${res.current}/${res.max} left).`); return logs; }
+      if (/\b(burning\s*hands|magic\s*missile|mage\s*armor|chromatic\s*orb|sleep|thunderwave|healing\s*word|grease|shield\s+of\s+faith|bless|cure\s*wounds|armor\s+of\s+agathys|arms\s+of\s+hadar|hellish\s+rebuke|witch\s+bolt|expeditious\s+retreat|wrathful\s*smite|cause\s*fear)\b/i.test(act)) {
+        if (/\b(?:cause\s*fear|wrathful\s*smite)\b/i.test(act)) { state.concentrationSpell = /\bwrathful/i.test(act) ? 'Wrathful Smite' : 'Cause Fear'; renderConcentrationUI(); }
+        const res = deductSpellSlot(1, preferPact); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`);
+        return logs;
+      }
+      if (/\b(scorching\s*ray|misty\s*step|shatter|hold\s*person|web|mirror\s*image|blur|invisibility|spiritual\s*weapon|lesser\s*restoration|suggestion)\b/i.test(act)) {
+        if (/\b(hold\s*person|web|blur|invisibility|suggestion)\b/i.test(act)) { const sp = act.match(/\b(hold\s*person|web|blur|invisibility|suggestion)\b/i)[1]; state.concentrationSpell = titleCaseName(sp); renderConcentrationUI(); }
+        const res = deductSpellSlot(2, true); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`);
+        return logs;
+      }
+      if (/\b(fireball|lightning\s*bolt|counterspell|dispel\s*magic|haste|fly|hypnotic\s*pattern|spirit\s*guardians|hunger\s*of\s*hadar|fear|blink)\b/i.test(act)) {
+        if (/\b(haste|fly|hypnotic\s*pattern|spirit\s*guardians|hunger\s*of\s*hadar|fear)\b/i.test(act)) { const sp = act.match(/\b(haste|fly|hypnotic\s*pattern|spirit\s*guardians|hunger\s*of\s*hadar|fear)\b/i)[1]; state.concentrationSpell = titleCaseName(sp); renderConcentrationUI(); }
+        const res = deductSpellSlot(3, true); if (res.ok) logs.push(`${state.characterName || 'Player'} spent 1× ${res.resourceName} (${res.current}/${res.max} left).`);
+        return logs;
+      }
       return logs;
     }
 
@@ -919,6 +959,25 @@
     function openNextQueuedRoll() {
       const q = state.rollQueueState; if (!q || !Array.isArray(q.requests) || q.currentIndex >= q.requests.length) return;
       const req = q.requests[q.currentIndex], parsedFormula = parseRollFormula(req.formula, 0);
+      if (req.chainedAttack) {
+        syncTurnPhaseUI();
+        openRollModal({
+          label: req.label,
+          displayName: req.label,
+          subtitle: req.isCritDamage ? `CRITICAL HIT! (${parsedFormula.diceCount}d${parsedFormula.sides} Doubled)` : `Attack Hit (${req.chainedAttack.targetAc || getPrimaryEnemyAC()} AC) — Roll Damage`,
+          mod: parsedFormula.mod,
+          dc: 0,
+          sides: parsedFormula.sides,
+          diceCount: parsedFormula.diceCount,
+          mode: 'normal',
+          purpose: 'damage',
+          isAttack: false,
+          isCritDamage: Boolean(req.isCritDamage),
+          actionText: q.actionText,
+          chainedAttack: req.chainedAttack
+        });
+        return;
+      }
       const isDmg = req.purpose === 'damage' || (/\bdamage\b|\bdmg\b/i.test(req.label) && req.purpose !== 'attack');
       const isInit = req.purpose === 'initiative' || /\binitiative\b/i.test(`${req.label} ${req.skillOrStat}`);
       const isAtk = !isDmg && !isInit && (req.purpose === 'attack' || /\battack\b/i.test(`${req.label} ${req.skillOrStat}`));
@@ -960,7 +1019,43 @@
     }
 
     function cancelRollQueue(announce = true) { closeRollModal(); clearPendingRoll(); state.rollQueueState = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI(); if (announce) appendSystemMessage('Cancelled pending rolls. Choose or type a different action.', 'info'); }
-    function actionLikelyNeedsRollFallback(actionText) { const t = String(actionText || '').trim().toLowerCase(); if (!t) return false; if (/^(?:where\s+am\s+i|look\s+around|check\s+inventory|status|end\s+turn|drop\s+concentration|short\s+rest|long\s+rest|cast\s+shield|dodge|disengage|dash)\b/.test(t)) return false; return /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|cast|fire\s*bolt|scorching\s*ray|burning\s*hands|toll\s*the\s*dead|booming\s*blade|eldritch|search|inspect|investigate|trap|disarm|lockpick|pick\s+lock|sneak|hide|stealth|persuade|convince|intimidate|threaten|goad|taunt|deceive|bluff|lie|leap|jump|climb|swim|balance|shove|grapple|escape|lure|oil|hazard|listen|eavesdrop|perception|arcana|insight|medicine|survival|nature|religion|history)\b/.test(t); }
+
+    function actionLikelyNeedsRollFallback(actionText) {
+      const t = String(actionText || '').trim().toLowerCase();
+      if (!t) return false;
+      if (/^(?:where\s+am\s+i|look\s+around|check\s+inventory|status|end\s+turn|drop\s+concentration|short\s+rest|long\s+rest|cast\s+shield|dodge|disengage|dash)\b/.test(t)) return false;
+      return /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|cast|fire\s*bolt|scorching\s*ray|burning\s*hands|toll\s*the\s*dead|booming\s*blade|eldritch|search|inspect|investigate|examine|read|decipher|trap|disarm|lockpick|pick\s+lock|sneak|hide|stealth|persuade|convince|negotiate|intimidate|threaten|goad|taunt|deceive|bluff|lie|leap|jump|climb|swim|balance|shove|grapple|escape|lure|oil|hazard|listen|eavesdrop|perception|arcana|insight|medicine|survival|nature|religion|history)\b/.test(t);
+    }
+
+    function pickFallbackSkillForAction(actionText, skillsList) {
+      const t = String(actionText || '').toLowerCase(), list = Array.isArray(skillsList) ? skillsList : [];
+      const rules = [
+        { rx: /\b(sneak|hide|stealth|unseen|unnoticed|shadow|creep|silent|quietly)\b/, skill: 'stealth' },
+        { rx: /\b(search|inspect|investigate|examine|clues?|decipher|trap|map|book|ledger|cipher|read)\b/, skill: 'investigation' },
+        { rx: /\b(listen|eavesdrop|spot|watch|look\s+around|notice|perception|scout|peek|peer)\b/, skill: 'perception' },
+        { rx: /\b(persuade|convince|negotiate|bribe|haggle|charm|diplomacy|request|probe|ask)\b/, skill: 'persuasion' },
+        { rx: /\b(lie|bluff|deceive|disguise|impersonate|feign|fake|mislead)\b/, skill: 'deception' },
+        { rx: /\b(intimidate|threaten|menace|coerce|bully|taunt|goad)\b/, skill: 'intimidation' },
+        { rx: /\b(insight|motive|read\s+(?:him|her|them)|truth|lying|sense)\b/, skill: 'insight' },
+        { rx: /\b(lockpick|pick\s+(?:the\s+)?lock|sleight|pickpocket|palm|steal|untie|disarm)\b/, skill: 'sleight of hand' },
+        { rx: /\b(climb|jump|leap|swim|shove|grapple|push|lift|break|force|pry)\b/, skill: 'athletics' },
+        { rx: /\b(balance|tumble|flip|acrobat|squeeze|roof|ledge)\b/, skill: 'acrobatics' },
+        { rx: /\b(arcana|magic|spell|ritual|arcane|rune|glyph|ward|enchant)\b/, skill: 'arcana' },
+        { rx: /\b(medicine|wound|stabilize|poison|disease|heal|diagnose)\b/, skill: 'medicine' },
+        { rx: /\b(track|trail|weather|forage|survival|camp|navigate|footprints)\b/, skill: 'survival' },
+        { rx: /\b(history|lore|noble|crest|lineage|ancient|king)\b/, skill: 'history' },
+        { rx: /\b(religion|temple|god|deity|prayer|unholy|undead|fiend|symbol)\b/, skill: 'religion' },
+        { rx: /\b(nature|beast|plant|herb|animal|forest|wood)\b/, skill: 'nature' }
+      ];
+      for (const r of rules) {
+        if (r.rx.test(t)) {
+          const hit = list.find((s) => s.name.toLowerCase().includes(r.skill));
+          if (hit) return hit;
+          return { name: titleCaseName(r.skill), mod: 0 };
+        }
+      }
+      return list.find((s) => /perception/i.test(s.name)) || list[0] || { name: 'Skill Check', mod: 0 };
+    }
 
     async function evaluateOptionWithGemini(cfg, actionText) {
       const activeChar = state.characterName || 'the player character', charLevel = getCharacterLevel(), initMod = getPlayerInitMod(), spellDc = getSpellSaveDC(state.files.character.content || ''), spellAtk = getSpellAttackMod(state.files.character.content || ''), cantripDice = getCantripDiceCount(charLevel);
@@ -973,20 +1068,21 @@
 The player has chosen, mixed, or written an action in plain narrative language. Translate that action into exact 5e dice/rolls using ONLY the provided authoritative state. Do not invent or alter HP until rolls resolve.
 RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 - Initiative First: If \`combat.active && combat.awaitingInitiative\` is true, include an \`initiative\` roll (\`1d20${initMod >= 0 ? `+${initMod}` : initMod}\`, \`dcOrAc: 0\`) first.
+- Match the EXACT skill for non-combat checks! (e.g. searching/reading clues -> Investigation, spotting/listening -> Perception, convincing/asking -> Persuasion, bluffing/disguise -> Deception, sneaking -> Stealth). Never default unrelated checks to Stealth.
 - Always write standard modifier dice formulas like \`1d20+${weap.atkMod}\` (put Advantage/Disadvantage in \`label\`, NOT inside the formula string!).
 - Combat Attacks:
-  - Single attack (weapon swing, Booming Blade, Wrathful Smite, Fire Bolt): request ONLY 1 roll with \`purpose: "attack"\`, \`formula: "1d20+${weap.atkMod}"\` (or \`1d20+${spellAtk}\`), \`dcOrAc: <target AC>\`. NEVER include a separate \`damage\` roll in \`rolls\` — the engine chains damage automatically ONLY if the attack hits!
-  - Two-Weapon / Nick combo (e.g. Shortsword + Off-Hand Dagger Nick): request 2 attack rolls (\`purpose: "attack"\`), each \`1d20+${weap.atkMod}\`. Do NOT add damage rolls to \`rolls\`.
+  - Single attack (weapon swing, Booming Blade, Wrathful Smite, Fire Bolt, Eldritch Blast): request ONLY 1 roll with \`purpose: "attack"\`, \`formula: "1d20+${weap.atkMod}"\` (or \`1d20+${spellAtk}\`), \`dcOrAc: <target AC>\`. NEVER include a separate \`damage\` roll in \`rolls\` — the engine chains damage automatically ONLY if the attack hits!
+  - Two-Weapon / Nick combo (e.g. Shortsword + Off-Hand Dagger Nick): request 2 attack rolls (\`purpose: "attack"\`), each \`1d20+${weap.atkMod}\`. Do NOT add damage rolls to \`rolls\`. (Note: under 2024 rules, Booming Blade uses the Magic action and cannot trigger Nick's Attack-action off-hand strike).
   - Scorching Ray (2nd-level spell): request 3 separate attack rolls (Ray 1, Ray 2, Ray 3), each \`purpose: "attack"\`, \`formula: "1d20+${spellAtk}"\`, \`dcOrAc: <target AC>\`.
 - Save-Based Spells (e.g., Toll the Dead, Burning Hands, Thunderwave): Targets roll saving throws in the engine against Spell Save DC ${spellDc}. Request ONLY \`purpose: "damage"\` with \`dcOrAc: 0\` and the spell's damage formula (e.g. \`${cantripDice}d12\` for Toll the Dead or \`3d6\` for Burning Hands).
-- Non-Roll Actions: Shield (reaction), Hex (Bonus Action), Hexblade's Curse (Bonus Action), Faerie Fire, Dodge, Disengage, Dash, Mage Armor, drinking a Potion of Healing out of peril -> set \`requiresRolls: false\` and \`rolls: []\`.
+- Non-Roll Actions: Shield (reaction), Hex (Bonus Action), Hexblade's Curse (Bonus Action), Faerie Fire, Darkness, Dodge, Disengage, Dash, Mage Armor, resting, drinking a Potion of Healing out of peril -> set \`requiresRolls: false\` and \`rolls: []\`.
 - Never put an enemy AC into \`dcOrAc\` on a \`purpose: "damage"\` roll (damage rolls MUST have \`dcOrAc: 0\`).
 === AUTHORITATIVE GAME STATE ===\n${JSON.stringify(authStateSnapshot, null, 2)}
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
 
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
-      const step2Order = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-3.8-flash', ...MODEL_PRESETS];
+      const step2Order = [cfg.geminiModel || 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODEL_PRESETS];
       const candidateModels = cfg.geminiKey ? [...new Set(step2Order.filter(Boolean))] : [], failures = [];
       const step2JsonHint = `\nReturn ONLY valid JSON with keys: requiresRolls (boolean), setupNarration (string), rolls (array of {id, label, skillOrStat, formula, dcOrAc, purpose, stakesIfFail}), immediateStateDelta ({hpChange, tempHp, addCondition, removeCondition, notes}).`;
       const normalizeStep2 = (evalRes) => {
@@ -1062,7 +1158,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       if (artBtn) { artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF'; artBtn.className = artOn ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition' : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition'; }
       if (labelEl) labelEl.innerHTML = artOn ? '<strong>OOC Art Mode</strong> — Preview 512px art before saving.' : '<strong>OOC Mode</strong> — Ask rules or tap Art to draw.';
       if (input) input.placeholder = artOn ? 'Describe preview art (e.g. Kraven crouching by Gate 1)...' : (on ? 'Ask the DM an OOC question (rules, tactics, lore)...' : (state.characterName && state.characterName !== 'Active Character' ? `What does ${state.characterName.split(/\s+/)[0]} do next?` : 'What do you do next?'));
-      if (sendBtn) { sendBtn.textContent = artOn ? 'Draw Art' : (on ? 'Ask DM' : 'Send'); sendBtn.className = artOn ? 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : (on ? 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition'); }
+      if (sendBtn) { sendBtn.textContent = artOn ? 'Draw Art' : (on ? 'Ask DM' : 'Send'); sendBtn.className = artOn ? 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : (on ? 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : 'px-3.5 sm:px-4 min-h-[46px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition')); }
     }
     function setOocMode(enabled) { state.oocMode = Boolean(enabled); if (!state.oocMode) state.oocArtMode = false; syncOocModeUI(); saveCampaignMemory(); if (state.oocMode) document.getElementById('action-input')?.focus(); }
 
@@ -1133,8 +1229,9 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         state.activeConditions = Array.isArray(meta.activeConditions) ? meta.activeConditions.map((c) => String(c).trim()).filter(Boolean) : [];
         state.deathSaves = meta.deathSaves && typeof meta.deathSaves === 'object' ? { successes: Math.max(0, Math.min(3, Number(meta.deathSaves.successes) || 0)), failures: Math.max(0, Math.min(3, Number(meta.deathSaves.failures) || 0)) } : { successes: 0, failures: 0 };
         state.oocMode = Boolean(meta.oocMode); state.oocHistory = Array.isArray(meta.oocHistory) ? meta.oocHistory : [];
+        state.lastSceneImagePath = String(meta.lastSceneImagePath || '');
         if (meta.location || meta.sceneDesc) syncSceneHeaderUI(meta.location || undefined, meta.sceneDesc !== undefined ? meta.sceneDesc : undefined);
-      } catch (_) { state.logUpdatedAt = 0; state.logClearedAt = 0; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; }
+      } catch (_) { state.logUpdatedAt = 0; state.logClearedAt = 0; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocHistory = []; state.lastSceneImagePath = ''; }
       state.oocArtMode = false; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false;
       renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); syncOocModeUI(); syncTurnPhaseUI(); renderStoryLogFromState();
     }
@@ -1144,7 +1241,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       try {
         localStorage.setItem(LOG_STORAGE_PREFIX + pid, JSON.stringify(state.storyEntries.slice(-MAX_LOG_ENTRIES)));
         localStorage.setItem(HISTORY_STORAGE_PREFIX + pid, JSON.stringify(state.turnHistory.slice(-MAX_GEMINI_TURNS)));
-        localStorage.setItem(META_STORAGE_PREFIX + pid, JSON.stringify({ updatedAt: state.logUpdatedAt, clearedAt: state.logClearedAt, location: state.campaignMeta?.location || document.getElementById('scene-location')?.textContent?.trim() || '', sceneDesc: state.campaignMeta?.sceneDesc || '', combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, oocMode: Boolean(state.oocMode), oocHistory: (state.oocHistory || []).slice(-6) }));
+        localStorage.setItem(META_STORAGE_PREFIX + pid, JSON.stringify({ updatedAt: state.logUpdatedAt, clearedAt: state.logClearedAt, location: state.campaignMeta?.location || document.getElementById('scene-location')?.textContent?.trim() || '', sceneDesc: state.campaignMeta?.sceneDesc || '', lastSceneImagePath: state.lastSceneImagePath || '', combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, oocMode: Boolean(state.oocMode), oocHistory: (state.oocHistory || []).slice(-6) }));
       } catch (_) {}
     }
 
@@ -1155,7 +1252,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         if (entry.type === 'player') lines.push(`### ${entry.label || 'Player'}${entry.rollBadge ? ` [${entry.rollBadge}]` : ''}`, entry.text || '', '');
         else if (entry.type === 'dm') { lines.push('### Dungeon Master'); if (entry.playerBeat) lines.push(entry.playerBeat); if (entry.narrative) lines.push(entry.narrative); lines.push(''); }
       });
-      const embedded = JSON.stringify({ updatedAt: state.logUpdatedAt || Date.now(), location, sceneDesc, combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, entries: recentEntries, turnHistory: state.turnHistory.slice(-MAX_GEMINI_TURNS) }).replace(/-->/g, '--\\u003e');
+      const embedded = JSON.stringify({ updatedAt: state.logUpdatedAt || Date.now(), location, sceneDesc, lastSceneImagePath: state.lastSceneImagePath || '', combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, entries: recentEntries, turnHistory: state.turnHistory.slice(-MAX_GEMINI_TURNS) }).replace(/-->/g, '--\\u003e');
       lines.push('<!-- SOLO_RPG_STATE_JSON', embedded, '-->', ''); return lines.join('\n');
     }
 
@@ -1170,6 +1267,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
           state.concentrationSpell = String(remote.concentrationSpell || '');
           state.activeConditions = Array.isArray(remote.activeConditions) ? remote.activeConditions.map((c) => String(c).trim()).filter(Boolean) : [];
           state.deathSaves = remote.deathSaves && typeof remote.deathSaves === 'object' ? { successes: Math.max(0, Math.min(3, Number(remote.deathSaves.successes) || 0)), failures: Math.max(0, Math.min(3, Number(remote.deathSaves.failures) || 0)) } : { successes: 0, failures: 0 };
+          state.lastSceneImagePath = String(remote.lastSceneImagePath || '');
           state.logUpdatedAt = remoteUpdatedAt || Date.now();
           syncSceneHeaderUI(remote.location || undefined, remote.sceneDesc !== undefined ? remote.sceneDesc : undefined);
           saveCampaignMemory(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStoryLogFromState();
@@ -1201,7 +1299,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         const badgesHtml = Array.isArray(entry.stateBadges) && entry.stateBadges.length > 0 ? entry.stateBadges.map((b) => `<span class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/35 text-emerald-200 text-[11px] font-medium">${escapeHtml(b)}</span>`).join('') : '';
         const rollHeaderHtml = (entry.rollSummary || badgesHtml) ? `<div class="mb-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 flex flex-wrap items-center justify-between gap-2">${entry.rollSummary ? `<span class="font-semibold">${escapeHtml(entry.rollSummary)}</span>` : '<span></span>'}${badgesHtml ? `<div class="flex flex-wrap items-center gap-1">${badgesHtml}</div>` : ''}</div>` : '';
         const sceneArtHtml = entry.sceneImagePath ? `<div class="scene-art-wrap hidden mb-3 rounded-xl overflow-hidden border border-stone-700/80 bg-canvas"><button type="button" data-scene-art="${escapeHtml(entry.sceneImagePath)}" class="scene-art-btn block w-full text-left group"><img alt="${escapeHtml(entry.sceneImagePath)}" class="scene-art-img w-full max-h-52 object-cover group-hover:opacity-95 transition" /><div class="px-2.5 py-1 text-[10px] text-stone-400 flex items-center justify-between"><span>${escapeHtml(entry.sceneImagePath.split('/').pop())}</span><span class="text-amber-300">Tap to zoom</span></div></button></div>` : '';
-        const cleanBeat = String(entry.playerBeat || '').replace(/\s+([.,!?;:])/g, '$1').replace(/([.!?])\s*\.(?=\s|$)/g, '$1');
+        const cleanBeat = String(entry.playerBeat || '').replace(/[ \t]+([.,!?;:])(?!:ROLL::)/g, '$1').replace(/([.!?])[ \t]*\.(?=\s|$)/g, '$1');
         const beatHtml = cleanBeat ? `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-2.5 mb-3 pb-3 border-b border-stone-800/80">${formatProseHtml(cleanBeat)}</div>` : '';
         const rewriteBtnHtml = (attachSuggested && state.lastDmRenderContext) ? `<button type="button" class="rewrite-dm-btn text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium transition" title="Rewrite this scene with the same dice results">&#8635; Rewrite</button>` : '';
         el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-1.5"><p class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold">${escapeHtml(entry.label || 'Dungeon Master')}</p>${rewriteBtnHtml}</div>${rollHeaderHtml}${sceneArtHtml}${beatHtml}<div class="font-serif text-[17px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
@@ -1360,29 +1458,38 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 
     function extractStatValue(md, labelPattern) { if (!md) return null; const kvMatch = md.match(new RegExp(`(?:^|\\n|\\|)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*([^\\n|]+)`, 'i')); if (kvMatch) return kvMatch[1].replace(/[*_`]/g, '').trim(); const tblMatch = md.match(new RegExp(`(?:^|\\n)\\s*\\|\\s*(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*\\|\\s*([^|\\n]+)`, 'i')); return tblMatch ? tblMatch[1].replace(/[*_`]/g, '').trim() : null; }
     function replaceStatInMarkdown(md, labelPattern, newValueStr) { if (!md) return md; const kvRx = new RegExp(`((?:^|\\n|\\|)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*)([^\\n|]+)`, 'i'); if (kvRx.test(md)) return md.replace(kvRx, (_, prefix, oldVal) => `${prefix}${newValueStr}${/\s+$/.test(oldVal) ? ' ' : ''}`); const tblRx = new RegExp(`((?:^|\\n)\\s*\\|\\s*(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*\\|\\s*)([^|\\n]+)`, 'i'); return tblRx.test(md) ? md.replace(tblRx, `$1${newValueStr} `) : md; }
-    function replaceResourceInMarkdown(md, name, nextCur, max) { if (!md || !name) return md; const escaped = escapeRegex(name.trim()), colonRx = new RegExp(`(${escaped}(?:\\*\\*|__)?\\s*:\\s*)(\\d+\\s*\\/\\s*\\d+)`, 'i'); if (colonRx.test(md)) return md.replace(colonRx, `$1${nextCur} / ${max}`); const parenRx = new RegExp(`(${escaped}\\s*\\(\\s*)(\\d+\\s*\\/\\s*\\d+)`, 'i'); return parenRx.test(md) ? md.replace(parenRx, `$1${nextCur}/${max}`) : md; }
+
+    function replaceResourceInMarkdown(md, name, nextCur, max) {
+      if (!md || !name) return md;
+      const escaped = escapeRegex(name.trim());
+      const colonRx = new RegExp(`(${escaped}(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?)(\\d+\\s*\\/\\s*\\d+)`, 'i');
+      if (colonRx.test(md)) return md.replace(colonRx, `$1${nextCur} / ${max}`);
+      const parenRx = new RegExp(`(${escaped}\\s*\\(\\s*)(\\d+\\s*\\/\\s*\\d+)`, 'i');
+      return parenRx.test(md) ? md.replace(parenRx, `$1${nextCur}/${max}`) : md;
+    }
 
     function parseCharacterResources(md) {
       if (!md) return []; const resources = [], seen = new Set();
       const addRes = (rawName, cur, max) => { const cleanName = rawName.replace(/[*_`]/g, '').trim(); if (!cleanName || max < 1 || max > 20 || cur < 0 || cur > max) return; if (/^(?:current\s+|max(?:imum)?\s+)?(?:hp|hit\s*points|resources?|session\s*note|xp|experience)$/i.test(cleanName)) return; if (/(?:^|[\s\-–—/:])(?:hp|hit\s*points)$/i.test(cleanName)) return; const key = cleanName.toLowerCase(); if (!seen.has(key)) { seen.add(key); resources.push({ name: cleanName, cur, max }); } };
       const cleanMd = md.replace(/^\s*-\s*Session Note:.*$/gim, '');
-      const colonRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'()-]{1,28}?)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(\d+)\s*\/\s*(\d+)/g; let m; while ((m = colonRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));const parenRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'-]{1,26}?)(?:\*\*|__)?\s*\(\s*(\d+)\s*\/\s*(\d+)(?:[^)]*)\)/g; while ((m = parenRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
-      return resources.slice(0, 6);
+      const colonRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'()-]{1,28}?)(?:\*\*|__)?\s*:\s*(?:\*\*|__)?\s*(\d+)\s*\/\s*(\d+)/g; let m; while ((m = colonRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
+      const parenRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'-]{1,26}?)(?:\*\*|__)?\s*\(\s*(\d+)\s*\/\s*(\d+)(?:[^)]*)\)/g; while ((m = parenRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
+      return resources.slice(0, 8);
     }
 
     function parseInventoryFromMarkdown(md, resourceNames = []) {
       if (!md) return []; const items = [], seen = new Set(), resSet = new Set((resourceNames || []).map((n) => String(n).toLowerCase()));
       const skipRx = /^(?:current\s+)?(?:hp|hit\s*points|ac|armor\s*class|gold|gp|sp|cp|ep|pp|coins?|credits?|currency|xp|experience|level|lvl|save\s*dc|initiative|speed|session\s*note|turn\s*update|arc\s*note|weapon|weapons)$/i;
-      const addItem = (rawName, count) => { const clean = rawName.replace(/[*_`]/g, '').replace(/\s*\([^)]*\)$/, '').trim(), cnt = Math.max(0, Math.min(99, Number(count) || 0)); if (!clean || clean.length < 2 || clean.length > 36 || skipRx.test(clean) || resSet.has(clean.toLowerCase())) return; const key = clean.toLowerCase(); if (!seen.has(key)) { seen.add(key); items.push({ name: clean, count: cnt }); } };
+      const addItem = (rawName, count) => { const clean = rawName.replace(/[*_`]/g, '').replace(/\s*\([^)]*\)$/, '').trim(), cnt = Math.max(0, Math.min(99, Number(count) || 0)); if (!clean || clean.length < 2 || clean.length > 44 || skipRx.test(clean) || resSet.has(clean.toLowerCase())) return; const key = clean.toLowerCase(); if (!seen.has(key)) { seen.add(key); items.push({ name: clean, count: cnt }); } };
       const invSec = md.match(/#{2,3}\s*[^\n]*(?:Inventory|Consumables?|Gear|Items|Pack|Equipment)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i), sourceText = invSec ? invSec[1] : (extractStatValue(md, 'Equipment|Gear|Inventory|Consumables?') || '');
       sourceText.split(/\n|,/).forEach((rawLine) => {
         const line = rawLine.replace(/^\s*[-*•]\s*/, '').replace(/[*_`]/g, '').trim(); if (!line || /\d+\s*\/\s*\d+/.test(line) || /\b(?:to\s*hit|ac\s*\d+|1d\d+|2d\d+)\b/i.test(line)) return;
-        let m = line.match(/^([A-Za-z][A-Za-z\s'-]{1,32}?)\s*(?::|\()\s*x?\s*(\d+)\s*\)?$/i); if (m) { addItem(m[1], m[2]); return; }
-        m = line.match(/^(\d+)\s*x?\s+([A-Za-z][A-Za-z\s'-]{1,32})$/i); if (m) { addItem(m[2], m[1]); return; }
-        m = line.match(/^([A-Za-z][A-Za-z\s'-]{1,32}?)\s+x(\d+)$/i); if (m) { addItem(m[1], m[2]); return; }
+        let m = line.match(/^([A-Za-z][A-Za-z0-9\s'()-]{1,40}?)\s*(?::|\()\s*x?\s*(\d+)\s*\)?$/i); if (m) { addItem(m[1], m[2]); return; }
+        m = line.match(/^(\d+)\s*x?\s+([A-Za-z][A-Za-z0-9\s'()-]{1,40})$/i); if (m) { addItem(m[2], m[1]); return; }
+        m = line.match(/^([A-Za-z][A-Za-z0-9\s'()-]{1,40}?)\s+x(\d+)$/i); if (m) { addItem(m[1], m[2]); return; }
       });
       const knownConsumablesRx = /\b(Potions?\s+of\s+Healing|Healing\s+Potions?|Javelins?|Rations?|Torches?|Alchemist'?s?\s+Fire|Antitoxin)\b(?:\s*(?::|\(|x)\s*x?(\d+)\)?)?/gi; let km; while ((km = knownConsumablesRx.exec(md)) !== null) { if (km[2]) addItem(km[1].replace(/Potions\b/i, 'Potion'), km[2]); }
-      return items.slice(0, 8);
+      return items.slice(0, 12);
     }
 
     function upsertInventoryItemInMarkdown(md, itemName, nextCount) {
@@ -1390,6 +1497,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       const colonRx = new RegExp(`((?:^|\\n)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?${escaped}(?:\\*\\*|__)?\\s*:\\s*)(\\d+)`, 'im'); if (colonRx.test(md)) return md.replace(colonRx, `$1${nextCount}`);
       const parenRx = new RegExp(`(${escaped}\\s*\\(\\s*x?)(\\d+)(\\s*\\))`, 'i'); if (parenRx.test(md)) return md.replace(parenRx, `$1${nextCount}$3`);
       const xRx = new RegExp(`(${escaped}\\s+x)(\\d+)`, 'i'); if (xRx.test(md)) return md.replace(xRx, `$1${nextCount}`);
+      if (nextCount <= 0) return md;
       const secRx = /(##\s*[^\n]*(?:Inventory|Consumables?|Gear|Equipment)[^\n]*\n)/i; if (secRx.test(md)) return md.replace(secRx, `$1- ${itemName}: ${nextCount}\n`);
       return `${md.trim()}\n\n## Inventory\n- ${itemName}: ${nextCount}\n`;
     }
@@ -1452,9 +1560,11 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         if (/\btoll\s*the\s*dead\b/i.test(text)) addMove('Toll the Dead', 'Cast Toll the Dead (WIS Save) at the wounded enemy', 'spell');
         if (/\bfire\s*bolt\b/i.test(text)) addMove('Fire Bolt', 'Cast Fire Bolt at the nearest enemy', 'spell');
         if (/\beldritch\s*blast\b/i.test(text)) addMove('Eldritch Blast', 'Cast Eldritch Blast at the target', 'spell');
-        if (/\bhex\b/i.test(text) && !/\bhexblade/i.test(text.replace(/\bhex\b/gi, ''))) addMove('Hex (Bonus)', 'Cast Hex on the primary enemy (Bonus Action)', 'buff');
+        if (/\bhex\b/i.test(text.replace(/\bhexblade/gi, ''))) addMove('Hex (Bonus)', 'Cast Hex on the primary enemy (Bonus Action)', 'buff');
         if (/\bhexblade'?s\s*curse\b/i.test(text)) addMove("Hexblade's Curse", "Invoke Hexblade's Curse on the primary enemy (Bonus Action)", 'buff');
         if (/\bfaerie\s*fire\b/i.test(text)) addMove('Faerie Fire', 'Cast Faerie Fire to silhouette enemies in glowing light', 'spell');
+        if (/\bdarkness\b/i.test(text)) addMove('Darkness', 'Cast Darkness to shroud the area in magical shadow', 'spell');
+        if (/\bmisty\s*step\b/i.test(text)) addMove('Misty Step', 'Cast Misty Step (Bonus Action) to teleport 30 ft', 'move');
         if (/\bburning\s*hands\b/i.test(text)) addMove('Burning Hands', 'Cast Burning Hands (3d6 Fire, DEX Save)', 'spell');
         if (/\bscorching\s*ray\b/i.test(text)) addMove('Scorching Ray', 'Cast Scorching Ray (3 fire rays)', 'spell');
         if (/\bsecond\s*wind\b/i.test(text)) addMove('Second Wind', 'Use Second Wind (Bonus Action) to heal', 'heal');
@@ -1488,7 +1598,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
     document.getElementById('btn-save-new-move')?.addEventListener('click', () => {
       const lbl = (document.getElementById('new-move-label')?.value || '').trim(), act = (document.getElementById('new-move-action')?.value || '').trim() || lbl;
       if (!lbl || !state.files.character.content) return;
-      const baseList = hasPreparedMovesSection(state.files.character.content) ? state.preparedMoves : [...state.preparedMoves];
+      const baseList = [...(state.preparedMoves || [])];
       const nextList = [...baseList.filter((m) => m.label.toLowerCase() !== lbl.toLowerCase()), { label: lbl, action: act, tone: 'default' }];
       state.files.character.content = materializePreparedMovesIntoMarkdown(state.files.character.content, nextList);
       state.preparedMoves = nextList;
@@ -1567,8 +1677,8 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       const skillsSection = md.match(/#{2,3}\s*(?:Quick\s*)?(?:Skills|Proficiencies|Checks|Attributes)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
       if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)\s*[:(]\s*([+-]?\d+)\s*\)?/); if (m1) { addSkill(m1[1], Number(m1[2])); return; } const m2 = cleaned.match(/^\|\s*([A-Za-z][A-Za-z\s]{1,22}?)\s*\|\s*([+-]?\d+)\s*\|?/); if (m2 && !/^skill|attribute|stat$/i.test(m2[1].trim())) { addSkill(m2[1], Number(m2[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
       STANDARD_SKILLS.forEach((sk) => { const m = md.match(new RegExp(`\\b(${sk})\\b[^\\n\\d+-]{0,12}([+-]\\d+)`, 'i')); if (m) addSkill(sk, Number(m[2])); });
-      const skills = foundSkills.length > 0 ? foundSkills.slice(0, 8) : [...DEFAULT_SKILLS], details = [];
-      [['Weapon', 'Weapon|Primary\\s*Weapon|Weapons|Attack'], ['Resources', 'Resources|Superiority\\s*Dice|Pact\\s*Slots|Spell\\s*Slots|Slots|Mana'], ['Maneuvers', 'Maneuvers'], ['Equipment', 'Equipment|Gear|Inventory'], ['Features', 'Features|Traits|Abilities|Special']].forEach(([dL, pat]) => { const val = extractStatValue(md, pat); if (val) details.push({ label: dL, value: val }); });
+      const skills = foundSkills.length > 0 ? foundSkills.slice(0, 18) : [...DEFAULT_SKILLS], details = [];
+      [['Weapon', 'Weapon|Primary\\s*Weapon|Weapons|Attack'], ['Resources', 'Resources|Superiority\\s*Dice|Pact\\s*Slots|Pact\\s*Magic|Spell\\s*Slots|Slots|Mana'], ['Maneuvers', 'Maneuvers'], ['Equipment', 'Equipment|Gear|Inventory'], ['Features', 'Features|Traits|Abilities|Special']].forEach(([dL, pat]) => { const val = extractStatValue(md, pat); if (val) details.push({ label: dL, value: val }); });
       if (details.length === 0) { const atkSec = md.match(/#{2,3}\s*(?:Attacks|Weapons|Combat|Resources|Equipment)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i); if (atkSec) atkSec[1].split('\n').forEach((l) => { const c = l.replace(/^\s*[-*]\s*/, '').replace(/[*_`]/g, '').trim(); if (c && !c.startsWith('|---') && details.length < 4) details.push({ label: 'Note', value: c.replace(/^\||\|$/g, '').trim() }); }); }
       const portrait = extractStatValue(md, 'Portrait|Avatar|Image|Token') || (md.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1] || '').trim() || '';
       return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, details: details.slice(0, 5), portrait };
@@ -1579,7 +1689,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       if (!statusEl || !barEl || !nextEl) return;
       const parsedXp = parseXpFromMarkdown(state.files?.character?.content || ''), xp = typeof parsedXp === 'number' ? parsedXp : Math.max(0, Number(state.parsedChar?.xp) || 0);
       if (state.parsedChar) state.parsedChar.xp = xp;
-      const info = get5eLevelFromXp(xp), declaredLvlMatch = String(state.parsedChar?.subtitle || '').match(/(?:Level|Lvl)\s*(\d+)/i), declaredLvl = declaredLvlMatch ? Math.max(1, Math.min(20, Number(declaredLvlMatch[1]))) : info.level;
+      const info = get5eLevelFromXp(xp), declaredLvl = getCharacterLevel();
       const declaredFloor = DND_5E_XP_THRESHOLDS[declaredLvl - 1] || 0, nextTarget = declaredLvl < 20 ? DND_5E_XP_THRESHOLDS[declaredLvl] : declaredFloor;
       statusEl.textContent = `${xp} XP · Lvl ${declaredLvl}`;
       if (declaredLvl >= 20) { barEl.style.width = '100%'; nextEl.textContent = 'Max 5e Level (20) reached'; }
@@ -1844,7 +1954,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
     function resetLoadedFilesState() {
       state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
       state.repoTree = []; state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
-      state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.preparedMoves = [];
+      state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.preparedMoves = []; state.lastSceneImagePath = '';
       state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
       document.getElementById('app-subtitle')?.classList.add('hidden'); document.getElementById('scene-description')?.classList.add('hidden'); document.getElementById('scene-location').textContent = 'Opening Scene';
       renderCharacterExtrasUI(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
@@ -1900,7 +2010,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       else { if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign'); if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story'); }
       const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
       if (charPath && savedCharMd) state.files.character.content = savedCharMd; else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
-      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
+      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
       renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), false); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
         const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
@@ -1923,10 +2033,10 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 
     function ensureCombatEconomy() {
       if (!state.combatState || typeof state.combatState !== 'object') state.combatState = { active: false, round: 0, enemies: [] };
-      if (!state.combatState.economy || typeof state.combatState.economy !== 'object') state.combatState.economy = { phase: state.combatState.active ? 'player_turn' : 'story', lastRollType: null, lastRollHit: null, lastRollCrit: false, lastRollTotal: null, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false };
+      if (!state.combatState.economy || typeof state.combatState.economy !== 'object') state.combatState.economy = { phase: state.combatState.active ? 'player_turn' : 'story', lastRollType: null, lastRollHit: null, lastRollCrit: false, lastRollTotal: null, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false };
       if (!Number.isFinite(Number(state.combatState.economy.actionsRemaining))) state.combatState.economy.actionsRemaining = state.combatState.economy.actionUsed ? 0 : 1;
       if (!Number.isFinite(Number(state.combatState.economy.tempAcBonus))) state.combatState.economy.tempAcBonus = 0;
-      if (!state.combatState.active) Object.assign(state.combatState.economy, { phase: 'story', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false });
+      if (!state.combatState.active) Object.assign(state.combatState.economy, { phase: 'story', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false });
       return state.combatState.economy;
     }
 
@@ -1937,21 +2047,24 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
     function rollDiceExpr(expr = '1d6+2') { const m = String(expr || '1d6+2').trim().match(/(\d+)\s*d\s*(\d+)(?:\s*([+-])\s*(\d+))?/i); if (!m) return { rolls: [3], mod: 0, total: 3, expr: '1d6' }; const count = Math.max(1, Math.min(12, Number(m[1]) || 1)), sides = Math.max(2, Math.min(100, Number(m[2]) || 6)), mod = m[3] ? (m[3] === '-' ? -Number(m[4]) : Number(m[4])) : 0, rolls = Array.from({ length: count }, () => Math.floor(Math.random() * sides) + 1); return { rolls, mod, total: Math.max(0, rolls.reduce((a, b) => a + b, 0) + mod), expr: `${count}d${sides}${mod === 0 ? '' : (mod > 0 ? `+${mod}` : mod)}` }; }
     function rollEngineD20(mod = 0, mode = 'normal') { const r1 = Math.floor(Math.random() * 20) + 1; if (mode === 'normal') return { raw: r1, rolls: [r1], mod, total: r1 + mod, isCrit: r1 === 20, isFumble: r1 === 1, mode }; const r2 = Math.floor(Math.random() * 20) + 1, raw = mode === 'disadvantage' ? Math.min(r1, r2) : Math.max(r1, r2); return { raw, rolls: [r1, r2], mod, total: raw + mod, isCrit: raw === 20, isFumble: raw === 1, mode }; }
     function findTargetEnemyFromText(text, enemies) { const living = (Array.isArray(enemies) ? enemies : []).filter((e) => (Number(e.hp) || 0) > 0); if (living.length === 0) return null; const low = String(text || '').toLowerCase(); return living.find((e) => low.includes(e.name.toLowerCase())) || living.find((e) => { const nM = e.name.match(/\b(\d+|[a-c])\b$/i); return nM && new RegExp(`(?:skirmisher|goblin|sentry|orc|enemy|target)?\\s*#?${escapeRegex(nM[1])}\\b`, 'i').test(low); }) || living[0]; }
-    function isBonusActionText(text) { return /\b(bonus\s*action|second\s*wind|healing\s*word|misty\s*step|cunning\s*action|patient\s*defense|step\s*of\s*the\s*wind|hunter'?s\s*mark|hexblade'?s\s*curse|hex|off-?hand|pact\s+of\s+the\s+blade|potion\s+of\s+healing|healing\s+potion|wrathful\s*smite)\b/i.test(String(text || '')); }
+    function isBonusActionText(text) { return /\b(bonus\s*action|second\s*wind|healing\s*word|misty\s*step|cunning\s*action|patient\s*defense|step\s*of\s*the\s*wind|hunter'?s\s*mark|hexblade'?s\s*curse|\bhex\b|off-?hand|pact\s+of\s+the\s+blade|potion\s+of\s+healing|healing\s+potion|wrathful\s*smite)\b/i.test(String(text || '')); }
     function spendOneAction(econ) { const cur = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1); econ.actionsRemaining = Math.max(0, cur - 1); econ.actionUsed = econ.actionsRemaining <= 0; }
 
     function recordTextActionEconomy(actionText) {
       const econ = ensureCombatEconomy(), text = String(actionText || '').toLowerCase();
       econ.lastRollType = 'intent'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.lastRollTotal = null;
       if (!state.combatState?.active) return;
-      if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/.test(text)) econ.reactionUsed = true;
-      else if (/\bdisengage\b/.test(text)) { econ.disengaged = true; econ.movementUsed = true; if (isBonusActionText(text)) econ.bonusActionUsed = true; else spendOneAction(econ); }
-      else if (/\bdodge\b/.test(text)) { econ.dodging = true; if (isBonusActionText(text)) econ.bonusActionUsed = true; else spendOneAction(econ); }
-      else if (/\bdash\b/.test(text)) { econ.movementUsed = true; if (isBonusActionText(text)) econ.bonusActionUsed = true; else spendOneAction(econ); }
+      if (/\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/.test(text)) { econ.reactionUsed = true; econ.phase = 'player_turn'; return; }
+      const hasBonus = isBonusActionText(text) && !/\bnick\b/.test(text);
+      if (hasBonus) econ.bonusActionUsed = true;
+      if (/\bdisengage\b/.test(text)) { econ.disengaged = true; econ.movementUsed = true; if (!/\bcunning\s*action\b|\bbonus\s*action\b/.test(text)) spendOneAction(econ); }
+      else if (/\bdodge\b/.test(text)) { econ.dodging = true; if (!/\bpatient\s*defense\b|\bbonus\s*action\b/.test(text)) spendOneAction(econ); }
+      else if (/\bdash\b/.test(text)) { econ.movementUsed = true; if (!/\bcunning\s*action\b|\bstep\s*of\s*the\s*wind\b|\bbonus\s*action\b/.test(text)) spendOneAction(econ); }
       else if (/\baction\s*surge\b/.test(text)) { if (!econ.actionSurgeUsed) { econ.actionSurgeUsed = true; econ.actionsRemaining = (Number(econ.actionsRemaining) || 0) + 1; econ.actionUsed = econ.actionsRemaining <= 0; } }
-      else if (isBonusActionText(text) && !/\b(shortsword|attack|booming\s*blade|toll\s*the\s*dead)\b/.test(text)) econ.bonusActionUsed = true;
       else if (/\bend\s*turn|hold\s*position|wait\b/.test(text)) { econ.actionsRemaining = 0; econ.actionUsed = true; }
-      else if (/\b(burning\s*hands|magic\s*missile|thunderwave|shatter|fireball|web|hold\s*person|mage\s*armor|faerie\s*fire)\b/.test(text)) spendOneAction(econ);
+      else if (/\b(toll\s*the\s*dead|fire\s*bolt|eldritch\s*blast|ray\s*of\s*frost|shocking\s*grasp|chill\s*touch|sacred\s*flame|vicious\s*mockery|mind\s*sliver|booming\s*blade|burning\s*hands|magic\s*missile|thunderwave|shatter|fireball|web|hold\s*person|mage\s*armor|faerie\s*fire|darkness|shadow\s*blade|hunger\s*of\s*hadar|fear|hypnotic\s*pattern|blur|mirror\s*image|suggestion|cause\s*fear|armor\s*of\s*agathys|arms\s*of\s*hadar)\b/.test(text) && !/\bquicken/i.test(text)) {
+        spendOneAction(econ);
+      }
       econ.phase = 'player_turn';
     }
 
@@ -1959,20 +2072,31 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       const econ = ensureCombatEconomy(); if (!rollObj) return;
       const labelLower = String(rollObj.label || '').toLowerCase(), total = Number(rollObj.total);
       econ.lastRollTotal = Number.isFinite(total) ? total : null;
-      if (/\binitiative\b/.test(labelLower)) { Object.assign(econ, { lastRollType: 'initiative', lastRollHit: null, lastRollCrit: false, phase: 'player_turn', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false }); return; }
+      if (/\binitiative\b/.test(labelLower)) { Object.assign(econ, { lastRollType: 'initiative', lastRollHit: null, lastRollCrit: false, phase: 'player_turn', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false, disengaged: false, dodging: false }); return; }
+      if (Array.isArray(rollObj.riders)) {
+        if (rollObj.riders.some((rd) => rd.id === 'sneak')) econ.sneakAttackUsedThisTurn = true;
+        if (rollObj.riders.some((rd) => rd.id === 'booming')) econ.boomingBladeUsedThisTurn = true;
+      }
       if (rollObj.chainedAttack) {
-        if (isBonusActionText(rollObj.chainedAttack.label) && !/\bnick\b/i.test(rollObj.chainedAttack.label)) econ.bonusActionUsed = true;
-        else if (!/\bnick\b/i.test(rollObj.chainedAttack.label)) spendOneAction(econ);
-        if (/\bshortsword\b|\bvex\b/i.test(rollObj.chainedAttack.label)) state.vexAdvantage = true;
+        const caLabel = String(rollObj.chainedAttack.label || '');
+        if (/\bbooming\s*blade\b/i.test(caLabel)) econ.boomingBladeUsedThisTurn = true;
+        if (/\bray\s*[23]\b/i.test(caLabel)) { /* Additional rays of Scorching Ray share the same single cast Action */ }
+        else if (isBonusActionText(caLabel) && !/\bnick\b/i.test(caLabel)) econ.bonusActionUsed = true;
+        else if (!/\bnick\b/i.test(caLabel) && econ.actionsRemaining > 0) spendOneAction(econ);
+        if (/\bshortsword\b|\bvex\b/i.test(caLabel)) state.vexAdvantage = true;
         econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return;
       }
-      if (/\bdamage\b|\bdmg\b|\bburning\s*hands\b/i.test(labelLower) && !/\battack\b/.test(labelLower)) { econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return; }
+      if (/\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(labelLower) && !/\battack\b/.test(labelLower)) {
+        if (!isBonusActionText(labelLower) && econ.actionsRemaining > 0) spendOneAction(econ);
+        econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return;
+      }
       if (/\bhealing\b|\bsecond\s*wind\b|\bhit\s*die\b|\bpotion\b/.test(labelLower)) { econ.lastRollType = 'healing'; econ.lastRollHit = null; econ.lastRollCrit = false; if (isBonusActionText(labelLower)) econ.bonusActionUsed = true; else spendOneAction(econ); return; }
       const isAttack = Boolean(rollObj.isAttack) || Boolean(state.isAttackRoll) || (/\b(attack|strike|slash|shot|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow|bolt|ray|fire\s*bolt|scorching\s*ray|eldritch\s*blast)\b/.test(labelLower) && !/\bdamage\b/.test(labelLower));
       if (isAttack) {
         const evalRes = evaluateAttackOutcome(rollObj); econ.lastRollType = 'attack'; econ.lastRollHit = Boolean(evalRes.hit); econ.lastRollCrit = Boolean(evalRes.isCrit); econ.phase = evalRes.hit ? 'awaiting_damage' : 'player_turn';
-        if (isBonusActionText(labelLower) && !/\bnick\b/i.test(labelLower)) econ.bonusActionUsed = true;
-        else if (!/\bnick\b/i.test(labelLower)) spendOneAction(econ);
+        if (/\bray\s*[23]\b/i.test(labelLower)) { /* Same cast of Scorching Ray */ }
+        else if (isBonusActionText(labelLower) && !/\bnick\b/i.test(labelLower)) econ.bonusActionUsed = true;
+        else if (!/\bnick\b/i.test(labelLower) && econ.actionsRemaining > 0) spendOneAction(econ);
         return;
       }
       econ.lastRollType = 'other'; econ.lastRollHit = null; econ.lastRollCrit = false;
@@ -2017,7 +2141,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       const queueItems = Array.isArray(allQueueResults) && allQueueResults.length > 0 ? allQueueResults : (rollObj ? [{ purpose: rollObj.chainedAttack ? 'damage' : (rollObj.isAttack ? 'attack' : 'other'), roll: rollObj }] : []);
       const hasAnyDamageOrAttackInQueue = queueItems.some((qr) => qr?.roll?.chainedAttack || qr?.purpose === 'damage' || qr?.purpose === 'attack' || /\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(qr?.roll?.label || ''));
       const isAoeSpellRoll = !isHealRoll && !queueItems.some((qr) => qr?.roll?.chainedAttack) && Boolean(rollObj && Number(rollObj.sides) !== 20 && /\b(burning\s*hands|fireball|thunderwave|shatter|cone\s*of\s*cold|lightning\s*bolt|ice\s*storm|spirit\s*guardians|breathe|aoe|all\s+enemies|pack|group)\b/i.test(combinedAct));
-      const isBonusHeal = isHealRoll && isBonusActionText(combinedAct), isEndTurnCmd = !rollObj && /\b(end\s*turn|hold\s*position|wait)\b/i.test(String(actionText || '')), isMainNoRollAction = !rollObj && /\b(dodge|disengage|dash|cast\s+mage\s+armor|faerie\s*fire)\b/i.test(String(actionText || '')) && !isBonusActionText(actionText), isReactionOnlyAction = !rollObj && /\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(String(actionText || ''));
+      const isBonusHeal = isHealRoll && isBonusActionText(combinedAct), isEndTurnCmd = !rollObj && /\b(end\s*turn|hold\s*position|wait)\b/i.test(String(actionText || '')), isMainNoRollAction = !rollObj && /\b(dodge|disengage|dash|cast\s+mage\s+armor|faerie\s*fire|darkness|shadow\s*blade|mirror\s*image|blur)\b/i.test(String(actionText || '')) && !isBonusActionText(actionText), isReactionOnlyAction = !rollObj && /\bcast\s+shield\b|\bshield\s+reaction\b|\buse\s+shield\b/i.test(String(actionText || ''));
       if (actionText) { const matched = findTargetEnemyFromText(actionText, combat.enemies); if (matched) combat.pendingTargetName = matched.name; }
       let dealtAnyPlayerDamage = false, missedSingleAttack = false, waitingForChainedDamage = false, initRollTotal = rollObj?.total;
       const initStep = queueItems.find((qr) => qr?.purpose === 'initiative' || /\binitiative\b/i.test(qr?.roll?.label || '')); if (initStep?.roll) initRollTotal = initStep.roll.total;
@@ -2045,15 +2169,18 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
           } else if (isDmg) {
             dealtAnyPlayerDamage = true; let dmg = Math.max(0, Math.floor(Number(r.total) || 0)); const target = findTargetEnemyFromText(combat.pendingTargetName || actionText, combat.enemies);
             if (target) {
-              let saveNote = '';
               if (!r.chainedAttack && /\btoll\s*the\s*dead\b/i.test(`${rLabel} ${actionText}`)) {
                 const saveDc = getSpellSaveDC(state.files.character.content || ''), wisMod = Number.isFinite(Number(target.wis_mod)) ? Number(target.wis_mod) : 0, sv = rollEngineD20(wisMod, 'normal'), saved = sv.total >= saveDc;
                 const svLine = `Auto Roll — ${target.name} WIS Save: d20 (${sv.raw})${wisMod >= 0 ? ` + ${wisMod}` : ` - ${Math.abs(wisMod)}`} = ${sv.total} vs DC ${saveDc} — ${saved ? 'Saved (0 dmg)!' : 'Failed!'}`;
                 engineRollLines.push(svLine); engineLog.push(svLine);
-                if (saved) { dmg = 0; saveNote = ' (Saved)'; }
+                if (saved) dmg = 0;
               }
               const oldHp = Number(target.hp) || 0, wasCursed = /\bcursed\b/i.test(target.status || '');
+              const usedBooming = (Array.isArray(r.riders) && r.riders.some((rd) => rd.id === 'booming')) || /\bbooming\s*blade\b/i.test(`${r.chainedAttack?.label || ''} ${actionText}`);
               target.hp = Math.max(0, oldHp - dmg); const statusNote = target.hp <= 0 ? ' — Defeated!' : '';
+              if (target.hp > 0 && usedBooming && !/booming\s*sheath/i.test(target.status || '')) {
+                target.status = (target.status && target.status !== 'Active') ? `${target.status}, Booming Sheath` : 'Booming Sheath';
+              }
               if (target.hp <= 0) {
                 target.status = 'Defeated'; target.intent = '';
                 if (!target.xpAwarded) { target.xpAwarded = true; engineKillXp += Math.max(0, Number(target.xp) || 50); }
@@ -2094,7 +2221,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 
       if (combat.enemies.every((e) => (Number(e.hp) || 0) <= 0)) {
         const displayRound = Math.max(1, Number(combat.round) || 1); combat.active = false; combat.awaitingInitiative = false; state.vexAdvantage = false;
-        Object.assign(econ, { phase: 'story', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', dodging: false, disengaged: false });
+        Object.assign(econ, { phase: 'story', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', dodging: false, disengaged: false });
         engineLog.push('ALL ENEMIES DEFEATED! Combat has ended — return to Story Mode (combat.active: false).');
         renderCharacterUI(state.parsedChar); renderCombatTrackerUI();
         return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: true, wasInCombat };
@@ -2130,21 +2257,26 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         if (slot.isPlayer) {
           combat.current_turn = slot.name; combat.roundActorsActed = Array.from(acted);
           const expiredSource = clearTurnStartTempAc(); if (expiredSource) engineLog.push(`${expiredSource} expired at the start of ${playerName}'s turn (AC returns to ${getEffectiveAc()}).`);
-          Object.assign(econ, { phase: 'player_turn', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, movementUsed: false, dodging: false, disengaged: false });
+          Object.assign(econ, { phase: 'player_turn', actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, movementUsed: false, dodging: false, disengaged: false });
           break;
         }
         const enemy = combat.enemies.find((e) => e.name.toLowerCase() === slot.name.toLowerCase());
         if (!enemy || (Number(enemy.hp) || 0) <= 0 || /defeated|fled/i.test(enemy.status || '')) { idx++; continue; }
         acted.add(enemy.name.toLowerCase()); acted.add(enemy.name.split(/\s+/)[0].toLowerCase());
+        if (/booming\s*sheath/i.test(enemy.status || '')) {
+          const bbDice = getCantripDiceCount(getCharacterLevel());
+          engineLog.push(`[Round ${combat.round}] ${enemy.name} has Booming Sheath active (expires at start of ${playerName}'s next turn; deals ${bbDice}d8 thunder damage if ${enemy.name} willingly moves).`);
+          enemy.status = enemy.status.replace(/,?\s*booming\s*sheath/i, '').trim() || 'Active';
+        }
         const wasSapped = /\bsapped\b/i.test(enemy.status || ''); if (wasSapped) enemy.status = enemy.status.replace(/\bsapped\b[,\s]*/i, '').trim() || 'Active';
         const hasDisadv = Boolean(econ.dodging) || wasSapped || /\b(restrained|poisoned|frightened|blinded)\b/i.test(enemy.status || '');
         if (/\bprone\b/i.test(enemy.status || '')) { enemy.status = 'Active'; engineLog.push(`[Round ${combat.round}] ${enemy.name} stands up from Prone.`); }
         const atkMod = Number.isFinite(Number(enemy.atk_mod)) ? Number(enemy.atk_mod) : 3, atk = rollEngineD20(atkMod, hasDisadv ? 'disadvantage' : 'normal'), disadvNote = hasDisadv ? ' (Disadv)' : '';
         let shieldBlockedThisHit = false; const currentEffectiveAc = getEffectiveAc();
-        const canTriggerShield = !atk.isCrit && !atk.isFumble && atk.total >= currentEffectiveAc && atk.total < currentEffectiveAc + 5 && !econ.reactionUsed && characterKnowsShield() && Boolean(getSpellSlotResource(1));
+        const canTriggerShield = !atk.isCrit && !atk.isFumble && atk.total >= currentEffectiveAc && atk.total < currentEffectiveAc + 5 && !econ.reactionUsed && characterKnowsShield() && Boolean(getSpellSlotResource(1, false));
         if (canTriggerShield) {
           await endBusyState(); const choseShield = await promptShieldReactionModal(enemy.name, atk.total, currentEffectiveAc); await beginBusyState('Resolving Outcome...', 'Updating combat & consulting Dungeon Master');
-          if (choseShield) { const shieldRes = castShieldReaction(); if (shieldRes.ok) { shieldBlockedThisHit = true; const sNote = `${playerName} cast Shield (Reaction)! AC boosted +5 -> ${shieldRes.effectiveAc} until start of next turn (spent 1× ${shieldRes.slot.resourceName}, ${shieldRes.slot.current}/${shieldRes.slot.max} left).`; engineRollLines.push(sNote); engineLog.push(sNote); } }
+          if (choseShield) { const shieldRes = castShieldReaction(false); if (shieldRes.ok) { shieldBlockedThisHit = true; const sNote = `${playerName} cast Shield (Reaction)! AC boosted +5 -> ${shieldRes.effectiveAc} until start of next turn (spent 1× ${shieldRes.slot.resourceName}, ${shieldRes.slot.current}/${shieldRes.slot.max} left).`; engineRollLines.push(sNote); engineLog.push(sNote); } }
         }
         const outcome = resolveIncomingAttack(atk.total, atk.isCrit, atk.isFumble, enemy.dmg_dice || '1d6+2'), acLabel = econ.tempAcBonus > 0 ? `${outcome.effectiveAc} (${econ.tempAcSource || 'Shield'})` : `${outcome.effectiveAc}`;
         if (outcome.hit) {
@@ -2165,7 +2297,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
 
     function applyGeminiCombatEvents(parsed, rollObj, actionText = '') {
       const incoming = parsed.combat, events = parsed.combat_events || {}, prevActive = Boolean(state.combatState?.active);
-      const isPeacefulTurn = !/\b(attack|strike|slash|charge|kick|open|enter|step|cross|proceed|advance|ambush|throw|javelin|shoot|shout|challenge|burning\s*hands|scorching\s*ray|fire\s*bolt|toll\s*the\s*dead)\b/i.test(actionText || '') && /\b(where\s+am\s+i|short\s+rest|long\s+rest|drink\s+(?:a\s+)?(?:healing\s+)?potion|potion\s+of\s+healing|loot|search|tend\s+(?:to\s+)?wounds|second\s+wind)\b/i.test(actionText || '');
+      const isPeacefulTurn = !/\b(attack|strike|slash|charge|kick|open|enter|step|cross|proceed|advance|ambush|throw|javelin|shoot|shout|challenge|burning\s*hands|scorching\s*ray|fire\s*bolt|toll\s*the\s*dead)\b/i.test(actionText || '') && /\b(where\s+am\s+i|short\s+rest|long\s+rest|full\s+night'?s?\s+sleep|drink\s+(?:a\s+)?(?:healing\s+)?potion|potion\s+of\s+healing|loot|search|tend\s+(?:to\s+)?wounds|second\s+wind)\b/i.test(actionText || '');
       if (!prevActive && incoming && incoming.active && !isPeacefulTurn) {
         const enemies = (Array.isArray(incoming.enemies) ? incoming.enemies : []).filter((e) => e && String(e.name || '').trim()).map((e) => {
           const maxHp = Math.max(1, Number(e.max_hp) || Number(e.hp) || 7), hp = Math.max(1, Math.min(maxHp, Number(e.hp) || maxHp));
@@ -2199,17 +2331,23 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
     function removeActiveCondition(cond) { const clean = String(cond || '').trim().toLowerCase(); if (!clean || !Array.isArray(state.activeConditions)) return; state.activeConditions = state.activeConditions.filter((c) => c.toLowerCase() !== clean && !c.toLowerCase().includes(clean)); }
 
     function applyRestAndConditionRules(actionText, dmNarrative = '') {
-      let changed = false; const combined = `${actionText || ''} ${dmNarrative || ''}`;
-      if (/\bmage\s+armor\b/i.test(actionText || '') && state.parsedChar?.ac !== null) {
+      let changed = false; const act = String(actionText || ''), nar = String(dmNarrative || '');
+      if (/\bmage\s+armor\b/i.test(act) && state.parsedChar?.ac !== null) {
         const mageAc = 13 + getPlayerInitMod();
         if (mageAc > Number(state.parsedChar.ac)) { state.parsedChar.ac = mageAc; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(mageAc)); appendSystemMessage(`Mage Armor active — AC increased to ${mageAc}.`, 'success'); changed = true; }
       }
       if (state.combatState?.active) return changed;
-      const isLongRest = /\blong\s+rest\b/i.test(combined), isShortRest = !isLongRest && /\bshort\s+rest\b/i.test(combined);
+      const isLongRest = /\blong\s+rest\b|\bfull\s+night'?s?\s+sleep\b|\bsleep\s+(?:for\s+the\s+night|until\s+(?:morning|dawn))\b|\bcamp\s+for\s+the\s+night\b|\brestore\s+all\s+spell\s+slots\b/i.test(act) || /\b(?:completes?|finishes?|after)\s+(?:a\s+|an\s+)?(?:long\s+rest|full\s+night'?s?\s+sleep)\b/i.test(nar);
+      const isShortRest = !isLongRest && (/\bshort\s+rest\b|\btake\s+a\s+breather\b|\brest\s+for\s+(?:an\s+)?hour\b/i.test(act) || /\b(?:completes?|finishes?|after)\s+(?:a\s+)?short\s+rest\b/i.test(nar));
       if (!isLongRest && !isShortRest) return changed;
-      const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar, charMdLower = String(state.files.character.content || '').toLowerCase();
-      if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) { state.parsedChar.hp = parsed.maxHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`); changed = true; }
-      else if (isShortRest && parsed.maxHp !== null && parsed.hp !== null && parsed.hp < parsed.maxHp) {
+      const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar;
+      const rawLines = String(state.files.character.content || '').split('\n');
+      if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) {
+        state.parsedChar.hp = parsed.maxHp;
+        if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`);
+        appendSystemMessage(`Long Rest complete: HP restored to ${parsed.maxHp}/${parsed.maxHp} and all resources recharged.`, 'success');
+        changed = true;
+      } else if (isShortRest && parsed.maxHp !== null && parsed.hp !== null && parsed.hp < parsed.maxHp) {
         const hitDieRes = (state.parsedChar.resources || []).find((r) => /\bhit\s*di(?:e|ce)\b/i.test(r.name) && r.cur > 0), hdMatch = String(state.files.character.content || '').match(/Hit\s*Dice[^\n]*?\b1?d(6|8|10|12)\b/i);
         const hdSides = hdMatch ? Number(hdMatch[1]) : (/wizard|sorcerer/i.test(parsed.subtitle || '') ? 6 : /fighter|paladin|ranger/i.test(parsed.subtitle || '') ? 10 : 8);
         const conMatch = String(state.files.character.content || '').match(/\bCON\b[^\n\d+-]{0,10}([+-]\d+)/i), conMod = conMatch ? Number(conMatch[1]) : 1;
@@ -2222,11 +2360,18 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         }
       }
       (state.parsedChar.resources || parsed.resources || []).forEach((res) => {
-        const nameLower = String(res.name || '').toLowerCase(), markedShortRest = new RegExp(`${escapeRegex(nameLower)}[^\\n]{0,45}\\bshort\\s*rest\\b`, 'i').test(charMdLower);
-        const isShortRestPool = /\b(superiority|pact|ki|focus|channel\s*divinity|second\s*wind|arcane\s*recovery|bardic\s*inspiration|wild\s*shape|war\s*priest|bladesong|action\s*surge|hexblade'?s?\s*curse|slots?)\b/.test(nameLower) && (!/\b1st|3rd|4th|5th/i.test(nameLower) || /\bpact\b/i.test(charMdLower));
-        if ((isLongRest || markedShortRest || isShortRestPool) && res.cur < res.max) { res.cur = res.max; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.max, res.max); changed = true; }
+        const nameLower = String(res.name || '').toLowerCase();
+        const resLine = rawLines.find((l) => l.toLowerCase().includes(nameLower)) || '';
+        const markedShortRest = /\bshort\s*rest\b/i.test(resLine);
+        const markedLongRest = /\blong\s*rest\b/i.test(resLine) || (/\b(1st|2nd|3rd|4th|5th|6th|7th|8th|9th)\b/i.test(nameLower) && !/\bpact\b/i.test(nameLower));
+        const isShortRestPool = !markedLongRest && (markedShortRest || /\b(superiority|pact|ki|focus|channel\s*divinity|second\s*wind|arcane\s*recovery|bardic\s*inspiration|wild\s*shape|war\s*priest|bladesong|action\s*surge|hexblade'?s?\s*curse)\b/i.test(nameLower));
+        if ((isLongRest || isShortRestPool) && res.cur < res.max) {
+          res.cur = res.max;
+          if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.max, res.max);
+          changed = true;
+        }
       });
-      if (state.combatState?.economy) Object.assign(state.combatState.economy, { dodging: false, disengaged: false, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false });
+      if (state.combatState?.economy) Object.assign(state.combatState.economy, { dodging: false, disengaged: false, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false });
       return changed;
     }
 
@@ -2245,7 +2390,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
     function applyConcentrationAndDeathSaveRules(actionText, dmResult, rollObj, prevHpBeforeTurn = null) {
       const narrative = String(dmResult?.narrative || ''), playerBeat = String(dmResult?.player_beat || ''), act = String(actionText || ''), combined = `${act} ${playerBeat} ${narrative}`;
       if (/\b(?:drop|end|release|cancel)\s+concentration\b/i.test(act) || /\bconcentration\s+(?:is\s+|was\s+)?(?:broken|lost|ended|dropped)\b/i.test(narrative)) state.concentrationSpell = '';
-      else if (/\b(?:malevolent|invisible|cast|shift)?\s*hex\b/i.test(act) && !/\bhexblade/i.test(act)) state.concentrationSpell = 'Hex';
+      else if (/\b(?:malevolent|invisible|cast|shift)?\s*hex\b/i.test(act)) state.concentrationSpell = 'Hex';
       else if (/\bfaerie\s*fire\b/i.test(act)) state.concentrationSpell = 'Faerie Fire';
       else { const cM = combined.match(/\b(?:concentrat(?:e|ing|ion)\s+(?:on|upon)|casts?)\s+(?:the\s+spell\s+)?([A-Z][A-Za-z'’]+(?:\s+(?:of|the|and|[A-Z][A-Za-z'’]+)){0,3})/), spN = cM ? cM[1].replace(/\s+(?:spell|at\s+\d+(?:st|nd|rd|th)\s+level|on|against|into|for|while).*$/i, '').trim() : ''; if (spN && /\bconcentrat/i.test(combined) && !/\b(?:drop|end|break|lose|lost|broken)\s+concentration\b/i.test(combined)) state.concentrationSpell = spN; }
       const step3HpDelta = Number(dmResult?.state_delta?.hp_delta) || 0, hpDelta = step3HpDelta !== 0 ? step3HpDelta : (Number(dmResult?.hp_delta) || 0), curHpVal = state.parsedChar?.hp, lostHpViaDiff = (prevHpBeforeTurn !== null && curHpVal !== null && curHpVal < prevHpBeforeTurn) ? (prevHpBeforeTurn - curHpVal) : 0;
@@ -2295,21 +2440,96 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       containerEl.appendChild(box); syncTurnPhaseUI();
     }
 
-    function getSceneArtCandidates() { return (state.repoAssets || []).filter((a) => /\.(png|jpe?g|webp|gif|svg)$/i.test(a.path)).map((a) => a.path); }
+    function getSceneArtCandidates() { return (state.repoAssets || []).filter((a) => /\.(png|jpe?g|webp|gif|svg)$/i.test(a.path) && !/(?:title|cover)/i.test(a.path.split('/').pop())).map((a) => a.path); }
 
     function resolveSceneImagePath(dmResult) {
       const imgs = state.repoImageFiles || [], hint = String(dmResult?.scene_image || '').trim().toLowerCase();
-      if (hint) {
+      let chosen = '';
+      if (hint && !/(?:title|cover)/i.test(hint)) {
         const hit = imgs.find((f) => f.path.toLowerCase() === hint || f.path.split('/').pop().toLowerCase() === hint || f.path.toLowerCase().endsWith('/' + hint));
-        if (hit) return hit.path;
+        if (hit) chosen = hit.path;
       }
-      const locNorm = String(dmResult?.location || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-      if (!locNorm) return '';
-      const nonCharImgs = imgs.filter((f) => !/_(?:prt|chr)\./i.test(f.path) && !/\/characters?\//i.test(f.path));
-      const matched = nonCharImgs.find((f) => { const stem = f.path.split('/').pop().replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return stem.length >= 4 && (locNorm.includes(stem) || stem.includes(locNorm)); });
-      return matched ? matched.path : '';
+      if (!chosen) {
+        const locNorm = String(dmResult?.location || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+        if (locNorm) {
+          const nonCharImgs = imgs.filter((f) => !/_(?:prt|chr)\./i.test(f.path) && !/\/characters?\//i.test(f.path) && !/(?:title|cover)/i.test(f.path.split('/').pop()));
+          const matched = nonCharImgs.find((f) => { const stem = f.path.split('/').pop().replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return stem.length >= 4 && (locNorm.includes(stem) || stem.includes(locNorm)); });
+          if (matched) chosen = matched.path;
+        }
+      }
+      if (chosen && chosen === state.lastSceneImagePath) return '';
+      if (chosen) state.lastSceneImagePath = chosen;
+      return chosen;
     }
 
+    function applyTurnUpdatesToState(dmResult, rollObj, actionText = '', engineMeta = null, allQueueResults = []) {
+      const dirty = new Set(), meta = engineMeta || { engineLog: [], engineRollLines: [], enginePlayerHpDelta: 0, engineKillXp: 0, potionAutoDeducted: false, usedSpellSlot: false, displayRound: 0, combatEndedNow: false, wasInCombat: false };
+      const inCombatNow = Boolean(state.combatState?.active), isMultiRollSeq = Array.isArray(allQueueResults) && allQueueResults.length > 1, useStep3NonCombatDelta = !inCombatNow || isMultiRollSeq, appliedNotes = [];
+      let nextLoc = String(dmResult.location || '').trim(), nextDesc = String(dmResult.scene_summary || '').trim();
+      if (meta.combatEndedNow) {
+        const curLoc = nextLoc || document.getElementById('scene-location')?.textContent?.trim() || '';
+        if (/gate\s*1\b/i.test(curLoc) && !/cleared|defeated|open/i.test(curLoc)) nextLoc = 'Proving Pit — Gate 1 Cleared';
+        else if (curLoc && !/cleared|defeated/i.test(curLoc) && curLoc === (state.campaignMeta?.location || curLoc)) nextLoc = `${curLoc} — Cleared`;
+        if (!nextDesc) nextDesc = 'The final enemy has fallen. The arena lies quiet and the path forward stands open.';
+        const mDirty = completeActiveEncounterMilestones(); mDirty.forEach((k) => dirty.add(k)); if (mDirty.length > 0) appliedNotes.push('Encounter milestone completed!');
+      }
+      if (Array.isArray(dmResult.milestone_updates) && dmResult.milestone_updates.length > 0) updateMilestonesInMarkdown(dmResult.milestone_updates, true).forEach((k) => dirty.add(k));
+      syncSceneHeaderUI(nextLoc || undefined, nextDesc || undefined);
+      if (updateCampaignLocationAndDescInMarkdown(nextLoc, nextDesc)) dirty.add('campaign');
+      const step3Delta = (dmResult.state_delta && typeof dmResult.state_delta === 'object') ? dmResult.state_delta : null, rawStep3Hp = Number(step3Delta?.hp_delta) || 0, rawLegacyHp = Number(dmResult.hp_delta) || 0, nonCombatHpDelta = (!inCombatNow && !meta.wasInCombat) ? (rawStep3Hp !== 0 ? rawStep3Hp : rawLegacyHp) : 0;
+      if (nonCombatHpDelta !== 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
+        const oldHp = state.parsedChar.hp, nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, oldHp + nonCombatHpDelta));
+        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; dirty.add('character'); if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`); appliedNotes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
+      }
+      if (useStep3NonCombatDelta && step3Delta) {
+        if (Number(step3Delta.temp_hp) > 0) appliedNotes.push(`+${Math.round(Number(step3Delta.temp_hp))} Temp HP`);
+        if (Array.isArray(step3Delta.remove_conditions)) step3Delta.remove_conditions.forEach((c) => { if (String(c || '').trim()) { removeActiveCondition(String(c).trim()); appliedNotes.push(`Removed ${String(c).trim()}`); } });
+        if (Array.isArray(step3Delta.add_conditions)) step3Delta.add_conditions.forEach((c) => { if (String(c || '').trim()) { addActiveCondition(String(c).trim()); appliedNotes.push(`+${String(c).trim()}`); } });
+      }
+      if (step3Delta && Array.isArray(step3Delta.inventory_add)) {
+        step3Delta.inventory_add.forEach((itemName) => { const clean = String(itemName || '').trim(); if (clean && adjustInventoryItemCount(clean, 1)) { dirty.add('character'); appliedNotes.push(`+${clean}`); } });
+      }
+      if (step3Delta && Array.isArray(step3Delta.inventory_remove)) {
+        step3Delta.inventory_remove.forEach((itemName) => { const clean = String(itemName || '').trim(); if (clean && adjustInventoryItemCount(clean, -1)) { dirty.add('character'); appliedNotes.push(`-${clean}`); } });
+      }
+      const combinedTurnText = `${actionText || ''} ${rollObj?.label || ''}`;
+      if (!meta.potionAutoDeducted && !state.combatState?.active && /\b(?:drink|quaff|use|consume)\s+(?:a\s+|one\s+|the\s+)?(?:healing\s+potion|potion\s+of\s+healing)\b/i.test(combinedTurnText) && adjustInventoryItemCount('Potion of Healing', -1)) dirty.add('character');
+      if (meta.potionAutoDeducted || meta.enginePlayerHpDelta !== 0 || meta.usedSpellSlot) dirty.add('character');
+      const goldDelta = Number(dmResult.gold_delta) || 0;
+      if (goldDelta !== 0) {
+        const nextGold = Math.max(0, (state.parsedChar.gold || 0) + goldDelta);
+        state.parsedChar.gold = nextGold; dirty.add('character');
+        appliedNotes.push(`${goldDelta > 0 ? `+${goldDelta}` : goldDelta} ${state.parsedChar.currencyUnit || 'gp'}`);
+        if (state.files.character.content) { const u = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${state.parsedChar.currencyUnit || 'gp'}`); state.files.character.content = u !== state.files.character.content ? u : `${state.files.character.content.trim()}\n- **Gold:** ${nextGold} ${state.parsedChar.currencyUnit || 'gp'}\n`; }
+      }
+      const xpDelta = (Number(dmResult.xp_delta) || 0) + (Number(meta.engineKillXp) || 0);
+      if (xpDelta > 0) { const curXp = parseXpFromMarkdown(state.files.character.content || '') ?? (Number(state.parsedChar.xp) || 0), nextXp = curXp + xpDelta; state.parsedChar.xp = nextXp; dirty.add('character'); if (state.files.character.content) state.files.character.content = upsertXpInMarkdown(state.files.character.content, nextXp); }
+      if (applyRestAndConditionRules(actionText, dmResult.narrative || '')) dirty.add('character');
+      renderCharacterUI(state.parsedChar); if (meta && appliedNotes.length > 0) meta._stateBadges = appliedNotes;
+      if (state.files.campaign.path && dmResult.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dmResult.campaign_note.trim()}\n`; dirty.add('campaign'); }
+      if (state.files.story.path && dmResult.story_note) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${dmResult.story_note.trim()}\n`; dirty.add('story'); }
+      if (state.files.character.path && dmResult.character_note) { state.files.character.content = `${state.files.character.content.trim()}\n- Session Note: ${dmResult.character_note.trim()}\n`; dirty.add('character'); }
+      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
+      return dirty;
+    }
+
+    async function persistMarkdownToGitHub(cfg, dirtySet, rollObj) {
+      const committed = [];
+      for (const key of dirtySet) {
+        const fileObj = state.files[key]; if (!fileObj || !fileObj.path || !fileObj.content) continue;
+        const msg = key === 'sessionLog' ? `Update session log (${cfg.campaignName})` : `Update ${fileObj.path}${rollObj ? ` (${rollObj.label}: ${rollObj.total})` : ''}`;
+        try { fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, fileObj.sha, msg); committed.push(fileObj.path); }
+        catch (err) {
+          if (err.status === 409) {
+            const latest = await ghGetFile(cfg, fileObj.path);
+            if (key === 'sessionLog') fileObj.content = buildSessionLogMarkdown(cfg);
+            else if (fileObj.content && latest.content && !latest.content.includes(fileObj.content.trim().split('\n').pop())) fileObj.content = `${latest.content.trim()}\n${fileObj.content.trim().split('\n').slice(-2).join('\n')}\n`;
+            fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, latest.sha, `${msg} (merged)`); committed.push(fileObj.path);
+          } else throw err;
+        }
+      }
+      return committed;
+ 
     function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
       const recentTurns = state.turnHistory.slice(-MAX_GEMINI_TURNS), maxNotes = recentTurns.length <= 2 ? 12 : 6, combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
       const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
@@ -2326,9 +2546,10 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       const assetArt = getSceneArtCandidates(), histExcerpt = (!inCombat && state.charFolderExtras?.historyContent) ? `\n=== CHARACTER HISTORY EXCERPT ===\n${state.charFolderExtras.historyContent.slice(0, 800)}` : '';
       return {
         recentTurns,
+        compactUserTurn: `Location: ${document.getElementById('scene-location').textContent.trim()}\nPlayer Action: ${actionText || 'Act on the roll.'}\nDice: ${rollBlock}`,
         prompt: [
           `Active Character Name: ${state.characterName || 'Player'} (Level ${getCharacterLevel()})`,
-          `Effective AC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}${econ.tempAcBonus ? ` + ${econ.tempAcBonus} from ${econ.tempAcSource || 'Shield'}` : ''}) | Spell Save DC: ${getSpellSaveDC()} | Spell Attack: ${getSpellAttackMod() >= 0 ? `+${getSpellAttackMod()}` : getSpellAttackMod()} | Concentration: ${state.concentrationSpell || 'None'}`,
+          `Effective AC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}${econ.tempAcBonus ? ` + ${econ.tempAcBonus} from ${econ.tempAcSource || 'Shield'}` : ''}) | Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'} | Spell Save DC: ${getSpellSaveDC()} | Spell Attack: ${getSpellAttackMod() >= 0 ? `+${getSpellAttackMod()}` : getSpellAttackMod()} | Concentration: ${state.concentrationSpell || 'None'}`,
           `Active Conditions: ${(state.activeConditions || []).join(', ') || 'None'}`, `Current Location Heading: ${document.getElementById('scene-location').textContent.trim()}`,
           assetArt.length > 0 ? `Available Scene Art Files: ${assetArt.map((p) => p.split('/').pop()).join(', ')}` : '',
           `Combat State: ${inCombat ? `ACTIVE (Round ${combat.round || 1}, Turn: ${combat.current_turn || 'Player'})` : 'INACTIVE (Exploration/Social)'}`, `Turn Economy: ${econSummary}`, `Active Enemies: ${enemySummary}`,
@@ -2343,22 +2564,32 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       };
     }
 
+    function buildCompactHistoryModel(dmParsed) {
+      return JSON.stringify({
+        location: dmParsed.location || '',
+        scene_summary: dmParsed.scene_summary || '',
+        player_beat: dmParsed.player_beat || '',
+        narrative: String(dmParsed.narrative || '').slice(0, 1200),
+        combat_active: Boolean(dmParsed.combat?.active)
+      });
+    }
+
     async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
       const activeChar = state.characterName || 'the player character', activeFirst = activeChar.split(/\s+/)[0] || 'the adventurer', inCombatNow = Boolean(state.combatState?.active), isMultiRollSequence = Array.isArray(allQueueResults) && allQueueResults.length > 1;
       const systemInstruction = `You are the Dungeon Master for a solo D&D 5e (2024 PHB Rules) campaign (Hard Mode). Always keep ${activeChar} (${activeFirst}) as the active character. Follow 2024 5e rules: Potions of Healing are a Bonus Action, Surprise grants Initiative Disadvantage (no skipped turns), max 1 spell slot per turn, Heroic Inspiration allows rerolling any die, and Long Rests restore all Hit Dice.
 CRITICAL RULES FOR NARRATIVE, MATH & STATE:
 1. NEVER invent, re-roll, or alter dice numbers, hit/miss outcomes, HP math, or enemy deaths/kills — the client dice & combat engine is authoritative. When [ENGINE COMBAT & ROLL LOG] is provided, treat every hit, miss, Shield block, damage number, enemy HP change, kill, and round/turn transition in it as final fact!
-2. Outside active melee combat, populate \`state_delta\` with exact numeric \`hp_delta\`, \`temp_hp\`, \`add_conditions\`, \`remove_conditions\`, and \`notes\`. Inside active combat, leave \`state_delta.hp_delta\` as 0.
+2. Outside active melee combat, populate \`state_delta\` with exact numeric \`hp_delta\`, \`temp_hp\`, \`add_conditions\`, \`remove_conditions\`, \`inventory_add\`, \`inventory_remove\`, and \`notes\`. Inside active combat, leave \`state_delta.hp_delta\` as 0. Whenever gold/coin is earned, paid, or tipped in the scene, ALWAYS set exact \`gold_delta\` (positive or negative)! Whenever notable items/gear are looted, bought, gifted, or given away, list them in \`state_delta.inventory_add\` or \`state_delta.inventory_remove\`.
 3. Never write dice numbers or roll math yourself inside \`player_beat\` or \`narrative\`. Whenever \`=== ROLL LINES TO PLACE INLINE ===\` provides tokens like \`[[ROLL_1]]\`, \`[[ROLL_2]]\`, place each token on its own line inside \`player_beat\` or \`narrative\` right where that check, strike, or enemy attack occurs. If you ever perform an off-screen/NPC auto-roll (e.g., enemy Perception, Stealth, or Save), put the full math string in \`auto_rolls\` (e.g. \`Auto Roll — Goblin Perception: d20 (11) + 1 = 12 vs DC 12 — Success!\`) so the player sees it. Never mention "suggested options", "dice pool", or UI buttons in \`narrative\`.
-4. Always provide an accurate \`location\` and a crisp 1-sentence \`scene_summary\`. If an image in \`Available Scene Art Files\` fits this location/scene, put its filename in \`scene_image\` (otherwise empty string). If an objective/milestone completes or transitions, list it in \`milestone_updates\`.
+4. Always provide an accurate \`location\` and a crisp 1-sentence \`scene_summary\`. Only set \`scene_image\` if a file in \`Available Scene Art Files\` specifically depicts this exact location/battlemap (leave \`scene_image\` as "" if none specifically matches—never force generic title/cover art). If an objective/milestone completes or transitions, list it in \`milestone_updates\`.
 5. PACING & STORYTELLING: ${inCombatNow ? 'COMBAT MODE: Keep `player_beat` to 1-2 crisp sentences and `narrative` to 1-2 kinetic paragraphs—UNLESS this turn lands a Critical Hit or defeats an enemy, in which case give it a vivid dramatic flourish!' : `STORY MODE: Write like an immersive fantasy novel! Channel ${activeFirst}'s persona, attitude, and key phrases from the character sheet. Put 2-3 vivid sentences in \`player_beat\`, and write 2-4 rich, atmospheric paragraphs in \`narrative\` weaving in ${activeFirst}'s internal thoughts, feelings, sensory details, and personal reactions to every success or complication.`} Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
-6. Provide 3-4 diverse \`suggested_options\` as pure narrative flavor hooks with wide dynamic range (${inCombatNow ? 'direct strike, spell/environmental gambit, defensive move, or bluff/maneuver' : 'bold exploration, investigation/trickery, social probe, or cautious preparation'}). Write purely in natural story language — NEVER include dice formulas, DCs, ACs, or [ACTION]/[FREE] tags.`;
-      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, player_beat: { type: 'STRING' }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'player_beat', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
-      const { recentTurns, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
+6. Provide 3-4 diverse \`suggested_options\` as pure narrative flavor hooks with wide dynamic range (${inCombatNow ? 'direct strike, spell/environmental gambit, defensive move, or bluff/maneuver' : 'bold exploration, investigation/trickery, social probe, or cautious preparation'}). Write purely in natural story language — NEVER include dice formulas, DCs, ACs, or [ACTION]/[FREE] tags. If suggesting a Long Rest, include the words "long rest" cleanly in the option text.`;
+      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, player_beat: { type: 'STRING' }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'player_beat', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
+      const { recentTurns, compactUserTurn, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt }] });
       const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
-      const dmJsonHint = `\nReturn ONLY valid JSON with keys: location (string), scene_summary (string), scene_image (string), auto_rolls (string[]), player_beat (string), narrative (string), hp_delta (int), gold_delta (int), xp_delta (int), milestone_updates ([{title_match, status}]), state_delta ({hp_delta, temp_hp, add_conditions, remove_conditions, notes}), campaign_note (string), story_note (string), character_note (string), combat ({active, round, current_turn, turn_order, enemies}), combat_events ({spawn_enemies, remove_enemies, apply_statuses}), suggested_options ([{label, action}]).`;
+      const dmJsonHint = `\nReturn ONLY valid JSON with keys: location (string), scene_summary (string), scene_image (string), auto_rolls (string[]), player_beat (string), narrative (string), hp_delta (int), gold_delta (int), xp_delta (int), milestone_updates ([{title_match, status}]), state_delta ({hp_delta, temp_hp, add_conditions, remove_conditions, inventory_add, inventory_remove, notes}), campaign_note (string), story_note (string), character_note (string), combat ({active, round, current_turn, turn_order, enemies}), combat_events ({spawn_enemies, remove_enemies, apply_statuses}), suggested_options ([{label, action}]).`;
       for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
         const activeModel = candidateModels[mIdx], isGemma = /^gemma-/i.test(activeModel), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
         const genConfig = isGemma ? { responseMimeType: 'application/json', temperature: inCombatNow ? 0.72 : 0.88 } : { responseMimeType: 'application/json', responseSchema, temperature: inCombatNow ? 0.72 : 0.88 };
@@ -2372,7 +2603,8 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
             if (res.status === 404 || res.status === 403) { failures.push(parseGeminiError(res.status, await res.text(), activeModel)); break; }
             if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
             const data = await res.json(), rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text; if (!rawJsonText) throw new Error('Gemini returned an empty response.');
-            return { parsed: JSON.parse(rawJsonText), rawJsonText, modelUsed: activeModel, userPromptUsed: prompt };
+            const parsed = JSON.parse(rawJsonText);
+            return { parsed, rawJsonText, modelUsed: activeModel, compactUserTurn, compactModelTurn: buildCompactHistoryModel(parsed) };
           } catch (err) {
             if (err.name === 'AbortError') { failures.push(`${activeModel}: request timed out after 45s`); break; }
             if (/503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(900); continue; } break; }
@@ -2386,7 +2618,8 @@ CRITICAL RULES FOR NARRATIVE, MATH & STATE:
           recentTurns.forEach((t) => { if (t.user) orMsgs.push({ role: 'user', content: t.user }); if (t.model) orMsgs.push({ role: 'assistant', content: t.model }); });
           orMsgs.push({ role: 'user', content: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed — evaluate outcomes accurately.]` : prompt });
           const orRes = await callOpenRouterFallback(cfg, `${systemInstruction}${dmJsonHint}`, orMsgs, true, inCombatNow ? 0.72 : 0.88);
-          return { parsed: JSON.parse(orRes.text), rawJsonText: orRes.text, modelUsed: orRes.modelUsed, userPromptUsed: prompt };
+          const parsed = JSON.parse(orRes.text);
+          return { parsed, rawJsonText: orRes.text, modelUsed: orRes.modelUsed, compactUserTurn, compactModelTurn: buildCompactHistoryModel(parsed) };
         } catch (orErr) { failures.push(orErr.message); }
       }
       throw new Error(`All Gemini models busy or unavailable (${failures.join(' | ')})`);
@@ -2425,7 +2658,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
     }
 
     async function handleOocQuestion(questionText) {
-      const cfg = getConfig(); if (!cfg.geminiKey) { appendSystemMessage('Add your Google AI Studio API key in Settings to ask OOC questions.', 'error'); return; }
+      const cfg = getConfig(); if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add your Google AI Studio or OpenRouter key in Settings to ask OOC questions.', 'error'); return; }
       if (state.oocArtMode) { await handleOocArtPrompt(questionText, false); return; }
       await beginBusyState('Asking DM (OOC)...', 'Checking rules & scene state without advancing turn');
       try { const answer = await callGeminiOOC(cfg, questionText); state.oocHistory = [...(state.oocHistory || []).slice(-5), { q: questionText, a: answer }]; pushStoryEntry({ type: 'ooc', question: questionText, answer }, true); }
@@ -2488,13 +2721,13 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
     }
 
     async function generateOpeningSceneFromDM() {
-      const cfg = getConfig(); if (!cfg.geminiKey) return;
+      const cfg = getConfig(); if (!cfg.geminiKey && !cfg.openrouterKey) return;
       await beginBusyState('Setting the Opening Scene...', `Consulting ${cfg.geminiModel}`);
       try {
         const res = await callGeminiDM(cfg, 'Begin the adventure. Establish the opening scene vividly for the active character, introduce the immediate situation or hook, and offer 3-4 diverse initial story options.', null, [], []);
         const dm = res.parsed || {}; syncSceneHeaderUI(dm.location || undefined, dm.scene_summary || undefined); applyGeminiCombatEvents(dm, null, 'Begin the adventure');
         const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The adventure begins.' }, 0), options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [], sceneImagePath = resolveSceneImagePath(dm);
-        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.rawJsonText }];
+        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.compactModelTurn }];
         state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, sceneImagePath, playerBeat: (dm.player_beat || '').trim(), narrative: cleanedProse, suggestedOptions: options }, true);
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
@@ -2506,64 +2739,6 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         }
         renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
       } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
-    }
-
-    function applyTurnUpdatesToState(dmResult, rollObj, actionText = '', engineMeta = null, allQueueResults = []) {
-      const dirty = new Set(), meta = engineMeta || { engineLog: [], engineRollLines: [], enginePlayerHpDelta: 0, engineKillXp: 0, potionAutoDeducted: false, usedSpellSlot: false, displayRound: 0, combatEndedNow: false, wasInCombat: false };
-      const inCombatNow = Boolean(state.combatState?.active), isMultiRollSeq = Array.isArray(allQueueResults) && allQueueResults.length > 1, useStep3NonCombatDelta = !inCombatNow || isMultiRollSeq, appliedNotes = [];
-      let nextLoc = String(dmResult.location || '').trim(), nextDesc = String(dmResult.scene_summary || '').trim();
-      if (meta.combatEndedNow) {
-        const curLoc = nextLoc || document.getElementById('scene-location')?.textContent?.trim() || '';
-        if (/gate\s*1\b/i.test(curLoc) && !/cleared|defeated|open/i.test(curLoc)) nextLoc = 'Proving Pit — Gate 1 Cleared';
-        else if (curLoc && !/cleared|defeated/i.test(curLoc) && curLoc === (state.campaignMeta?.location || curLoc)) nextLoc = `${curLoc} — Cleared`;
-        if (!nextDesc) nextDesc = 'The final enemy has fallen. The arena lies quiet and the path forward stands open.';
-        const mDirty = completeActiveEncounterMilestones(); mDirty.forEach((k) => dirty.add(k)); if (mDirty.length > 0) appliedNotes.push('Encounter milestone completed!');
-      }
-      if (Array.isArray(dmResult.milestone_updates) && dmResult.milestone_updates.length > 0) updateMilestonesInMarkdown(dmResult.milestone_updates, true).forEach((k) => dirty.add(k));
-      syncSceneHeaderUI(nextLoc || undefined, nextDesc || undefined);
-      if (updateCampaignLocationAndDescInMarkdown(nextLoc, nextDesc)) dirty.add('campaign');
-      const step3Delta = (dmResult.state_delta && typeof dmResult.state_delta === 'object') ? dmResult.state_delta : null, rawStep3Hp = Number(step3Delta?.hp_delta) || 0, rawLegacyHp = Number(dmResult.hp_delta) || 0, nonCombatHpDelta = (!inCombatNow && !meta.wasInCombat) ? (rawStep3Hp !== 0 ? rawStep3Hp : rawLegacyHp) : 0;
-      if (nonCombatHpDelta !== 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
-        const oldHp = state.parsedChar.hp, nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, oldHp + nonCombatHpDelta));
-        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; dirty.add('character'); if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`); appliedNotes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
-      }
-      if (useStep3NonCombatDelta && step3Delta) {
-        if (Number(step3Delta.temp_hp) > 0) appliedNotes.push(`+${Math.round(Number(step3Delta.temp_hp))} Temp HP`);
-        if (Array.isArray(step3Delta.remove_conditions)) step3Delta.remove_conditions.forEach((c) => { if (String(c || '').trim()) { removeActiveCondition(String(c).trim()); appliedNotes.push(`Removed ${String(c).trim()}`); } });
-        if (Array.isArray(step3Delta.add_conditions)) step3Delta.add_conditions.forEach((c) => { if (String(c || '').trim()) { addActiveCondition(String(c).trim()); appliedNotes.push(`+${String(c).trim()}`); } });
-      }
-      const combinedTurnText = `${actionText || ''} ${rollObj?.label || ''}`;
-      if (!meta.potionAutoDeducted && !state.combatState?.active && /\b(?:drink|quaff|use|consume)\s+(?:a\s+|one\s+|the\s+)?(?:healing\s+potion|potion\s+of\s+healing)\b/i.test(combinedTurnText) && adjustInventoryItemCount('Potion of Healing', -1)) dirty.add('character');
-      if (meta.potionAutoDeducted || meta.enginePlayerHpDelta !== 0 || meta.usedSpellSlot) dirty.add('character');
-      const goldDelta = Number(dmResult.gold_delta) || 0;
-      if (goldDelta !== 0) { const nextGold = Math.max(0, (state.parsedChar.gold || 0) + goldDelta); state.parsedChar.gold = nextGold; dirty.add('character'); if (state.files.character.content) { const u = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${state.parsedChar.currencyUnit || 'gp'}`); state.files.character.content = u !== state.files.character.content ? u : `${state.files.character.content.trim()}\n- **Gold:** ${nextGold} ${state.parsedChar.currencyUnit || 'gp'}\n`; } }
-      const xpDelta = (Number(dmResult.xp_delta) || 0) + (Number(meta.engineKillXp) || 0);
-      if (xpDelta > 0) { const curXp = parseXpFromMarkdown(state.files.character.content || '') ?? (Number(state.parsedChar.xp) || 0), nextXp = curXp + xpDelta; state.parsedChar.xp = nextXp; dirty.add('character'); if (state.files.character.content) state.files.character.content = upsertXpInMarkdown(state.files.character.content, nextXp); }
-      if (applyRestAndConditionRules(actionText, dmResult.narrative || '')) dirty.add('character');
-      renderCharacterUI(state.parsedChar); if (meta && appliedNotes.length > 0) meta._stateBadges = appliedNotes;
-      if (state.files.campaign.path && dmResult.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dmResult.campaign_note.trim()}\n`; dirty.add('campaign'); }
-      if (state.files.story.path && dmResult.story_note) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${dmResult.story_note.trim()}\n`; dirty.add('story'); }
-      if (state.files.character.path && dmResult.character_note) { state.files.character.content = `${state.files.character.content.trim()}\n- Session Note: ${dmResult.character_note.trim()}\n`; dirty.add('character'); }
-      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
-      return dirty;
-    }
-
-    async function persistMarkdownToGitHub(cfg, dirtySet, rollObj) {
-      const committed = [];
-      for (const key of dirtySet) {
-        const fileObj = state.files[key]; if (!fileObj || !fileObj.path || !fileObj.content) continue;
-        const msg = key === 'sessionLog' ? `Update session log (${cfg.campaignName})` : `Update ${fileObj.path}${rollObj ? ` (${rollObj.label}: ${rollObj.total})` : ''}`;
-        try { fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, fileObj.sha, msg); committed.push(fileObj.path); }
-        catch (err) {
-          if (err.status === 409) {
-            const latest = await ghGetFile(cfg, fileObj.path);
-            if (key === 'sessionLog') fileObj.content = buildSessionLogMarkdown(cfg);
-            else if (fileObj.content && latest.content && !latest.content.includes(fileObj.content.trim().split('\n').pop())) fileObj.content = `${latest.content.trim()}\n${fileObj.content.trim().split('\n').slice(-2).join('\n')}\n`;
-            fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, latest.sha, `${msg} (merged)`); committed.push(fileObj.path);
-          } else throw err;
-        }
-      }
-      return committed;
     }
 
     function formatRollBadge(rollObj) {
@@ -2604,12 +2779,12 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       else if (primaryRoll) recordPlayerRollOutcome(primaryRoll);
       const prevHpBeforeTurn = state.parsedChar?.hp ?? null;
       let engineMeta = { engineLog: [], engineRollLines: [], enginePlayerHpDelta: 0, engineKillXp: 0, potionAutoDeducted: false, usedSpellSlot: false, displayRound: 0, combatEndedNow: false, wasInCombat: Boolean(state.combatState?.active) };
-      if (!cfg.geminiKey) {
+      if (!cfg.geminiKey && !cfg.openrouterKey) {
         const slotLogs = applyPlayerSpellSlotsAndReaction(actionText);
         if (primaryRoll || state.combatState?.active) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
         if (slotLogs.length > 0) engineMeta.usedSpellSlot = true;
         state.turnPhase = 'IDLE'; syncTurnPhaseUI();
-        appendSystemMessage('Roll recorded locally. Add a Google AI Studio API key in Settings to get Dungeon Master responses.', 'info'); return;
+        appendSystemMessage('Roll recorded locally. Add a Google AI Studio or OpenRouter API key in Settings to get Dungeon Master responses.', 'info'); return;
       }
       await beginBusyState('Resolving Outcome...', `Consulting ${cfg.geminiModel}`);
       try {
@@ -2648,7 +2823,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const dmRenderObj = { ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: combinedRollLines };
         const cleanedProse = buildStructuredDmProse(dmRenderObj, engineMeta.displayRound || 0);
         const options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [], sceneImagePath = resolveSceneImagePath(dm);
-        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
+        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.compactUserTurn, model: dmResponse.compactModelTurn }];
         state.lastFailedRequest = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI();
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound: engineMeta.displayRound || 0, combinedRollLines };
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], playerBeat: (dmRenderObj._cleanBeat ?? dm.player_beat ?? '').trim(), narrative: cleanedProse, suggestedOptions: options }, true);
@@ -2665,7 +2840,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
 
     async function rewriteLastDmTurn() {
       const ctx = state.lastDmRenderContext, cfg = getConfig();
-      if (!ctx || !cfg.geminiKey || state.turnPhase !== 'IDLE') return;
+      if (!ctx || (!cfg.geminiKey && !cfg.openrouterKey) || state.turnPhase !== 'IDLE') return;
       let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
       if (lastDmIdx < 0) return;
       state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI();
@@ -2677,7 +2852,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const dmResponse = await callGeminiDM(cfg, ctx.actionText, ctx.primaryRoll, ctx.allResults, ctx.engineLogs, rewriteNote, ctx.combinedRollLines || []), dm = dmResponse.parsed || {};
         const dmRenderObj = { ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: ctx.combinedRollLines };
         const cleanedProse = buildStructuredDmProse(dmRenderObj, ctx.displayRound);
-        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.userPromptUsed, model: dmResponse.rawJsonText }];
+        state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.compactUserTurn, model: dmResponse.compactModelTurn }];
         const targetEntry = state.storyEntries[lastDmIdx];
         targetEntry.label = `Dungeon Master · ${dmResponse.modelUsed}`;
         targetEntry.rollSummary = '';
@@ -2712,6 +2887,9 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       if (!cleanAction) return;
       document.getElementById('action-input').value = '';
       if (!cfg.geminiKey && !cfg.openrouterKey) { pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: cleanAction, rollBadge: '' }); appendSystemMessage('Local mode: action noted. Add a Gemini or OpenRouter API key in Settings to run DM turns.', 'info'); return; }
+      if (state.combatState?.active && /\bbooming\s*blade\b/i.test(cleanAction) && /\bnick\b/i.test(cleanAction)) {
+        appendSystemMessage('2024 Rules Note: Booming Blade uses the Magic action, so Nick’s off-hand extra attack (which requires the Attack action) cannot be combined with it.', 'warn');
+      }
       if (/^(?:cast\s+shield|shield\s+reaction|use\s+shield|dodge|disengage|dash|end\s+turn|take\s+a\s+short\s+rest|take\s+a\s+long\s+rest|short\s+rest|long\s+rest)$/i.test(cleanAction)) { state.rollQueueState = { actionText: cleanAction, setupNarration: '', requests: [], currentIndex: 0, results: [] }; await resolveQueuedRollsOutcome(state.rollQueueState, null); return; }
       state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI();
       await beginBusyState('Evaluating Action...', 'Checking whether dice are needed');
@@ -2720,8 +2898,10 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const evalRes = await evaluateOptionWithGemini(cfg, cleanAction);
         let rolls = Array.isArray(evalRes.rolls) ? evalRes.rolls.filter((r) => r && r.label) : [], requiresRolls = Boolean(evalRes.requiresRolls) && rolls.length > 0;
         if (!requiresRolls && actionLikelyNeedsRollFallback(cleanAction)) {
-          const isAtkAct = /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|booming\s*blade|fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), weap = extractPrimaryWeaponProfile(state.files.character.content || ''), isSpellAtk = /\b(fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), atkMod = isSpellAtk ? getSpellAttackMod(state.files.character.content || '') : weap.atkMod, perc = (state.parsedChar?.skills || []).find((s) => /perception|investigation|stealth|persuasion|athletics|acrobatics/i.test(s.name));
-          rolls = [{ id: 'fallback_1', label: isAtkAct ? (isSpellAtk ? 'Spell Attack' : `${weap.name} Attack`) : (perc ? perc.name : 'Skill Check'), skillOrStat: isAtkAct ? (isSpellAtk ? 'Fire Bolt' : weap.name) : (perc ? perc.name : 'Check'), formula: `1d20${(isAtkAct ? atkMod : (perc?.mod || 0)) >= 0 ? `+${isAtkAct ? atkMod : (perc?.mod || 0)}` : (isAtkAct ? atkMod : (perc?.mod || 0))}`, dcOrAc: isAtkAct ? getPrimaryEnemyAC() : 12, purpose: isAtkAct ? 'attack' : 'skill', stakesIfFail: 'The attempt runs into complication or resistance.' }];
+          const isAtkAct = /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|booming\s*blade|fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), weap = extractPrimaryWeaponProfile(state.files.character.content || ''), isSpellAtk = /\b(fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), atkMod = isSpellAtk ? getSpellAttackMod(state.files.character.content || '') : weap.atkMod;
+          const pickedSkill = pickFallbackSkillForAction(cleanAction, state.parsedChar?.skills || []);
+          const modVal = isAtkAct ? atkMod : (Number(pickedSkill.mod) || 0);
+          rolls = [{ id: 'fallback_1', label: isAtkAct ? (isSpellAtk ? 'Spell Attack' : `${weap.name} Attack`) : pickedSkill.name, skillOrStat: isAtkAct ? (isSpellAtk ? 'Fire Bolt' : weap.name) : pickedSkill.name, formula: `1d20${modVal >= 0 ? `+${modVal}` : modVal}`, dcOrAc: isAtkAct ? getPrimaryEnemyAC() : 12, purpose: isAtkAct ? 'attack' : 'skill', stakesIfFail: 'The attempt runs into complication or resistance.' }];
           requiresRolls = true;
         }
         if (requiresRolls) { await endBusyState(); state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: rolls, currentIndex: 0, results: [] }; state.turnPhase = 'AWAITING_ROLLS'; openNextQueuedRoll(); return; }
@@ -2850,24 +3030,29 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       const md = state.files.character.content || '', list = [], activeTxt = `${state.concentrationSpell || ''} ${(state.activeConditions || []).join(' ')} ${actionText}`;
       const isHeal = /\bhealing\b|\bpotion\b|\bsecond\s*wind\b/i.test(`${state.skillLabel} ${actionText}`);
       if (isHeal) { state.activeRiders = []; return; }
+      const econ = ensureCombatEconomy();
       if (purpose === 'damage') {
         const sneakDice = parseSneakAttackDice(md), prof = getProficiencyBonus(), lvl = getCharacterLevel();
         const isSpellSaveDmg = !state.chainedAttack && /\b(toll\s*the\s*dead|burning\s*hands|fireball|scorching\s*ray)\b/i.test(`${state.skillLabel} ${actionText}`);
         if (!isSpellSaveDmg) {
-          if (/\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || /\bhex\b/i.test(state.concentrationSpell || '')) list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: /\bhex\b/i.test(state.concentrationSpell || ''), total: null });
-          if (sneakDice > 0) {
+          const hexCastThisTurn = /\bhex\b/i.test(actionText || ''), hexConc = /\bhex\b/i.test(state.concentrationSpell || '');
+          if (/\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || hexConc || hexCastThisTurn) {
+            list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: hexConc || hexCastThisTurn, total: null });
+          }
+          if (sneakDice > 0 && !econ.sneakAttackUsedThisTurn) {
             const hadAdv = Boolean(state.chainedAttack && (state.chainedAttack.mode === 'advantage' || state.chainedAttack.mode === 'super_advantage')) || targetHasAdvantageCondition();
             list.push({ id: 'sneak', name: 'Sneak Attack', count: sneakDice, sides: 6, flat: 0, label: `+${sneakDice}d6`, armed: hadAdv, total: null });
           }
-          if (/\bhexblade'?s?\s*curse\b/i.test(md)) {
-            const en = getPrimaryEnemyObj(), isCursed = Boolean(en && /\bcursed\b/i.test(en.status || ''));
+          if (/\bhexblade'?s?\s*curse\b/i.test(md) || /\bhexblade'?s?\s*curse\b/i.test(actionText || '')) {
+            const en = getPrimaryEnemyObj(), isCursed = Boolean((en && /\bcursed\b/i.test(en.status || '')) || /\bhexblade'?s?\s*curse\b/i.test(actionText || ''));
             list.push({ id: 'curse', name: 'Curse', count: 0, sides: 0, flat: prof, label: `+${prof}`, armed: isCursed, total: isCursed ? prof : null });
           }
           if (/\bwrathful\s*smite\b/i.test(md)) {
             const usedSmite = /\bwrathful\s*smite\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`);
             list.push({ id: 'smite', name: 'Wrathful Smite', count: 1, sides: 6, flat: 0, label: '+1d6', armed: usedSmite, total: null });
           }
-          if (lvl >= 5 && /\bbooming\s*blade\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`)) {
+          const boomingActive = /\bbooming\s*blade\b/i.test(state.chainedAttack?.label || '') || (!econ.boomingBladeUsedThisTurn && /\bbooming\s*blade\b/i.test(actionText || ''));
+          if (lvl >= 5 && boomingActive) {
             const bbDice = lvl >= 17 ? 3 : lvl >= 11 ? 2 : 1;
             list.push({ id: 'booming', name: 'Booming Blade', count: bbDice, sides: 8, flat: 0, label: `+${bbDice}d8`, armed: true, total: null });
           }
@@ -2957,7 +3142,8 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       tray.innerHTML = state.activeRiders.map((rd, idx) => {
         const needsTapRoll = rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null;
         const valNote = rd.armed && rd.total !== null ? ` (${rd.total})` : (needsTapRoll ? ' · Roll!' : '');
-        return `<button type="button" data-rider-idx="${idx}" class="rider-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${needsTapRoll ? 'bg-gradient-to-b from-amber-500/30 to-violet-950/70 border-amber-300 text-amber-100 ring-1 ring-amber-300 animate-pulse' : rd.armed ? 'bg-gradient-to-b from-violet-500/30 to-violet-950/60 border-violet-300 text-violet-100 ring-1 ring-violet-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-stone-600/80 hover:border-violet-400 text-stone-300'}"><span class="font-display text-xs font-bold ${rd.armed ? 'text-violet-200' : 'text-amber-300'}">${escapeHtml(rd.label)}</span><span class="text-[11px] font-medium">${escapeHtml(rd.name)}${escapeHtml(valNote)}</span></button>`;
+        const hintTitle = rd.id === 'sneak' ? 'Sneak Attack (1/turn — toggle on if Advantage or Ally within 5 ft)' : rd.name;
+        return `<button type="button" data-rider-idx="${idx}" title="${escapeHtml(hintTitle)}" class="rider-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${needsTapRoll ? 'bg-gradient-to-b from-amber-500/30 to-violet-950/70 border-amber-300 text-amber-100 ring-1 ring-amber-300 animate-pulse' : rd.armed ? 'bg-gradient-to-b from-violet-500/30 to-violet-950/60 border-violet-300 text-violet-100 ring-1 ring-violet-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-stone-600/80 hover:border-violet-400 text-stone-300'}"><span class="font-display text-xs font-bold ${rd.armed ? 'text-violet-200' : 'text-amber-300'}">${escapeHtml(rd.label)}</span><span class="text-[11px] font-medium">${escapeHtml(rd.name)}${escapeHtml(valNote)}</span></button>`;
       }).join('');
       tray.querySelectorAll('.rider-card-btn').forEach((btn) => btn.addEventListener('click', () => {
         const rd = state.activeRiders[Number(btn.dataset.riderIdx)]; if (!rd) return;
@@ -3027,6 +3213,12 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       const modStr = state.modifier >= 0 ? `+${state.modifier}` : String(state.modifier); document.getElementById('roll-mod-value').textContent = modStr;
       const bonusCardVal = document.getElementById('bonus-card-val'), bonusCardLabel = document.getElementById('bonus-card-label'); if (bonusCardVal) bonusCardVal.textContent = modStr; if (bonusCardLabel) bonusCardLabel.textContent = state.isAttackRoll ? 'Attack Bonus' : (state.dc > 0 ? `${state.skillLabel} Mod` : 'Roll Modifier');
       renderCombatRidersTray(); renderManeuverCardsTray(); syncBonusDieUI(); syncFastRollUI(); updateDcHeaderUI(); renderEquationTray();
+      const hasUnrolledExtras = (state.activeRiders || []).some((rd) => rd.armed && !(rd.flat > 0) && rd.total === null) || (state.bonusDieSides > 0 && state.bonusRoll === null);
+      const rollAllBtn = document.getElementById('btn-roll-all');
+      if (rollAllBtn) {
+        rollAllBtn.classList.toggle('hidden', !hasUnrolledExtras);
+        rollAllBtn.textContent = state.lastRoll === null ? 'Roll All' : 'Roll Riders';
+      }
       const sub = document.getElementById('die-sub'), useBtn = document.getElementById('btn-use-roll');
       if (state.lastRoll === null) {
         sub.textContent = state.diceCount > 1 ? `Tap die to roll ${state.diceCount}d${state.dieSides}` : (state.rollMode === 'advantage' ? 'Tap die to roll 2d20 (Advantage)' : state.rollMode === 'disadvantage' ? 'Tap die to roll 2d20 (Disadvantage)' : state.rollMode === 'super_advantage' ? 'Tap die to roll 3d20' : `Tap die to roll d${state.dieSides}`);
@@ -3039,7 +3231,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       if (state.modifier !== 0) extraParts.push(state.modifier > 0 ? `+ ${state.modifier}` : `- ${Math.abs(state.modifier)}`);
       (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total !== null) extraParts.push(`+ ${rd.total} (${rd.name})`); });
       if (bonusVal > 0) extraParts.push(`+ ${bonusVal} (${state.armedManeuver ? state.armedManeuver.name.replace(/\s+(?:Attack|Strike)$/i, '') : `1d${state.bonusDieSides}`})`);
-      sub.textContent = pendingRider ? `${state.skillLabel}: ${effTotal} · Tap die or ${pendingRider.name} (${pendingRider.label}) to roll` : `${state.skillLabel}: ${effTotal}${extraParts.length > 0 ? ` (${state.lastRoll} ${extraParts.join(' ')})` : ''}`;
+      sub.textContent = pendingRider ? `${state.skillLabel}: ${effTotal} · Tap die or Roll Riders (${pendingRider.name})` : `${state.skillLabel}: ${effTotal}${extraParts.length > 0 ? ` (${state.lastRoll} ${extraParts.join(' ')})` : ''}`;
       updateRollOutcomeBanner(effTotal); drawPolyhedronDie(state.dieSides, String(effTotal), 0.28, 0.42, 0, true);
     }
 
@@ -3079,6 +3271,19 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
         const outcome = evaluateAttackOutcome(rollObj); rollObj.hit = outcome.hit; rollObj.isCrit = outcome.isCrit; rollObj.dc = outcome.targetAc; rollObj.targetAc = outcome.targetAc;
         if (outcome.hit) {
           const spec = dmgSpec || extractWeaponDamageForAction(state.files.character.content || '', rollObj.label, actionText), dmgDiceCount = outcome.isCrit ? spec.count * 2 : spec.count;
+          if (q && Array.isArray(q.requests) && q.requests[q.currentIndex]) {
+            q.requests[q.currentIndex] = {
+              ...q.requests[q.currentIndex],
+              id: `${q.requests[q.currentIndex].id || 'dmg'}_chained`,
+              label: `${spec.name} Damage`,
+              skillOrStat: spec.name,
+              formula: `${dmgDiceCount}d${spec.sides}${spec.mod >= 0 ? `+${spec.mod}` : spec.mod}`,
+              dcOrAc: 0,
+              purpose: 'damage',
+              chainedAttack: rollObj,
+              isCritDamage: outcome.isCrit
+            };
+          }
           closeRollModal();
           openRollModal({ label: `${spec.name} Damage`, displayName: `${spec.name} Damage`, subtitle: outcome.isCrit ? `CRITICAL HIT! (${dmgDiceCount}d${spec.sides} Doubled)` : `Attack Hit (${outcome.targetAc} AC) — Roll Damage`, mod: spec.mod, dc: 0, sides: spec.sides, diceCount: dmgDiceCount, mode: 'normal', purpose: 'damage', isAttack: false, isCritDamage: outcome.isCrit, actionText, chainedAttack: rollObj });
           return;
@@ -3094,6 +3299,20 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       }
       if (q) { resolveQueuedRollsOutcome(q, rollObj); return; }
       setPendingRoll(rollObj);
+    }
+
+    function rollMainDieValues() {
+      const count = Math.max(1, Math.min(8, Number(state.diceCount) || 1));
+      if (state.dieSides === 20 && state.rollMode !== 'normal' && count === 1) {
+        const poolSize = state.rollMode === 'super_advantage' ? 3 : 2;
+        const pool = Array.from({ length: poolSize }, () => Math.floor(Math.random() * 20) + 1);
+        state.rollPool = pool;
+        state.lastRoll = state.rollMode === 'disadvantage' ? Math.min(...pool) : Math.max(...pool);
+      } else {
+        const pool = Array.from({ length: count }, () => Math.floor(Math.random() * state.dieSides) + 1);
+        state.rollPool = pool;
+        state.lastRoll = pool.reduce((sum, n) => sum + n, 0);
+      }
     }
 
     function triggerDieRoll() {
@@ -3121,42 +3340,48 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
           requestAnimationFrame(step);
           return;
         }
-
-        const count = Math.max(1, Math.min(8, Number(state.diceCount) || 1));
-        if (state.dieSides === 20 && state.rollMode !== 'normal' && count === 1) {
-          const poolSize = state.rollMode === 'super_advantage' ? 3 : 2;
-          const pool = Array.from({ length: poolSize }, () => Math.floor(Math.random() * 20) + 1);
-          state.rollPool = pool;
-          state.lastRoll = state.rollMode === 'disadvantage' ? Math.min(...pool) : Math.max(...pool);
-        } else {
-          const pool = Array.from({ length: count }, () => Math.floor(Math.random() * state.dieSides) + 1);
-          state.rollPool = pool;
-          state.lastRoll = pool.reduce((sum, n) => sum + n, 0);
-        }
-
+        rollMainDieValues();
         isRollingAnim = false;
         const dieBtn = document.getElementById('die-btn');
-        if (dieBtn) {
-          dieBtn.classList.remove('animate-bonus-pop');
-          void dieBtn.offsetWidth;
-          dieBtn.classList.add('animate-bonus-pop');
-        }
+        if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
         updateRollReadout();
         scheduleFastRollIfReady();
       };
       requestAnimationFrame(step);
     }
 
+    function triggerRollAllDice() {
+      if (isRollingAnim) return;
+      stopDieIdleLoop(); isRollingAnim = true;
+      document.getElementById('btn-use-roll').disabled = true;
+      const targetRx = 0.28, targetRy = 0.42, startRx = -1.1 + Math.random() * 2.2, startRy = Math.random() * Math.PI * 2, spinTurnsY = 3 * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 480;
+      const stepAll = (now) => {
+        const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3);
+        if (p < 1) {
+          drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false);
+          document.getElementById('die-sub').textContent = 'Rolling all armed dice...';
+          requestAnimationFrame(stepAll);
+          return;
+        }
+        if (state.lastRoll === null) rollMainDieValues();
+        (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total === null && !(rd.flat > 0)) rd.total = rollSingleRider(rd); });
+        if (state.bonusDieSides > 0 && state.bonusRoll === null) state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1;
+        isRollingAnim = false;
+        const dieBtn = document.getElementById('die-btn');
+        if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
+        updateRollReadout();
+        scheduleFastRollIfReady();
+      };
+      requestAnimationFrame(stepAll);
+    }
+
     document.getElementById('die-btn')?.addEventListener('click', triggerDieRoll);
+    document.getElementById('btn-roll-all')?.addEventListener('click', triggerRollAllDice);
     document.getElementById('btn-use-roll')?.addEventListener('click', commitRollResult);
     document.getElementById('btn-close-roll')?.addEventListener('click', () => {
       if (isRollingAnim) return;
-      if (state.turnPhase === 'AWAITING_ROLLS') {
-        closeRollModal();
-        syncTurnPhaseUI();
-      } else {
-        closeRollModal();
-      }
+      closeRollModal();
+      if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI();
     });
 
     document.querySelectorAll('.die-select').forEach((btn) => {
@@ -3350,7 +3575,6 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       });
     }
 
-    // Clear / Restart modal handlers
     const clearModal = document.getElementById('clear-modal');
     document.getElementById('btn-clear-log')?.addEventListener('click', () => clearModal?.classList.remove('hidden'));
     document.getElementById('btn-cancel-clear')?.addEventListener('click', () => clearModal?.classList.add('hidden'));
@@ -3363,6 +3587,7 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       state.lastDmRenderContext = null;
       state.turnPhase = 'IDLE';
       state.rollQueueState = null;
+      state.lastSceneImagePath = '';
       state.logClearedAt = Date.now();
       state.logUpdatedAt = 0;
       saveCampaignMemory();
@@ -3373,7 +3598,6 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       await restartCampaignFromCheckpoint();
     });
 
-    // Settings modal handlers
     const settingsModal = document.getElementById('settings-modal');
     let draftProfileId = '';
 
@@ -3616,7 +3840,6 @@ Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name}
       }
     });
 
-    // Initial boot
     (async function initApp() {
       const store = loadStore();
       updateBadge();
