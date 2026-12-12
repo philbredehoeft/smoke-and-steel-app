@@ -2529,6 +2529,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         }
       }
       return committed;
+    }
  
     function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
       const recentTurns = state.turnHistory.slice(-MAX_GEMINI_TURNS), maxNotes = recentTurns.length <= 2 ? 12 : 6, combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
