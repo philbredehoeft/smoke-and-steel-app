@@ -117,11 +117,22 @@
             </div>
           </div>
 
-          <div id="ooc-mode-banner" class="hidden flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-sky-500/15 border border-sky-400/45 text-xs text-sky-200">
-            <span id="ooc-mode-label"><strong>OOC Mode</strong> — Ask rules or draw preview art.</span>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="btn-ooc-art-toggle" type="button" title="Generate low-res preview art (512px) you can save to GitHub or discard" class="px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition">&#127912; Art: OFF</button>
-              <button id="btn-exit-ooc" type="button" class="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold">Return</button>
+          <div id="ooc-mode-banner" class="hidden flex-col gap-1.5 px-3 py-2 rounded-xl bg-sky-500/15 border border-sky-400/45 text-xs text-sky-200">
+            <div class="flex items-center justify-between gap-2">
+              <span id="ooc-mode-label" class="truncate"><strong>OOC Mode</strong> — Rules, rewind, or art.</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="btn-ooc-art-toggle" type="button" class="px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition">&#127912; Art: OFF</button>
+                <button id="btn-exit-ooc" type="button" class="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold">Return</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1 border-t border-sky-400/25 text-[11px]">
+              <button id="btn-ooc-undo" type="button" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 disabled:opacity-40 border border-amber-400/50 text-amber-200 font-semibold">&#8630; Undo</button>
+              <button id="btn-ooc-retry" type="button" class="px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 disabled:opacity-40 border border-sky-400/40 text-sky-100 font-semibold">&#8635; Retry</button>
+              <button id="btn-ooc-save-cp" type="button" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 font-semibold">+ Save</button>
+              <select id="ooc-cp-select" aria-label="Revert to checkpoint" class="flex-1 min-w-[110px] px-2 py-0.5 rounded bg-canvas border border-sky-400/35 text-stone-100 text-[11px]">
+                <option value="">No checkpoints</option>
+              </select>
+              <button id="btn-ooc-load-cp" type="button" class="px-2 py-0.5 rounded bg-amber-500 hover:bg-amber-400 disabled:opacity-40 text-stone-950 font-bold">Redo</button>
             </div>
           </div>
 
@@ -1472,9 +1483,12 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       if (btn) { btn.textContent = on ? 'OOC: ON' : 'OOC'; btn.className = on ? 'px-2.5 min-h-[44px] rounded-xl bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/60 text-xs font-semibold shrink-0 transition' : 'px-2.5 min-h-[44px] rounded-xl bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 text-xs font-semibold shrink-0 transition'; }
       if (banner) { banner.classList.toggle('hidden', !on); banner.classList.toggle('flex', on); }
       if (artBtn) { artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF'; artBtn.className = artOn ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition' : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition'; }
-      if (labelEl) labelEl.innerHTML = artOn ? '<strong>OOC Art Mode</strong> — Preview 512px art before saving.' : '<strong>OOC Mode</strong> — Ask rules or tap Art to draw.';
-      if (input) { const fn = (state.characterName && state.characterName !== 'Active Character') ? state.characterName.trim().split(' ')[0] : ''; input.placeholder = artOn ? 'Describe preview art (e.g. Kraven crouching by Gate 1)...' : (on ? 'Ask the DM an OOC question (rules, tactics, lore)...' : (fn ? `What does ${fn} do next?` : 'What do you do next?')); }
+      if (labelEl) labelEl.innerHTML = artOn ? '<strong>OOC Art Mode</strong> — Draw scene art to preview.' : '<strong>OOC Mode</strong> — Rules, rewind, or art.';
+      if (input) { const fn = (state.characterName && state.characterName !== 'Active Character') ? state.characterName.trim().split(' ')[0] : ''; input.placeholder = artOn ? 'Describe scene art (e.g. Kraven last moments)...' : (on ? 'Ask rules, or type "undo", "retry", "save <name>"...' : (fn ? `What does ${fn} do next?` : 'What do you do next?')); }
       if (sendBtn) { sendBtn.textContent = artOn ? 'Draw Art' : (on ? 'Ask DM' : 'Send'); sendBtn.className = artOn ? 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : (on ? 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition'); }
+      const oUndo = document.getElementById('btn-ooc-undo'), oRetry = document.getElementById('btn-ooc-retry');
+      if (oUndo) oUndo.disabled = !(Array.isArray(state.undoStack) && state.undoStack.length > 0);
+      if (oRetry) oRetry.disabled = !(state.lastFailedRequest || state.lastDmRenderContext);
     }
     function setOocMode(enabled) { state.oocMode = Boolean(enabled); if (!state.oocMode) state.oocArtMode = false; syncOocModeUI(); saveCampaignMemory(); if (state.oocMode) document.getElementById('action-input')?.focus(); }
 
@@ -1731,8 +1745,8 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         }
       } else if (entry.type === 'ooc') {
         el.className = 'p-4 rounded-xl bg-sky-950/25 border border-sky-400/40 space-y-2.5';
-        const svgBtnHtml = entry.offerFreeSvg ? `<button type="button" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn mt-1 px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/60 text-violet-200 text-xs font-semibold transition">&#127912; Generate Free SVG Art Instead</button>` : '';
-        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${svgBtnHtml}`;
+        const artBtnsHtml = entry.offerFreeSvg ? `<div class="flex flex-wrap gap-2 mt-1"><button type="button" data-art-mode="free_raster" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-semibold transition">&#128444; Free AI Painting (No Key)</button><button type="button" data-art-mode="svg" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/60 text-violet-200 text-xs font-semibold transition">&#127912; Fast Free SVG Art</button></div>` : '';
+        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${artBtnsHtml}`;
       } else if (entry.type === 'system') {
         el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-xs space-y-2';
         const toneClass = entry.tone === 'error' ? 'text-rose-300' : entry.tone === 'success' ? 'text-emerald-300' : entry.tone === 'warn' ? 'text-amber-300' : 'text-amber-200';
@@ -2709,6 +2723,14 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       };
       renderInto(document.getElementById('tracker-checkpoints-list')); renderInto(document.getElementById('modal-checkpoints-list'));
       const undoBtn = document.getElementById('btn-undo-last-turn'); if (undoBtn) undoBtn.disabled = !(Array.isArray(state.undoStack) && state.undoStack.length > 0);
+      const oocSel = document.getElementById('ooc-cp-select'), oocLoad = document.getElementById('btn-ooc-load-cp');
+      if (oocSel) {
+        oocSel.innerHTML = list.length > 0
+          ? list.map((cp) => `<option value="${escapeHtml(cp.id)}" class="bg-surface text-stone-100">${escapeHtml(cp.label || 'Checkpoint')}</option>`).join('')
+          : '<option value="">No checkpoints yet</option>';
+      }
+      if (oocLoad) oocLoad.disabled = list.length === 0;
+      syncOocModeUI();
     }
 
     function parseRollFormula(formulaStr, fallbackMod = 0) {
@@ -3260,7 +3282,7 @@ RULES:
           const cfg = getConfig(), prefix = cfg.campaignDir ? `${cfg.campaignDir}/` : '', slug = (entry.prompt || 'scene_art').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 28) || 'scene_art';
           const ext = draft.isSvg ? 'svg' : 'png', defaultPath = entry.savedPath || `${cfg.assetsDir || `${prefix}Assets`}/${slug}.${ext}`;
           const charFolder = state.charFolderExtras?.dir ? `${state.charFolderExtras.dir}/Images/${slug}.${ext}` : `${prefix}Character/${slug}.${ext}`;
-          el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-violet-300 font-bold">OOC Art Preview (${draft.isSvg ? 'SVG' : '512px'})</p><span class="text-[10px] px-2 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-200">${entry.savedPath ? 'Saved to GitHub ✓' : 'Not Saved Yet'}</span></div><p class="text-xs text-stone-300">${escapeHtml(entry.prompt || '')}</p><div class="rounded-xl overflow-hidden border border-stone-700 bg-canvas">${draft.isSvg ? `<div class="w-full max-h-72 overflow-hidden flex items-center justify-center">${draft.svgText}</div>` : `<img src="${draft.dataUrl}" alt="Art preview" class="w-full max-h-72 object-contain mx-auto" />`}</div>${entry.savedPath ? `<p class="text-[11px] text-emerald-300">Saved at <code>${escapeHtml(entry.savedPath)}</code></p>` : `<div class="space-y-2 pt-1"><div class="flex flex-wrap items-center gap-1.5 text-[10px]"><button type="button" data-fill-path="${escapeHtml(`${cfg.assetsDir || `${prefix}Assets`}/${slug}.${ext}`)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-amber-200">Assets/</button><button type="button" data-fill-path="${escapeHtml(charFolder)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-sky-200">Char Images/</button></div><input type="text" value="${escapeHtml(defaultPath)}" class="ooc-art-path-input w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-100 font-mono" /><div class="flex items-center gap-2 text-xs"><button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-save-btn flex-1 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold transition">Save to GitHub</button><button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-discard-btn px-3 py-2 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-300 font-medium">Discard</button></div></div>`}`;
+          el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-violet-300 font-bold">OOC Art Preview (${draft.isSvg ? 'SVG' : '512px'})</p><span class="text-[10px] px-2 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-200">${entry.savedPath ? 'Saved to GitHub ✓' : 'Not Saved Yet'}</span></div><p class="text-xs text-stone-300">${escapeHtml(entry.prompt || '')}</p><div class="rounded-xl overflow-hidden border border-stone-700 bg-canvas">${draft.isSvg ? `<div class="w-full max-h-72 overflow-hidden flex items-center justify-center">${draft.svgText}</div>` : `<img src="${draft.dataUrl}" alt="Art preview" class="w-full max-h-72 object-contain mx-auto" />`}</div>${entry.savedPath ? `<p class="text-[11px] text-emerald-300">Saved at <code>${escapeHtml(entry.savedPath)}</code></p>` : `<div class="space-y-2 pt-1"><div class="flex flex-wrap items-center gap-1.5 text-[10px]"><button type="button" data-fill-path="${escapeHtml(`${cfg.assetsDir || `${prefix}Assets`}/${slug}.${ext}`)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-amber-200">Assets/</button><button type="button" data-fill-path="${escapeHtml(charFolder)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-sky-200">Char Images/</button></div><input type="text" value="${escapeHtml(defaultPath)}" class="ooc-art-path-input w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-100 font-mono" /><div class="flex items-center gap-2 text-xs">${draft.rawBase64 || draft.isSvg ? `<button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-save-btn flex-1 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold transition">Save to GitHub</button>` : `<span class="flex-1 text-[11px] text-amber-200">Long-press image to save to phone</span>`}<button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-discard-btn px-3 py-2 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-300 font-medium">Discard</button></div></div>`}`;
         }
       } else if (entry.type === 'ooc') {
         el.className = 'p-4 rounded-xl bg-sky-950/25 border border-sky-400/40 space-y-2.5';
@@ -4643,36 +4665,111 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     }
 
     async function handleOocQuestion(questionText) {
-      const cfg = getConfig(); if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Google AI Studio or OpenRouter key in Settings.', 'error'); return; }
-      if (state.oocArtMode) { await handleOocArtPrompt(questionText, false); return; }
+      const cfg = getConfig(), q = String(questionText || '').trim(), low = q.toLowerCase();
+      if (state.oocArtMode) { if (!cfg.geminiKey && !cfg.openrouterKey) { await handleOocArtPrompt(q, 'free_raster'); return; } await handleOocArtPrompt(q, 'raster'); return; }
+      if (/^(?:undo|undo\s+last(?:\s+turn)?|revert\s+last(?:\s+turn)?)$/i.test(low)) { if (state.undoStack?.length > 0) { await performUndoTurn(); setOocMode(false); } else appendSystemMessage('No recent turn snapshot left to undo.', 'warn'); return; }
+      if (/^(?:retry|retry\s+last(?:\s+turn)?|rewrite)$/i.test(low)) {
+        if (state.lastFailedRequest) { const req = state.lastFailedRequest; state.lastFailedRequest = null; setOocMode(false); state.rollQueueState = { actionText: req.actionText, setupNarration: '', requests: [], currentIndex: 0, results: Array.isArray(req.allQueueResults) ? req.allQueueResults : [] }; await resolveQueuedRollsOutcome(state.rollQueueState, req.rollObj || null); return; }
+        if (state.lastDmRenderContext) { setOocMode(false); await rewriteLastDmTurn(); return; }
+        appendSystemMessage('Nothing to retry or rewrite yet.', 'warn'); return;
+      }
+      const saveM = q.match(/^(?:save\s+checkpoint|bookmark(?:\s+section)?)\s*(.*)$/i);
+      if (saveM) { const cp = saveSectionCheckpoint(saveM[1].trim()); appendSystemMessage(`Saved checkpoint: ${cp.label}`, 'success'); return; }
+      const revM = q.match(/^(?:rewind\s+to|revert\s+to|redo|load\s+checkpoint)\s+(.+)$/i);
+      if (revM) {
+        const query = revM[1].trim().toLowerCase(), cp = [...(state.checkpoints || [])].reverse().find((x) => String(x.label || '').toLowerCase().includes(query));
+        if (cp) { await restoreFromSnapshot(cp, cp.label); setOocMode(false); } else appendSystemMessage(`No checkpoint matching "${revM[1].trim()}". Check the OOC dropdown.`, 'warn');
+        return;
+      }
+      if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Google AI Studio or OpenRouter key in Settings.', 'error'); return; }
       await beginBusyState('Asking DM (OOC)...', 'Checking rules & scene state without advancing turn');
       try { const answer = await callGeminiOOC(cfg, questionText); state.oocHistory = [...(state.oocHistory || []).slice(-5), { q: questionText, a: answer }]; pushStoryEntry({ type: 'ooc', question: questionText, answer }, true); }
       catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
     }
 
-    async function generateFreeSvgArt(cfg, promptText) {
-      const charDesc = extractStatValue(state.files.character.content || '', 'True\\s*Form|Public\\s*Disguise|Persona|Appearance') || state.characterName || 'Adventurer';
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(cfg.geminiModel || 'gemini-3.8-flash')}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
-      const res = await fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ systemInstruction: { parts: [{ text: 'Create a dark-fantasy vector illustration as standalone valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">...</svg>. Output ONLY raw SVG markup.' }] }, contents: [{ role: 'user', parts: [{ text: `Scene: ${promptText}\nCharacter: ${charDesc}` }] }], generationConfig: { temperature: 0.7 } }) }, 45000);
-      if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), cfg.geminiModel || 'gemini-3.8-flash'));
-      const raw = String((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text || '').replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim(), svgM = raw.match(/<svg[\s\S]*<\/svg>/i);
-      if (!svgM) throw new Error('Model did not return valid SVG.'); return svgM[0];
+    function getRecentSceneSnippetForArt() {
+      const lastDm = [...(state.storyEntries || [])].reverse().find((e) => e.type === 'dm');
+      return lastDm ? String(lastDm.narrative || '').replace(/::ROLL::[^\n]*/g, '').replace(/\s+/g, ' ').trim().slice(0, 700) : '';
     }
 
-    async function handleOocArtPrompt(promptText, forceFreeSvg = false) {
-      const cfg = getConfig(); if (!cfg.geminiKey) return;
-      await beginBusyState(forceFreeSvg ? 'Drawing Free SVG Art...' : 'Generating 512px Art...', forceFreeSvg ? cfg.geminiModel : 'gemini-3.1-flash-image');
+    async function callFastTextHelper(cfg, sysTxt, userTxt, maxTokens = 3200) {
+      const fastOrder = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-3.8-flash', ...MODEL_PRESETS];
+      const models = cfg.geminiKey ? [...new Set(fastOrder.filter(Boolean))] : [], errs = [];
+      for (const m of models) {
+        const genConfig = { temperature: 0.7, maxOutputTokens: maxTokens };
+        if (/^gemini-[34]/i.test(m)) genConfig.thinkingConfig = { thinkingLevel: 'LOW' };
+        try {
+          const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ systemInstruction: { parts: [{ text: sysTxt }] }, contents: [{ role: 'user', parts: [{ text: userTxt }] }], generationConfig: genConfig })
+          }, 90000);
+          if (!res.ok) { errs.push(parseGeminiError(res.status, await res.text(), m)); continue; }
+          const txt = String((await res.json()).candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+          if (txt) return txt;
+        } catch (err) { errs.push(`${m}: ${err.name === 'AbortError' ? 'timed out' : err.message}`); }
+      }
+      if (cfg.openrouterKey) return (await callOpenRouterFallback(cfg, sysTxt, [{ role: 'user', content: userTxt }], false, 0.7)).text;
+      throw new Error(errs.join(' | ') || 'No AI model available.');
+    }
+
+    async function generateFreeSvgArt(cfg, promptText) {
+      const charDesc = extractStatValue(state.files.character.content || '', 'True\\s*Form|Public\\s*Disguise|Persona|Appearance') || state.characterName || 'Adventurer';
+      const sceneSnippet = getRecentSceneSnippetForArt(), loc = document.getElementById('scene-location')?.textContent || '';
+      const sysTxt = 'Create a dramatic, stylized dark-fantasy illustration as a standalone valid <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450">...</svg>. Use 15-28 crisp layered vector shapes, silhouettes, atmospheric radial/linear gradients, and moody lighting (keep markup concise so it finishes fast). Output ONLY raw <svg>...</svg> markup.';
+      const userTxt = `Request: ${promptText}\nCharacter: ${charDesc}\nLocation: ${loc}\nRecent Scene: ${sceneSnippet}`;
+      const raw = (await callFastTextHelper(cfg, sysTxt, userTxt, 3500)).replace(/^```[a-z]*\n?/i, '').replace(/```$/i, '').trim();
+      const svgM = raw.match(/<svg[\s\S]*<\/svg>/i);
+      if (!svgM) throw new Error('Model did not return valid SVG.');
+      return svgM[0];
+    }
+
+    async function generateFreeRasterArt(cfg, promptText) {
+      let visualPrompt = `${promptText}, dark fantasy D&D oil painting, atmospheric lighting`;
+      if (cfg.geminiKey || cfg.openrouterKey) {
+        try {
+          const charDesc = extractStatValue(state.files.character.content || '', 'True\\s*Form|Public\\s*Disguise|Persona|Appearance') || state.characterName || 'Adventurer';
+          const sceneSnippet = getRecentSceneSnippetForArt(), loc = document.getElementById('scene-location')?.textContent || '';
+          visualPrompt = (await callFastTextHelper(cfg, 'Convert this RPG scene request into ONE vivid 25-word image generation prompt (no quotes, no explanation, dark fantasy digital painting style).', `Request: ${promptText}\nCharacter: ${charDesc}\nLocation: ${loc}\nRecent Scene: ${sceneSnippet}`, 140)).replace(/["\n]+/g, ' ').trim();
+        } catch (_) {}
+      }
+      const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(visualPrompt)}?width=768&height=432&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
       try {
-        if (forceFreeSvg) { const svgText = await generateFreeSvgArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = { isSvg: true, svgText, mimeType: 'image/svg+xml' }; pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
-        const parts = [{ text: `Dark fantasy tabletop RPG illustration (no text). Scene: ${promptText}. Location: ${document.getElementById('scene-location')?.textContent || 'Dungeon'}.` }];
+        const res = await fetchWithTimeout(imgUrl, { mode: 'cors' }, 60000);
+        if (res.ok) {
+          const blob = await res.blob();
+          const dataUrl = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob); });
+          const rawBase64 = String(dataUrl).split(',')[1] || '';
+          if (rawBase64) return { isSvg: false, rawBase64, mimeType: blob.type || 'image/jpeg', dataUrl };
+        }
+      } catch (_) {}
+      return { isSvg: false, rawBase64: '', mimeType: 'image/jpeg', dataUrl: imgUrl, externalUrl: imgUrl };
+    }
+
+    async function handleOocArtPrompt(promptText, mode = 'raster') {
+      const cfg = getConfig(), artMode = mode === true ? 'svg' : (mode === false ? 'raster' : (mode || 'raster'));
+      await beginBusyState(artMode === 'svg' ? 'Drawing Fast SVG Art...' : artMode === 'free_raster' ? 'Painting Free AI Scene...' : 'Generating 512px Art...', artMode === 'raster' ? 'gemini-3.1-flash-image' : 'Using recent scene context');
+      try {
+        if (artMode === 'svg') {
+          const svgText = await generateFreeSvgArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`;
+          state.oocArtDrafts[draftId] = { isSvg: true, svgText, mimeType: 'image/svg+xml' };
+          pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return;
+        }
+        if (artMode === 'free_raster') {
+          const draft = await generateFreeRasterArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`;
+          state.oocArtDrafts[draftId] = draft;
+          pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return;
+        }
+        if (!cfg.geminiKey) { const draft = await generateFreeRasterArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = draft; pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
+        const sceneSnippet = getRecentSceneSnippetForArt();
+        const parts = [{ text: `Dark fantasy tabletop RPG illustration (no text). Scene: ${promptText}. Location: ${document.getElementById('scene-location')?.textContent || 'Dungeon'}.${sceneSnippet ? ` Context: ${sceneSnippet.slice(0, 350)}` : ''}` }];
         const firstName = String(state.characterName || '').split(/\s+/)[0].toLowerCase();
         if (firstName && promptText.toLowerCase().includes(firstName) && state.activePortraitAsset?.sha) {
           try { let refB64 = state.assetCache[state.activePortraitAsset.sha]; if (!refB64 && cfg.ghToken) { refB64 = await ghGetBlobBase64(cfg, state.activePortraitAsset.sha); state.assetCache[state.activePortraitAsset.sha] = refB64; } if (refB64) parts.push({ inlineData: { mimeType: getMimeTypeFromPath(state.activePortraitAsset.path), data: refB64 } }); } catch (_) {}
         }
         const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '16:9', imageSize: '512' } } }) }, 50000);
-        if (!res.ok) { const errMsg = parseGeminiError(res.status, await res.text(), 'gemini-3.1-flash-image'); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Image generation failed (${errMsg}). Tap below for a free SVG illustration!`, offerFreeSvg: /403|429|400|billing|free\s*tier|quota|not\s*supported|not\s*found/i.test(errMsg) }, true); return; }
+        if (!res.ok) { const errMsg = parseGeminiError(res.status, await res.text(), 'gemini-3.1-flash-image'); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Google raster image requires billing (${errMsg}). Tap either free option below!`, offerFreeSvg: true }, true); return; }
         const data = await res.json(), imgPart = (data.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
-        if (!imgPart) { pushStoryEntry({ type: 'ooc', question: promptText, answer: 'No raster image returned.', offerFreeSvg: true }, true); return; }
+        if (!imgPart) { pushStoryEntry({ type: 'ooc', question: promptText, answer: 'No raster image returned. Try one of the free options below:', offerFreeSvg: true }, true); return; }
         const mimeType = imgPart.inlineData.mimeType || 'image/png', rawBase64 = imgPart.inlineData.data, draftId = `art_${Date.now().toString(36)}`;
         state.oocArtDrafts[draftId] = { isSvg: false, rawBase64, mimeType, dataUrl: `data:${mimeType};base64,${rawBase64}` };
         pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true);
@@ -4867,7 +4964,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (e.target.closest('.rewrite-dm-btn')) { rewriteLastDmTurn(); return; }
       const sceneArtBtn = e.target.closest('.scene-art-btn'); if (sceneArtBtn) { const imgItem = (state.repoImageFiles || []).find((f) => f.path.toLowerCase() === String(sceneArtBtn.dataset.sceneArt || '').toLowerCase()); if (imgItem) openAssetModal(imgItem); return; }
       const presetBtn = e.target.closest('.ooc-art-preset'); if (presetBtn) { const inp = presetBtn.closest('article')?.querySelector('.ooc-art-path-input'); if (inp) inp.value = presetBtn.dataset.fillPath || ''; return; }
-      const svgBtn = e.target.closest('.ooc-svg-fallback-btn'); if (svgBtn && state.turnPhase === 'IDLE') { handleOocArtPrompt(svgBtn.dataset.svgPrompt || 'Dungeon scene', true); return; }
+      const svgBtn = e.target.closest('.ooc-svg-fallback-btn'); if (svgBtn && state.turnPhase === 'IDLE') { handleOocArtPrompt(svgBtn.dataset.svgPrompt || 'Dungeon scene', svgBtn.dataset.artMode || 'svg'); return; }
       const discardBtn = e.target.closest('.ooc-art-discard-btn'); if (discardBtn) { const did = discardBtn.dataset.draftId; delete state.oocArtDrafts[did]; state.storyEntries = state.storyEntries.filter((x) => !(x.type === 'ooc_art' && x.draftId === did)); saveCampaignMemory(); renderStoryLogFromState(); return; }
       const saveArtBtn = e.target.closest('.ooc-art-save-btn');
       if (saveArtBtn) {
@@ -5272,6 +5369,16 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     };
     document.getElementById('btn-quick-undo')?.addEventListener('click', performUndoTurn);
     document.getElementById('btn-undo-last-turn')?.addEventListener('click', performUndoTurn);
+    document.getElementById('btn-ooc-undo')?.addEventListener('click', async () => { await performUndoTurn(); setOocMode(false); });
+    document.getElementById('btn-ooc-save-cp')?.addEventListener('click', () => { const cp = saveSectionCheckpoint(); appendSystemMessage(`Saved section checkpoint: ${cp.label}`, 'success'); });
+    document.getElementById('btn-ooc-load-cp')?.addEventListener('click', async () => {
+      const id = document.getElementById('ooc-cp-select')?.value, cp = (state.checkpoints || []).find((x) => x.id === id);
+      if (cp) { await restoreFromSnapshot(cp, cp.label); setOocMode(false); }
+    });
+    document.getElementById('btn-ooc-retry')?.addEventListener('click', async () => {
+      if (state.lastFailedRequest) { const req = state.lastFailedRequest; state.lastFailedRequest = null; setOocMode(false); state.rollQueueState = { actionText: req.actionText, setupNarration: '', requests: [], currentIndex: 0, results: Array.isArray(req.allQueueResults) ? req.allQueueResults : [] }; await resolveQueuedRollsOutcome(state.rollQueueState, req.rollObj || null); return; }
+      if (state.lastDmRenderContext) { setOocMode(false); await rewriteLastDmTurn(); }
+    });
     document.getElementById('btn-clear-log')?.addEventListener('click', () => { renderCheckpointsUI(); clearModal?.classList.remove('hidden'); });
     document.getElementById('btn-cancel-clear')?.addEventListener('click', () => clearModal?.classList.add('hidden'));
     document.getElementById('btn-modal-bookmark-section')?.addEventListener('click', () => { const cp = saveSectionCheckpoint(); appendSystemMessage(`Saved section checkpoint: ${cp.label}`, 'success'); });
