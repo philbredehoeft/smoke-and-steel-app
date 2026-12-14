@@ -55,58 +55,51 @@
     <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-2 sm:p-4 overflow-hidden relative">
       <!-- STORY PANEL (Always active on mobile & desktop) -->
       <section id="view-story" class="lg:col-span-6 h-full min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden">
-        <div class="shrink-0 px-3.5 sm:px-4 py-2.5 border-b border-stone-800/80 space-y-1.5">
+        <div class="shrink-0 px-3 py-1.5 border-b border-stone-800/80 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <p class="text-[10px] uppercase tracking-widest text-amber-400/90 font-semibold">Current Scene</p>
-              <h2 id="scene-location" class="font-display text-sm sm:text-base text-stone-100 truncate">Opening Scene</h2>
-            </div>
+            <h2 id="scene-location" class="font-display text-sm text-amber-100 truncate min-w-0">Opening Scene</h2>
             <div class="flex items-center gap-1.5 shrink-0">
               <span id="connection-badge" class="hidden">Local Mode</span>
-              <button id="btn-quick-undo" type="button" title="Undo last turn" class="hidden text-[11px] px-2 py-1 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition">Undo</button>
-              <button id="btn-clear-log" type="button" title="Undo, Checkpoints, Clear or Restart" class="text-[11px] px-2.5 py-1 rounded-full bg-surfaceAlt hover:bg-stone-700 text-stone-300 border border-stone-700 transition">Rewind / Clear</button>
+              <button id="btn-quick-undo" type="button" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition">Undo</button>
+              <button id="btn-clear-log" type="button" class="text-[10px] px-2 py-0.5 rounded-full bg-surfaceAlt hover:bg-stone-700 text-stone-300 border border-stone-700 transition">Rewind / Clear</button>
             </div>
           </div>
-          <p id="scene-description" class="hidden font-serif italic text-xs text-stone-300/85 leading-snug"></p>
-          <!-- Live Hero Status Strip -->
-          <div id="story-status-strip" class="flex flex-wrap items-center gap-1.5 pt-0.5 text-[11px]">
-            <button type="button" data-open-drawer="character" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
-              <span class="text-stone-400">HP</span>
-              <span id="strip-hp" class="text-emerald-400">--/--</span>
+          <div id="story-status-strip" class="flex flex-wrap items-center gap-1.5 text-[11px]">
+            <button type="button" data-open-drawer="character" class="flex-1 min-w-[76px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
+              <span class="text-stone-400">HP</span><span id="strip-hp" class="text-emerald-400">--/--</span>
             </button>
-            <button type="button" data-open-drawer="character" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
-              <span class="text-stone-400">AC</span>
-              <span id="strip-ac" class="text-stone-100">--</span>
+            <button type="button" data-open-drawer="character" class="flex-1 min-w-[76px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
+              <span class="text-stone-400">AC</span><span id="strip-ac" class="text-stone-100">--</span>
             </button>
-            <span id="strip-conc" class="hidden px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-200 font-medium"></span>
+            <span id="strip-conc" class="hidden flex-1 min-w-[90px] text-center truncate px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-200 font-medium"></span>
             <div id="strip-conditions" class="contents"></div>
           </div>
         </div>
 
-        <div id="initiative-window" class="hidden shrink-0 bg-amber-950/25 border-b border-amber-500/35 text-xs">
-          <button id="btn-toggle-initiative" type="button" aria-expanded="true" class="w-full px-3.5 py-2 flex items-center justify-between gap-2 text-left hover:bg-amber-500/10 transition">
-            <div class="flex items-center gap-2 min-w-0">
-              <span class="text-[10px] uppercase tracking-widest font-bold text-amber-300">&#9876; Initiative Order</span>
-              <span id="initiative-round-label" class="text-[10px] uppercase tracking-wider px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 font-semibold">Round 1</span>
+        <div id="initiative-window" class="hidden shrink-0 bg-amber-950/25 border-b border-amber-500/35 text-[11px]">
+          <button id="btn-toggle-initiative" type="button" aria-expanded="true" class="w-full px-3 py-1 flex items-center justify-between gap-2 text-left hover:bg-amber-500/10 transition">
+            <div class="flex items-center gap-1.5 min-w-0">
+              <span class="text-[10px] uppercase tracking-wider font-bold text-amber-300">&#9876; Initiative</span>
+              <span id="initiative-round-label" class="text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 font-semibold">Round 1</span>
             </div>
             <span id="initiative-chevron" class="text-[10px] text-amber-300 font-semibold shrink-0">Hide ▲</span>
           </button>
-          <div id="initiative-body" class="px-3.5 pb-2.5 space-y-2 max-h-48 overflow-y-auto">
-            <div id="initiative-economy-bar" class="flex flex-wrap items-center justify-between gap-1.5 pb-1.5 border-b border-amber-500/20 text-[11px]">
-              <div class="flex flex-wrap items-center gap-1.5">
-                <span id="econ-action-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">Action 1/1</span>
-                <span id="econ-bonus-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">Bonus 1/1</span>
-                <span id="econ-reaction-pill" class="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">React 1/1</span>
-                <span id="econ-ac-pill" class="hidden px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 font-bold">AC +5 (Shield)</span>
+          <div id="initiative-body" class="px-3 pb-1.5 space-y-1 max-h-36 overflow-y-auto">
+            <div id="initiative-economy-bar" class="flex flex-wrap items-center justify-between gap-1 pb-1 border-b border-amber-500/20 text-[10px]">
+              <div class="flex flex-wrap items-center gap-1">
+                <span id="econ-action-pill" class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">A1</span>
+                <span id="econ-bonus-pill" class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">B1</span>
+                <span id="econ-reaction-pill" class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold">R1</span>
+                <span id="econ-ac-pill" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 font-bold">AC +5</span>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button id="btn-action-surge" type="button" class="hidden px-2 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-semibold transition">Action Surge</button>
-                <button id="btn-end-combat-turn" type="button" class="px-2.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">End Turn →</button>
+              <div class="flex items-center gap-1">
+                <button id="btn-action-surge" type="button" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-semibold transition">Surge</button>
+                <button id="btn-end-combat-turn" type="button" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">End Turn →</button>
               </div>
             </div>
-            <ol id="initiative-list" class="space-y-1"></ol>
-            <div id="initiative-defeated-row" class="hidden text-[11px] text-stone-500 pt-0.5"></div>
-            <div id="initiative-enemy-intents" class="flex flex-wrap items-center gap-1.5 text-[11px]"></div>
+            <ol id="initiative-list" class="space-y-0.5"></ol>
+            <div id="initiative-defeated-row" class="hidden text-[10px] text-stone-500 pt-0.5"></div>
+            <div id="initiative-enemy-intents" class="flex flex-wrap items-center gap-1 text-[10px]"></div>
           </div>
         </div>
 
@@ -135,17 +128,6 @@
           <div id="pending-roll-pill" class="hidden items-center justify-between px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-500/40 text-xs text-amber-200">
             <span id="pending-roll-text"></span>
             <button id="btn-clear-roll" type="button" class="text-amber-300 hover:text-white ml-2">Clear</button>
-          </div>
-
-          <div id="prepared-moves-wrap" class="hidden space-y-1">
-            <div class="flex items-center justify-between gap-2 text-[11px]">
-              <button id="btn-toggle-moves" type="button" class="flex items-center gap-1.5 text-amber-300/95 hover:text-amber-200 font-semibold">
-                <span>&#9889; Setups &amp; Moves</span>
-                <span id="prepared-moves-chev" class="text-[10px] text-stone-400">Hide &#9652;</span>
-              </button>
-              <button id="btn-moves-mix-toggle" type="button" title="Switch between firing a move immediately or adding it to the input box to combine moves" class="px-2 py-0.5 rounded-md bg-surfaceAlt border border-stone-700 text-stone-300 text-[10px] font-semibold transition">Tap: Do</button>
-            </div>
-            <div id="prepared-moves-tray" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5"></div>
           </div>
 
           <div class="flex items-center gap-1.5 sm:gap-2">
@@ -1512,8 +1494,9 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
       roundEl.textContent = currentTurnRaw ? `Round ${roundNum} · ${currentTurnRaw}` : `Round ${roundNum}`;
       const econ = state.combatState?.economy || {}, remActions = Number.isFinite(Number(econ.actionsRemaining)) ? Math.max(0, Number(econ.actionsRemaining)) : (econ.actionUsed ? 0 : 1);
       const actPill = document.getElementById('econ-action-pill'), bonPill = document.getElementById('econ-bonus-pill'), reactPill = document.getElementById('econ-reaction-pill'), acPill = document.getElementById('econ-ac-pill'), surgeBtn = document.getElementById('btn-action-surge');
-      if (actPill) { actPill.textContent = `Action ${remActions}/1`; actPill.className = remActions > 1 ? 'px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-sky-200 font-bold' : (remActions === 1 ? 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold' : 'px-2 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through'); }
-      if (bonPill) { bonPill.textContent = econ.bonusActionUsed ? 'Bonus 0/1' : 'Bonus 1/1'; bonPill.className = econ.bonusActionUsed ? 'px-2 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
+      if (actPill) { actPill.textContent = `A${remActions}`; actPill.title = `Action ${remActions}/1`; actPill.className = remActions > 1 ? 'px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-sky-200 font-bold' : (remActions === 1 ? 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold' : 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through'); }
+      if (bonPill) { bonPill.textContent = econ.bonusActionUsed ? 'B0' : 'B1'; bonPill.title = econ.bonusActionUsed ? 'Bonus 0/1' : 'Bonus 1/1'; bonPill.className = econ.bonusActionUsed ? 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
+      if (reactPill) { reactPill.textContent = econ.reactionUsed ? 'R0' : 'R1'; reactPill.title = econ.reactionUsed ? 'Reaction 0/1' : 'Reaction 1/1'; reactPill.className = econ.reactionUsed ? 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
       if (reactPill) { reactPill.textContent = econ.reactionUsed ? 'React 0/1' : 'React 1/1'; reactPill.className = econ.reactionUsed ? 'px-2 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
       if (acPill) { const tempAc = Number(econ.tempAcBonus) || 0; if (tempAc > 0) { acPill.textContent = `AC ${getEffectiveAc()} (${econ.tempAcSource || 'Shield'} +${tempAc})`; acPill.classList.remove('hidden'); } else acPill.classList.add('hidden'); }
       if (surgeBtn) { const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name)); surgeBtn.classList.toggle('hidden', !Boolean(surgeRes && (Number(surgeRes.cur) || 0) > 0 && !econ.actionSurgeUsed)); }
@@ -1542,7 +1525,7 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
         const badgeClass = isDefeated ? 'bg-stone-900/60 border-stone-800 text-stone-500' : (item.isPlayer ? 'bg-amber-500/20 border-amber-400/60 text-amber-200' : 'bg-rose-500/15 border-rose-500/40 text-rose-200');
         const activeRing = isCurrent && !isDefeated ? 'ring-1 ring-amber-300/80 bg-amber-500/15' : (isDefeated ? 'bg-black/15 opacity-55' : 'bg-black/25');
         const nameClass = isDefeated ? 'line-through text-stone-500' : (hasActed ? 'text-stone-300' : 'text-stone-100');
-        activeRows.push(`<li class="flex items-center justify-between gap-2 px-2.5 py-1 rounded-lg border border-stone-800/90 ${activeRing}"><div class="flex items-center gap-2 min-w-0"><span class="text-[10px] font-bold text-stone-500 w-4">${idx + 1}.</span><span class="font-medium truncate ${nameClass}">${isCurrent && !isDefeated ? '► ' : (hasActed && !isDefeated ? '✓ ' : '')}${escapeHtml(item.name)}</span></div><div class="flex items-center gap-2 shrink-0">${statusHtml}<span class="px-2 py-0.5 rounded border text-[11px] font-bold ${badgeClass}">Init ${item.initiative}</span></div></li>`);
+        activeRows.push(`<li class="flex items-center justify-between gap-1.5 px-2 py-0.5 rounded-md border border-stone-800/90 text-[11px] leading-tight ${activeRing}"><div class="flex items-center gap-1.5 min-w-0"><span class="text-[9px] font-bold text-stone-500 w-3">${idx + 1}.</span><span class="font-medium truncate ${nameClass}">${isCurrent && !isDefeated ? '► ' : (hasActed && !isDefeated ? '✓ ' : '')}${escapeHtml(item.name)}</span></div><div class="flex items-center gap-1.5 shrink-0">${statusHtml}<span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${badgeClass}">${item.initiative}</span></div></li>`);
       });
       listEl.innerHTML = activeRows.join('');
       if (defRow) { if (defeatedNames.length > 0) { defRow.textContent = `Out of combat: ${defeatedNames.join(', ')}`; defRow.classList.remove('hidden'); } else { defRow.textContent = ''; defRow.classList.add('hidden'); } }
@@ -3729,7 +3712,7 @@ RULES:
       else { resWrap.classList.add('hidden'); resBox.innerHTML = ''; }
       const invBox = document.getElementById('inventory-box');
       if (invBox) {
-        if (Array.isArray(parsed.inventory) && parsed.inventory.length > 0) invBox.innerHTML = parsed.inventory.map((it, idx) => `<div class="px-2.5 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex items-center justify-between gap-2 text-xs"><span class="truncate text-stone-200 font-medium">${escapeHtml(it.name)}</span><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-inv-idx="${idx}" data-inv-delta="-1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button><span class="${it.count <= 0 ? 'text-rose-300' : 'text-emerald-300'} font-semibold min-w-[24px] text-center">x${it.count}</span><button type="button" data-inv-idx="${idx}" data-inv-delta="1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button></div></div>`).join('');
+        if (Array.isArray(parsed.inventory) && parsed.inventory.length > 0) invBox.innerHTML = parsed.inventory.map((it, idx) => `<div class="px-2.5 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex items-center justify-between gap-2 text-xs"><button type="button" data-inv-use="${escapeHtml(it.name)}" title="Tap to add to message bar" class="inv-use-btn text-left truncate text-stone-200 hover:text-amber-200 font-medium flex-1">${escapeHtml(it.name)}</button><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-inv-idx="${idx}" data-inv-delta="-1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button><span class="${it.count <= 0 ? 'text-rose-300' : 'text-emerald-300'} font-semibold min-w-[24px] text-center">x${it.count}</span><button type="button" data-inv-idx="${idx}" data-inv-delta="1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button></div></div>`).join('');
         else invBox.innerHTML = '<p class="text-[11px] text-stone-400">No items tracked yet.</p>';
       }
       document.getElementById('skills-grid').innerHTML = parsed.skills.map((sk) => `<button type="button" data-skill="${escapeHtml(sk.name)}" data-mod="${sk.mod}" class="skill-btn min-h-[40px] px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(sk.name)}</span><span class="text-amber-400 shrink-0">${sk.mod >= 0 ? `+${sk.mod}` : sk.mod}</span></button>`).join('');
@@ -3817,7 +3800,15 @@ RULES:
     document.getElementById('btn-xp-minus')?.addEventListener('click', () => adjustCharacterXp(-25));
     document.getElementById('btn-xp-plus')?.addEventListener('click', () => adjustCharacterXp(25));
     document.getElementById('resources-box').addEventListener('click', (e) => { const btn = e.target.closest('.res-adj-btn'); if (!btn) return; const res = state.parsedChar.resources?.[Number(btn.dataset.resIdx)]; if (!res) return; const nextCur = Math.max(0, Math.min(res.max, res.cur + Number(btn.dataset.resDelta))); if (nextCur === res.cur) return; res.cur = nextCur; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, nextCur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
-    document.getElementById('inventory-box').addEventListener('click', (e) => { const btn = e.target.closest('.inv-adj-btn'); if (!btn) return; const it = state.parsedChar.inventory?.[Number(btn.dataset.invIdx)]; if (!it) return; const nextCnt = Math.max(0, Math.min(99, it.count + Number(btn.dataset.invDelta))); if (nextCnt === it.count) return; it.count = nextCnt; if (state.files.character.content) state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, it.name, nextCnt); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
+    document.getElementById('inventory-box').addEventListener('click', (e) => {
+      const useBtn = e.target.closest('.inv-use-btn');
+      if (useBtn) {
+        const itemName = useBtn.dataset.invUse || '', inp = document.getElementById('action-input');
+        if (inp && itemName) { const cur = inp.value.trim(); inp.value = cur ? `${cur}, using ${itemName}` : `Use ${itemName}`; }
+        setOpenDrawer(null); inp?.focus(); return;
+      }
+      const btn = e.target.closest('.inv-adj-btn'); if (!btn) return; const it = state.parsedChar.inventory?.[Number(btn.dataset.invIdx)]; if (!it) return; const nextCnt = Math.max(0, Math.min(99, it.count + Number(btn.dataset.invDelta))); if (nextCnt === it.count) return; it.count = nextCnt; if (state.files.character.content) state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, it.name, nextCnt); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
+    });
     document.getElementById('btn-drop-concentration').addEventListener('click', () => dropConcentration(`Dropped concentration on ${state.concentrationSpell}.`));
     document.getElementById('btn-reset-death-saves').addEventListener('click', () => { state.deathSaves = { successes: 0, failures: 0 }; renderDeathSavesUI(); saveCampaignMemory(); });
     document.getElementById('death-saves-wrap').addEventListener('click', (e) => { const btn = e.target.closest('.ds-adj-btn'); if (!btn) return; const kind = btn.dataset.dsType, delta = Number(btn.dataset.dsDelta) || 0; if (kind !== 'successes' && kind !== 'failures') return; state.deathSaves = state.deathSaves || { successes: 0, failures: 0 }; state.deathSaves[kind] = Math.max(0, Math.min(3, (Number(state.deathSaves[kind]) || 0) + delta)); renderDeathSavesUI(); saveCampaignMemory(); });
