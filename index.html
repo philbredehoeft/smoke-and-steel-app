@@ -396,16 +396,16 @@
     </main>
   </div>
 
-  <!-- THINKING OVERLAY MODAL -->
-  <div id="thinking-overlay" style="display: none;" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm items-center justify-center p-4">
-    <div class="w-full max-w-xs rounded-2xl bg-surface border border-amber-500/40 p-6 text-center space-y-4 shadow-2xl">
-      <div class="mx-auto h-16 w-16 rounded-2xl bg-amber-500/15 border border-amber-500/50 flex items-center justify-center animate-ember"><span class="font-display text-2xl text-amber-300">&#9876;</span></div>
-      <div>
-        <p class="text-[11px] uppercase tracking-widest text-amber-400 font-semibold">Turn In Progress</p>
-        <h3 id="thinking-title" class="font-display text-base text-stone-100 mt-1">Consulting the Dungeon Master...</h3>
-        <p id="thinking-sub" class="text-xs text-stone-400 mt-1">Keeping screen awake during turn</p>
+  <!-- NON-BLOCKING THINKING PILL -->
+  <div id="thinking-overlay" style="display: none;" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-full max-w-xs px-3 pointer-events-none justify-center">
+    <div class="w-full rounded-2xl bg-surface/95 backdrop-blur border border-amber-500/60 px-3.5 py-2.5 flex items-center gap-3 shadow-2xl">
+      <div class="h-9 w-9 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/50 flex items-center justify-center animate-ember"><span class="font-display text-base text-amber-300">&#9876;</span></div>
+      <div class="min-w-0 text-left">
+        <h3 id="thinking-title" class="font-display text-xs text-amber-200 truncate">Consulting the Dungeon Master...</h3>
+        <p id="thinking-sub" class="text-[11px] text-stone-300 truncate">You can browse Sheet, Quest &amp; Story</p>
       </div>
     </div>
+  </div>
   </div>
 
   <!-- SHIELD REACTION INTERRUPT MODAL -->
@@ -926,22 +926,21 @@
     });
 
     /* ================= BUSY / WAKE LOCK / TURN LOCK ================= */
-    const thinkingOverlay = document.getElementById('thinking-overlay'), thinkingTitle = document.getElementById('thinking-title'), thinkingSub = document.getElementById('thinking-sub');
+const thinkingOverlay = document.getElementById('thinking-overlay'), thinkingTitle = document.getElementById('thinking-title'), thinkingSub = document.getElementById('thinking-sub');
     async function acquireWakeLock() { if ('wakeLock' in navigator) try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {} }
     async function releaseWakeLock() { if (state.wakeLock) { try { await state.wakeLock.release(); } catch (_) {} state.wakeLock = null; } }
-    async function beginBusyState(title, sub = 'Keeping screen awake during turn') { thinkingTitle.textContent = title; thinkingSub.textContent = sub; thinkingOverlay.style.display = 'flex'; await acquireWakeLock(); }
+    async function beginBusyState(title, sub = 'Browse Sheet, Quest & Story freely') { state.isBusy = true; thinkingTitle.textContent = title; thinkingSub.textContent = sub; thinkingOverlay.style.display = 'flex'; syncTurnPhaseUI(); await acquireWakeLock(); }
     function updateBusyState(title, sub) { if (title) thinkingTitle.textContent = title; if (sub) thinkingSub.textContent = sub; }
-    async function endBusyState() { thinkingOverlay.style.display = 'none'; await releaseWakeLock(); }
+    async function endBusyState() { state.isBusy = false; thinkingOverlay.style.display = 'none'; syncTurnPhaseUI(); await releaseWakeLock(); }
 
     function syncTurnPhaseUI() {
       const isAwaiting = state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState && Array.isArray(state.rollQueueState.requests);
-      const isBusy = state.turnPhase === 'EVALUATING_OPTION' || state.turnPhase === 'RESOLVING_OUTCOME', locked = isAwaiting || isBusy;
+      const isBusy = Boolean(state.isBusy) || state.turnPhase === 'EVALUATING_OPTION' || state.turnPhase === 'RESOLVING_OUTCOME', locked = isAwaiting || isBusy;
       const input = document.getElementById('action-input'), sendBtn = document.getElementById('btn-send-turn'), endTurnBtn = document.getElementById('btn-end-combat-turn'), banner = document.getElementById('awaiting-rolls-banner'), titleEl = document.getElementById('awaiting-rolls-title'), stakesEl = document.getElementById('awaiting-rolls-stakes');
-      if (input) input.disabled = locked;
-      if (sendBtn) sendBtn.disabled = locked;
-      if (endTurnBtn) endTurnBtn.disabled = locked;
-      document.querySelectorAll('.suggested-rolls-box button, #prepared-moves-tray button, #char-prepared-moves-box button').forEach((btn) => { btn.disabled = locked; btn.classList.toggle('opacity-45', locked); btn.classList.toggle('pointer-events-none', locked); });
-      if (banner) {
+      if (input) input.disabled = locked; if (sendBtn) sendBtn.disabled = locked; if (endTurnBtn) endTurnBtn.disabled = locked;
+      const clearBtn = document.getElementById('btn-clear-log'), charSel = document.getElementById('char-switcher');
+      if (clearBtn) clearBtn.disabled = isBusy; if (charSel) charSel.disabled = isBusy;
+      document.querySelectorAll('.suggested-rolls-box button, #prepared-moves-tray button, #char-prepared-moves-box button, #skills-grid button, #saves-grid button').forEach((btn) => { btn.disabled = locked; btn.classList.toggle('opacity-45', locked); btn.classList.toggle('pointer-events-none', locked); });      if (banner) {
         if (isAwaiting) {
           const idx = state.rollQueueState.currentIndex || 0, total = state.rollQueueState.requests.length, curReq = state.rollQueueState.requests[idx] || state.rollQueueState.requests[0];
           if (titleEl) titleEl.textContent = `Awaiting Roll ${idx + 1}/${total}: ${curReq?.label || 'Check'} (${curReq?.formula || '1d20'})`;
