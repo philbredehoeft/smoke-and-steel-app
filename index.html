@@ -1443,7 +1443,11 @@ RULES FOR WHEN & HOW TO ROLL (2024 D&D 5e RULES):
           if (!res.ok) throw new Error(parseGeminiError(res.status, await res.text(), activeModel));
           const data = await res.json(), evalRes = JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
           return normalizeStep2(evalRes);
-        } catch (err) { failures.push(`${activeModel}: ${err.message}`); }
+        } catch (err) {
+          const isNetErr = err.name === 'TypeError' || /failed\s+to\s+fetch|load\s+failed|network/i.test(err.message || '');
+          failures.push(`${activeModel}: ${err.message}`);
+          if (isNetErr) await sleep(1200);
+        }
       }
       if (cfg.openrouterKey) {
         try {
@@ -4620,8 +4624,9 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
             const data = await res.json(), rawJsonText = data.candidates?.[0]?.content?.parts?.[0]?.text; if (!rawJsonText) throw new Error('Gemini returned empty response.');
             const parsed = JSON.parse(rawJsonText); return { parsed, rawJsonText, modelUsed: activeModel, compactUserTurn, compactModelTurn: buildCompactHistoryModel(parsed) };
           } catch (err) {
+            const isNetErr = err.name === 'TypeError' || /failed\s+to\s+fetch|load\s+failed|network/i.test(err.message || '');
             if (err.name === 'AbortError') { failures.push(`${activeModel}: timed out`); break; }
-            if (/503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(900); continue; } break; }
+            if (isNetErr || /503|429|UNAVAILABLE|overloaded|high demand/i.test(err.message)) { failures.push(err.message); if (attempt === 0) { await sleep(isNetErr ? 1400 : 900); continue; } break; }
             throw err;
           }
         }
@@ -4825,37 +4830,41 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       return rollObj ? formatRollBadge(rollObj) : '';
     }
 
-    async function resolveQueuedRollsOutcome(queueState, finalRollObj = null) {
+    async function resolveQueuedRollsOutcome(queueState, finalRollObj = null, cachedState = null) {
       if (!queueState) return;
       const cfg = getConfig(), actionText = queueState.actionText || 'Act on the roll.', setupBeat = String(queueState.setupNarration || '').trim(), allResults = Array.isArray(queueState.results) ? [...queueState.results] : [];
       const primaryRoll = finalRollObj || (allResults[allResults.length - 1]?.roll) || null, badge = buildTurnRollSummary(primaryRoll, allResults);
-      pushUndoSnapshot(actionText.slice(0, 42));
-      // Update Hidden condition from Stealth or Attack outcomes
-      allResults.forEach((qr) => {
-        const lbl = String(qr?.roll?.label || '');
-        if (/\bstealth\b/i.test(lbl) && qr.passed !== false) addActiveCondition('Hidden');
-        else if ((qr.purpose === 'attack' || qr?.roll?.isAttack || qr?.roll?.chainedAttack) && hasHiddenCondition()) removeActiveCondition('Hidden');
-      });
-      state.rollQueueState = null; state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI();
-      pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: actionText, rollBadge: badge });
-      recordTextActionEconomy(actionText);
-      if (allResults.length > 0) allResults.forEach((qr) => { if (qr?.roll) recordPlayerRollOutcome(qr.roll); });
-      else if (primaryRoll) recordPlayerRollOutcome(primaryRoll);
-      const prevHpBeforeTurn = state.parsedChar?.hp ?? null;
-      let engineMeta = { engineLog: [], engineRollLines: [], enginePlayerHpDelta: 0, engineKillXp: 0, potionAutoDeducted: false, usedSpellSlot: false, displayRound: 0, combatEndedNow: false, wasInCombat: Boolean(state.combatState?.active) };
+      const isRetry = Boolean(cachedState);
+      if (!isRetry) {
+        pushUndoSnapshot(actionText.slice(0, 42));
+        allResults.forEach((qr) => {
+          const lbl = String(qr?.roll?.label || '');
+          if (/\bstealth\b/i.test(lbl) && qr.passed !== false) addActiveCondition('Hidden');
+          else if ((qr.purpose === 'attack' || qr?.roll?.isAttack || qr?.roll?.chainedAttack) && hasHiddenCondition()) removeActiveCondition('Hidden');
+        });
+        state.rollQueueState = null; state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI();
+        pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: actionText, rollBadge: badge });
+        recordTextActionEconomy(actionText);
+        if (allResults.length > 0) allResults.forEach((qr) => { if (qr?.roll) recordPlayerRollOutcome(qr.roll); });
+        else if (primaryRoll) recordPlayerRollOutcome(primaryRoll);
+      } else {
+        state.rollQueueState = null; state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI();
+      }
+      const prevHpBeforeTurn = isRetry ? cachedState.prevHpBeforeTurn : (state.parsedChar?.hp ?? null);
+      let engineMeta = isRetry ? cachedState.engineMeta : { engineLog: [], engineRollLines: [], enginePlayerHpDelta: 0, engineKillXp: 0, potionAutoDeducted: false, usedSpellSlot: false, displayRound: 0, combatEndedNow: false, wasInCombat: Boolean(state.combatState?.active) };
       if (!cfg.geminiKey && !cfg.openrouterKey) {
-        const slotLogs = applyPlayerSpellSlotsAndReaction(actionText);
-        if (primaryRoll || state.combatState?.active) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
-        if (slotLogs.length > 0) engineMeta.usedSpellSlot = true;
+        if (!isRetry) {
+          const slotLogs = applyPlayerSpellSlotsAndReaction(actionText);
+          if (primaryRoll || state.combatState?.active) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
+          if (slotLogs.length > 0) engineMeta.usedSpellSlot = true;
+        }
         state.turnPhase = 'IDLE'; syncTurnPhaseUI(); renderStatusStripUI();
         appendSystemMessage('Roll recorded locally. Add a Gemini or OpenRouter key in Settings for DM replies.', 'info'); return;
       }
-      await beginBusyState('Resolving Outcome...', `Consulting ${cfg.geminiModel}`);
+      await beginBusyState(isRetry ? 'Retrying DM Turn...' : 'Resolving Outcome...', `Consulting ${cfg.geminiModel}`);
+      let alreadyInActiveCombat = isRetry ? cachedState.alreadyInActiveCombat : Boolean(state.combatState?.active), preDmRollLines = isRetry ? cachedState.preDmRollLines : [];
       try {
         await ensureEnemyCardsLoaded(cfg);
-        const slotLogs = applyPlayerSpellSlotsAndReaction(actionText), alreadyInActiveCombat = Boolean(state.combatState?.active), isInitTurnNow = Boolean(primaryRoll && /\binitiative\b/i.test(String(primaryRoll.label || '')));
-        if ((alreadyInActiveCombat && (!state.combatState?.awaitingInitiative || isInitTurnNow || allResults.some((q) => q.purpose === 'initiative'))) || (!alreadyInActiveCombat && primaryRoll)) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
-        if (slotLogs.length > 0) { engineMeta.usedSpellSlot = true; engineMeta.engineLog = [...slotLogs, ...(engineMeta.engineLog || [])]; engineMeta.engineRollLines = [...slotLogs, ...(engineMeta.engineRollLines || [])]; }
         const buildUnifiedRollLines = (resList = [], engLines = [], autoLines = []) => {
           const out = [...(Array.isArray(engLines) ? engLines : [])], hasEngineCombatOrHeal = Boolean(state.combatState?.active) || out.some((l) => /\b(Damage ->|Damage:|vs AC|Initiative:|healed \+)\b/i.test(l));
           (Array.isArray(resList) ? resList : []).forEach((qr) => {
@@ -4868,7 +4877,12 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
           (Array.isArray(autoLines) ? autoLines : []).forEach((l) => { const clean = String(l || '').trim(); if (clean && !out.includes(clean)) out.push(clean); });
           return out;
         };
-        const preDmRollLines = buildUnifiedRollLines(allResults, engineMeta.engineRollLines || [], []);
+        if (!isRetry) {
+          const slotLogs = applyPlayerSpellSlotsAndReaction(actionText), isInitTurnNow = Boolean(primaryRoll && /\binitiative\b/i.test(String(primaryRoll.label || '')));
+          if ((alreadyInActiveCombat && (!state.combatState?.awaitingInitiative || isInitTurnNow || allResults.some((q) => q.purpose === 'initiative'))) || (!alreadyInActiveCombat && primaryRoll)) engineMeta = await prepareEngineCombatTurn(actionText, primaryRoll, allResults);
+          if (slotLogs.length > 0) { engineMeta.usedSpellSlot = true; engineMeta.engineLog = [...slotLogs, ...(engineMeta.engineLog || [])]; engineMeta.engineRollLines = [...slotLogs, ...(engineMeta.engineRollLines || [])]; }
+          preDmRollLines = buildUnifiedRollLines(allResults, engineMeta.engineRollLines || [], []);
+        }
         const dmResponse = await callGeminiDM(cfg, actionText, primaryRoll, allResults, engineMeta.engineLog, setupBeat, preDmRollLines), dm = dmResponse.parsed || {};
         applyGeminiCombatEvents(dm, primaryRoll, actionText);
         if (!alreadyInActiveCombat && state.combatState?.active && !state.combatState?.awaitingInitiative) {
@@ -4888,15 +4902,17 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.lastFailedRequest = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI();
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound, combinedRollLines };
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
+        await endBusyState();
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
-          if (dirty.size > 0) { updateBusyState('Saving to GitHub...', `Updating ${Array.from(dirty).join(', ')}`); await persistMarkdownToGitHub(cfg, dirty, primaryRoll); }
+          if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, primaryRoll).catch((ghErr) => appendSystemMessage(`GitHub background sync warning: ${ghErr.message}`, 'warn'));
         }
       } catch (err) {
         state.turnPhase = 'IDLE'; syncTurnPhaseUI();
-        state.lastFailedRequest = { actionText, rollObj: primaryRoll, allQueueResults: allResults, prevHpBeforeTurn };
+        state.lastFailedRequest = { isEvalOnly: false, actionText, rollObj: primaryRoll, allQueueResults: allResults, cachedEngine: { engineMeta, preDmRollLines, prevHpBeforeTurn, alreadyInActiveCombat } };
         appendSystemMessage(`${err.message} — Your roll is safe; tap Retry Last Turn below.`, 'error', true);
-      } finally { await endBusyState(); }
+        await endBusyState();
+      }
     }
 
     async function rewriteLastDmTurn() {
@@ -4957,9 +4973,11 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         applyImmediateStateDelta(evalRes.immediateStateDelta, cleanAction);
         state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: [], currentIndex: 0, results: [] };
         await resolveQueuedRollsOutcome(state.rollQueueState, null);
-      } catch (err) { state.turnPhase = 'IDLE'; syncTurnPhaseUI(); await endBusyState(); appendSystemMessage(err.message, 'error'); }
-    }
-
+} catch (err) {
+        state.turnPhase = 'IDLE'; syncTurnPhaseUI(); await endBusyState();
+        state.lastFailedRequest = { isEvalOnly: true, actionText: cleanAction };
+        appendSystemMessage(`${err.message} — Tap Retry below.`, 'error', true);
+      }
     document.getElementById('story-log').addEventListener('click', async (e) => {
       if (e.target.closest('.rewrite-dm-btn')) { rewriteLastDmTurn(); return; }
       const sceneArtBtn = e.target.closest('.scene-art-btn'); if (sceneArtBtn) { const imgItem = (state.repoImageFiles || []).find((f) => f.path.toLowerCase() === String(sceneArtBtn.dataset.sceneArt || '').toLowerCase()); if (imgItem) openAssetModal(imgItem); return; }
@@ -4979,7 +4997,13 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
         return;
       }
-      if (e.target.closest('.retry-turn-btn')) { const req = state.lastFailedRequest; if (!req || state.turnPhase !== 'IDLE') return; state.lastFailedRequest = null; state.rollQueueState = { actionText: req.actionText, setupNarration: '', requests: [], currentIndex: 0, results: Array.isArray(req.allQueueResults) ? req.allQueueResults : [] }; resolveQueuedRollsOutcome(state.rollQueueState, req.rollObj || null); return; }
+      if (e.target.closest('.retry-turn-btn')) {
+        const req = state.lastFailedRequest; if (!req || state.turnPhase !== 'IDLE') return;
+        state.lastFailedRequest = null;
+        if (req.isEvalOnly) { executePlayerActionTurn(req.actionText, null); return; }
+        state.rollQueueState = { actionText: req.actionText, setupNarration: '', requests: [], currentIndex: 0, results: Array.isArray(req.allQueueResults) ? req.allQueueResults : [] };
+        resolveQueuedRollsOutcome(state.rollQueueState, req.rollObj || null, req.cachedEngine || null); return;
+      }
       if (e.target.closest('.begin-scene-btn') && state.turnPhase === 'IDLE') generateOpeningSceneFromDM();
     });
 
