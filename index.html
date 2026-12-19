@@ -549,6 +549,7 @@
         </div>
         <div class="pt-2 border-t border-stone-800 space-y-2">
           <button id="btn-clear-chat-only" type="button" class="w-full py-2.5 px-3 rounded-xl bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-100 font-semibold">Clear Chat Only (Keep GitHub Stats)</button>
+          <button id="btn-archive-and-restart" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-semibold">Archive Run to Saves/ &amp; Restart</button>
           <button id="btn-restart-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 font-semibold">Restart Campaign from Start (Updates GitHub)</button>
           <button id="btn-cancel-clear" type="button" class="w-full py-2.5 px-3 rounded-xl bg-canvas border border-stone-800 text-stone-400 hover:text-stone-200">Cancel</button>
         </div>
@@ -1136,7 +1137,6 @@
       state.lastSceneImagePath = String(snap.lastSceneImagePath || ''); state.turnPhase = 'IDLE'; state.rollQueueState = null; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.logUpdatedAt = Date.now();
       if (snap.files) {
         if (state.files.campaign.path && snap.files.campaign) state.files.campaign.content = snap.files.campaign;
-        if (state.files.story.path && snap.files.story) state.files.story.content = snap.files.story;
         if (state.files.character.path && snap.files.character) state.files.character.content = snap.files.character;
       }
       syncSceneHeaderUI(snap.location || undefined, snap.sceneDesc !== undefined ? snap.sceneDesc : undefined);
@@ -1148,7 +1148,6 @@
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
         const dirty = new Set();
         if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign');
-        if (state.files.story.path && state.files.story.content) dirty.add('story');
         if (state.files.character.path && state.files.character.content) dirty.add('character');
         if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
         if (dirty.size > 0) {
@@ -2302,7 +2301,7 @@ RULES:
 
     function updateMilestonesInMarkdown(updatesList, promoteNextOnComplete = true) {
       const dirtyKeys = []; if (!Array.isArray(updatesList) || updatesList.length === 0) return dirtyKeys;
-      ['campaign', 'story'].forEach((key) => {
+      ['campaign'].forEach((key) => {
         let md = state.files[key]?.content || ''; if (!md) return; let modified = false, completedAny = false; const lines = md.split('\n');
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i], tagM = line.match(/^(\s*(?:[-*]|\d+\.)?\s*)\[(ACTIVE|UPCOMING|COMPLETED|DONE|FAILED|IN PROGRESS)\](\s*.+)/i), chkM = !tagM ? line.match(/^(\s*(?:[-*]|\d+\.)?\s*)\[([ xX])\](\s*.+)/) : null;
@@ -2454,18 +2453,55 @@ RULES:
       return out + '\n';
     }
 
+    async function archiveCurrentRunToGitHub() {
+      const cfg = getConfig();
+      if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings to archive runs.', 'warn'); return ''; }
+      const cDir = cfg.campaignDir || inferCampaignDirFromPaths(cfg), prefix = cDir ? `${cDir}/` : '';
+      const d = new Date(), pad = (n) => String(n).padStart(2, '0');
+      const stamp = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}_${pad(d.getHours())}-${pad(d.getMinutes())}`;
+      const archivePath = `${prefix}Saves/Run_${stamp}.md`;
+      const logEntries = (state.storyEntries || []).filter((e) => e.type === 'player' || e.type === 'dm').map((e) => {
+        if (e.type === 'player') return `### ${e.label || 'Player'}${e.rollBadge ? ` [${e.rollBadge}]` : ''}\n${e.text || ''}\n`;
+        return `### ${e.label || 'Dungeon Master'}${e.roundNum ? ` (Round ${e.roundNum})` : ''}\n${e.narrative || ''}\n`;
+      }).join('\n');
+      const archiveMd = [
+        `# Archived Run — ${cfg.campaignName}`,
+        `- **Archived:** ${d.toISOString()}`,
+        `- **Character:** ${state.characterName || 'Player'} (HP ${state.parsedChar?.hp ?? '?'}/${state.parsedChar?.maxHp ?? '?'}, Gold ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'}, XP ${state.parsedChar?.xp ?? 0})`,
+        `- **Final Location:** ${document.getElementById('scene-location')?.textContent?.trim() || 'Unknown'}`,
+        '',
+        '## Campaign State Snapshot',
+        state.files.campaign.content || '_None_',
+        '',
+        '## Story Log',
+        logEntries || '_No turns recorded._',
+        ''
+      ].join('\n');
+      await beginBusyState('Archiving Run to GitHub...', archivePath, 'story');
+      try {
+        const existingSha = await ghGetFileSha(cfg, archivePath);
+        await ghPutFile(cfg, archivePath, archiveMd, existingSha, `Archive campaign run (${archivePath})`);
+        await endBusyState();
+        return archivePath;
+      } catch (err) {
+        await endBusyState();
+        appendSystemMessage(`Archive failed: ${err.message}`, 'error');
+        return '';
+      }
+    }
+
     async function restartCampaignFromCheckpoint() {
       const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId), charPath = state.files.character.path;
-      if (baseline && (baseline.campaign || baseline.story)) { if (state.files.campaign.path && baseline.campaign) state.files.campaign.content = baseline.campaign; if (state.files.story.path && baseline.story) state.files.story.content = baseline.story; }
-      else { if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign'); if (state.files.story.content) state.files.story.content = cleanFallbackMarkdownReset(state.files.story.content, 'story'); }
+      if (baseline && baseline.campaign) { if (state.files.campaign.path) state.files.campaign.content = baseline.campaign; }
+      else if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
       const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
       if (charPath && savedCharMd) state.files.character.content = savedCharMd; else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
       state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = extractPrimaryWeaponProfile(state.files.character.content || ''); state.companions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
       renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), false); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
-        const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
+        const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.character.path && state.files.character.content) dirty.add('character');
         if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
-        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub', 'story'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Campaign restarted from Start Checkpoint!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
+        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting save files (STORY_ENGINE stays untouched)', 'story'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Campaign restarted from Start Checkpoint! (Core story file untouched)', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
       }
       if (cfg.geminiKey) await generateOpeningSceneFromDM();
     }
@@ -2938,7 +2974,7 @@ RULES:
       if (applyRestAndConditionRules(actionText, dmResult.narrative || '')) dirty.add('character');
       renderCharacterUI(state.parsedChar); if (meta && appliedNotes.length > 0) meta._stateBadges = appliedNotes;
       if (state.files.campaign.path && dmResult.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dmResult.campaign_note.trim()}\n`; dirty.add('campaign'); }
-      if (state.files.story.path && dmResult.story_note) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${dmResult.story_note.trim()}\n`; dirty.add('story'); }
+      if (state.files.campaign.path && dmResult.story_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Arc Note: ${dmResult.story_note.trim()}\n`; dirty.add('campaign'); }
       if (state.files.character.path && dmResult.character_note) { state.files.character.content = `${state.files.character.content.trim()}\n- Session Note: ${dmResult.character_note.trim()}\n`; dirty.add('character'); }
       renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
       return dirty;
@@ -3206,7 +3242,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           const dirty = new Set(); if (updateCampaignLocationAndDescInMarkdown(dm.location, dm.scene_summary)) dirty.add('campaign');
           if (state.files.campaign.path && dm.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dm.campaign_note.trim()}\n`; dirty.add('campaign'); }
-          if (state.files.story.path && dm.story_note) { state.files.story.content = `${state.files.story.content.trim()}\n- Arc Note: ${dm.story_note.trim()}\n`; dirty.add('story'); }
+          if (state.files.campaign.path && dm.story_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Arc Note: ${dm.story_note.trim()}\n`; dirty.add('campaign'); }
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
           if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, null).catch((ghErr) => appendSystemMessage(`GitHub background sync warning: ${ghErr.message}`, 'warn'));
         }
@@ -4049,6 +4085,12 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     document.getElementById('btn-clear-chat-only')?.addEventListener('click', () => {
       clearModal?.classList.add('hidden'); state.storyEntries = []; state.turnHistory = []; state.oocHistory = []; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
       saveCampaignMemory(); renderStoryLogFromState();
+    });
+    document.getElementById('btn-archive-and-restart')?.addEventListener('click', async () => {
+      clearModal?.classList.add('hidden');
+      const archived = await archiveCurrentRunToGitHub();
+      if (archived) appendSystemMessage(`Archived run to ${archived}!`, 'success');
+      await restartCampaignFromCheckpoint();
     });
     document.getElementById('btn-restart-campaign')?.addEventListener('click', async () => { clearModal?.classList.add('hidden'); await restartCampaignFromCheckpoint(); });
 
