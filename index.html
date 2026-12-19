@@ -20,7 +20,7 @@
     };
   </script>
   <style>
-    @keyframes emberPulse { 0%, 100% { transform: scale(0.94); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+    @keyframes emberPulse { 0%, 100% { transform: scale(0.94); opacity: 0.78; } 50% { transform: scale(1.08); opacity: 1; } }
     .animate-ember { animation: emberPulse 1.5s ease-in-out infinite; }
     @keyframes bonusPulse { 0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } 45% { transform: scale(1.07); box-shadow: 0 0 18px 2px rgba(245, 158, 11, 0.45); } 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); } }
     .animate-bonus-pop { animation: bonusPulse 0.55s ease-out; }
@@ -53,10 +53,32 @@
     </header>
 
     <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-2 sm:p-4 overflow-hidden relative">
-      <section id="view-story" class="lg:col-span-6 h-full min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden">
+      <section id="view-story" class="lg:col-span-6 h-full min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden relative">
+        <!-- Story-pane-only dim veil (pointer-events-none so scrolling past turns & right-hand drawers stay active) -->
+        <div id="story-thinking-dim" class="hidden absolute inset-0 z-20 bg-black/55 backdrop-blur-[1.5px] pointer-events-none transition-opacity duration-200"></div>
+
+        <!-- Centered Non-blocking Thinking Card over Story Pane -->
+        <div id="thinking-overlay" style="display: none;" class="absolute inset-0 z-30 items-center justify-center p-4 pointer-events-none">
+          <div class="w-full max-w-sm rounded-2xl bg-surface/95 backdrop-blur-md border border-amber-500/65 px-5 py-4 flex items-center gap-3.5 shadow-2xl ring-1 ring-amber-400/20">
+            <div id="thinking-icon-wrap" class="h-12 w-12 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/50 flex items-center justify-center animate-ember">
+              <span id="thinking-icon" class="font-display text-xl text-amber-300">&#9876;</span>
+            </div>
+            <div class="min-w-0 flex-1 text-left">
+              <div class="flex items-center justify-between gap-2">
+                <h3 id="thinking-title" class="font-display text-sm text-amber-200 truncate">Consulting the Dungeon Master...</h3>
+                <span id="thinking-timer" class="shrink-0 px-2 py-0.5 rounded-md bg-black/45 border border-amber-500/40 font-mono text-[11px] font-bold text-amber-300">0.0s</span>
+              </div>
+              <p id="thinking-sub" class="text-xs text-stone-300 truncate mt-0.5">Story paused · Browse Sheet, Quest &amp; Notes</p>
+            </div>
+          </div>
+        </div>
+
         <div class="shrink-0 px-3 py-1.5 border-b border-stone-800/80 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
-            <h2 id="scene-location" class="font-display text-sm text-amber-100 truncate min-w-0">Opening Scene</h2>
+            <div class="min-w-0 flex-1">
+              <h2 id="scene-location" class="font-display text-sm text-amber-100 truncate">Opening Scene</h2>
+              <p id="scene-description" class="hidden text-[11px] text-stone-400 truncate"></p>
+            </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <span id="connection-badge" class="hidden">Local Mode</span>
               <button id="btn-quick-undo" type="button" class="hidden text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 transition">Undo</button>
@@ -144,10 +166,11 @@
 
       <div id="drawer-backdrop" class="hidden lg:hidden fixed inset-0 z-30 bg-black/60 backdrop-blur-[1px]"></div>
 
-      <div id="right-drawer-shell" class="fixed top-0 bottom-0 right-0 z-40 w-[74vw] sm:w-[62vw] max-w-[440px] translate-x-full transition-transform duration-200 ease-out flex lg:contents">
+      <div id="right-drawer-shell" class="fixed top-0 bottom-0 right-0 z-40 w-[76vw] sm:w-[62vw] max-w-[440px] translate-x-full transition-transform duration-200 ease-out flex lg:contents">
         <div id="drawer-tabs" class="lg:hidden absolute right-full top-1/2 -translate-y-1/2 flex flex-col gap-2 pointer-events-auto">
           <button id="tab-drawer-character" type="button" data-drawer="character" class="drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-amber-300 shadow-lg hover:bg-surfaceAlt transition">Sheet</button>
           <button id="tab-drawer-adventures" type="button" data-drawer="adventures" class="drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-stone-300 shadow-lg hover:bg-surfaceAlt transition">Quest</button>
+          <button id="tab-drawer-notes" type="button" data-drawer="notes" class="drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-sky-300 shadow-lg hover:bg-surfaceAlt transition">Notes</button>
         </div>
 
         <section id="view-character" class="drawer-pane w-full h-full lg:col-span-3 min-h-0 flex flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
@@ -317,61 +340,83 @@
           </div>
         </section>
 
-        <section id="view-adventures" class="drawer-pane hidden lg:flex w-full h-full lg:col-span-3 min-h-0 flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
-          <div class="border-b border-stone-800 pb-3">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Campaign Tracker</p>
-              <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
-            </div>
-            <h2 id="campaign-tracker-title" class="font-display text-lg text-stone-100 mt-0.5">Clocks, Allies &amp; Quests</h2>
-            <p id="sync-status-text" class="text-xs text-stone-400">No repository linked</p>
+        <div id="right-col-2" class="contents lg:col-span-3 lg:flex lg:flex-col lg:min-h-0 lg:bg-surface lg:rounded-2xl lg:border lg:border-stone-800 lg:overflow-hidden">
+          <div id="desktop-right-tabs" class="hidden lg:grid grid-cols-2 gap-1.5 p-2 border-b border-stone-800 bg-surfaceAlt/50 shrink-0">
+            <button id="btn-desktop-tab-adventures" type="button" data-desktop-tab="adventures" class="py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-200 text-xs font-display font-bold uppercase tracking-wider transition">Quest</button>
+            <button id="btn-desktop-tab-notes" type="button" data-desktop-tab="notes" class="py-1.5 rounded-lg bg-canvas border border-stone-700 text-stone-300 hover:text-stone-100 text-xs font-display font-bold uppercase tracking-wider transition">Notes</button>
           </div>
 
-          <div id="companions-box-wrap" class="space-y-2 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-semibold text-stone-300">Companions &amp; Allies</p>
-              <button id="btn-toggle-add-ally" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-semibold">+ Add Ally</button>
-            </div>
-            <div id="add-ally-form" class="hidden p-2.5 rounded-xl bg-canvas border border-stone-700 space-y-1.5">
-              <input id="new-ally-name" type="text" placeholder="Name (e.g. Darek)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
-              <div class="grid grid-cols-2 gap-1.5">
-                <input id="new-ally-hp" type="number" value="6" placeholder="Max HP" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
-                <input id="new-ally-ac" type="number" value="11" placeholder="AC" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+          <section id="view-adventures" class="drawer-pane hidden lg:flex w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
+            <div class="border-b border-stone-800 pb-3">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Campaign Tracker</p>
+                <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
               </div>
-              <input id="new-ally-status" type="text" placeholder="Status (e.g. Disguised as Goblin)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
-              <input id="new-ally-items" type="text" placeholder="Items comma-sep (e.g. Shortsword, Cloak)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
-              <div class="flex items-center gap-1.5">
-                <button id="btn-save-new-ally" type="button" class="flex-1 py-1 rounded bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold">Save Ally</button>
-                <button id="btn-cancel-new-ally" type="button" class="px-2.5 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
-              </div>
+              <h2 id="campaign-tracker-title" class="font-display text-lg text-stone-100 mt-0.5">Clocks, Allies &amp; Quests</h2>
+              <p id="sync-status-text" class="text-xs text-stone-400">No repository linked</p>
             </div>
-            <div id="companions-box" class="space-y-2"><p class="text-stone-400">No active companions tracked.</p></div>
-          </div>
 
-          <div id="clocks-box" class="space-y-2.5 pt-2 border-t border-stone-800/80 text-xs"><p class="text-stone-400">No active clocks loaded yet.</p></div>
-          <div id="milestones-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">Load a campaign repo to track objectives.</p></div>
-          <div id="checkpoints-panel" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <p class="font-semibold text-stone-300">Section Checkpoints</p>
-              <button id="btn-bookmark-section" type="button" class="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-semibold">+ Bookmark</button>
+            <div id="companions-box-wrap" class="space-y-2 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-semibold text-stone-300">Companions &amp; Allies</p>
+                <button id="btn-toggle-add-ally" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-semibold">+ Add Ally</button>
+              </div>
+              <div id="add-ally-form" class="hidden p-2.5 rounded-xl bg-canvas border border-stone-700 space-y-1.5">
+                <input id="new-ally-name" type="text" placeholder="Name (e.g. Darek)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+                <div class="grid grid-cols-2 gap-1.5">
+                  <input id="new-ally-hp" type="number" value="6" placeholder="Max HP" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+                  <input id="new-ally-ac" type="number" value="11" placeholder="AC" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+                </div>
+                <input id="new-ally-status" type="text" placeholder="Status (e.g. Disguised as Goblin)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+                <input id="new-ally-items" type="text" placeholder="Items comma-sep (e.g. Shortsword, Cloak)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100" />
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-save-new-ally" type="button" class="flex-1 py-1 rounded bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold">Save Ally</button>
+                  <button id="btn-cancel-new-ally" type="button" class="px-2.5 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
+                </div>
+              </div>
+              <div id="companions-box" class="space-y-2"><p class="text-stone-400">No active companions tracked.</p></div>
             </div>
-            <div id="tracker-checkpoints-list" class="space-y-1.5"><p class="text-stone-400">No section checkpoints saved yet.</p></div>
-          </div>
-          <div id="assets-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets loaded yet.</p></div>
-        </section>
+
+            <div id="clocks-box" class="space-y-2.5 pt-2 border-t border-stone-800/80 text-xs"><p class="text-stone-400">No active clocks loaded yet.</p></div>
+            <div id="milestones-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">Load a campaign repo to track objectives.</p></div>
+            <div id="checkpoints-panel" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <p class="font-semibold text-stone-300">Section Checkpoints</p>
+                <button id="btn-bookmark-section" type="button" class="px-2 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-semibold">+ Bookmark</button>
+              </div>
+              <div id="tracker-checkpoints-list" class="space-y-1.5"><p class="text-stone-400">No section checkpoints saved yet.</p></div>
+            </div>
+            <div id="assets-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets loaded yet.</p></div>
+          </section>
+
+          <section id="view-notes" class="drawer-pane hidden w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
+            <div class="border-b border-stone-800 pb-3 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[11px] uppercase tracking-widest text-sky-400/90 font-semibold">Personal Scratchpad</p>
+                <div class="flex items-center gap-1.5">
+                  <span id="notes-sync-badge" class="text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400">Local</span>
+                  <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
+                </div>
+              </div>
+              <h2 id="notes-campaign-title" class="font-display text-lg text-stone-100 truncate">Campaign Notes</h2>
+              <p class="text-[11px] text-stone-400">Private notes for this campaign (auto-syncs to <code id="notes-file-label" class="text-stone-300">NOTES.md</code>; never sent to AI).</p>
+            </div>
+
+            <div class="space-y-2">
+              <textarea id="note-composer-input" rows="3" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 resize-y"></textarea>
+              <div class="flex items-center gap-2">
+                <button id="btn-add-note" type="button" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs transition">+ Add Note</button>
+                <button id="btn-clear-all-notes" type="button" title="Delete all notes for this campaign" class="hidden py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 text-xs transition">Clear All</button>
+              </div>
+            </div>
+
+            <div id="notes-list" class="space-y-2 text-xs">
+              <p class="text-stone-400">No personal notes yet for this campaign.</p>
+            </div>
+          </section>
+        </div>
       </div>
     </main>
-  </div>
-
-  <!-- NON-BLOCKING THINKING PILL -->
-  <div id="thinking-overlay" style="display: none;" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 w-full max-w-xs px-3 pointer-events-none justify-center">
-    <div class="w-full rounded-2xl bg-surface/95 backdrop-blur border border-amber-500/60 px-3.5 py-2.5 flex items-center gap-3 shadow-2xl">
-      <div class="h-9 w-9 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/50 flex items-center justify-center animate-ember"><span class="font-display text-base text-amber-300">&#9876;</span></div>
-      <div class="min-w-0 text-left">
-        <h3 id="thinking-title" class="font-display text-xs text-amber-200 truncate">Consulting the Dungeon Master...</h3>
-        <p id="thinking-sub" class="text-[11px] text-stone-300 truncate">Browse Sheet, Quest &amp; Story freely</p>
-      </div>
-    </div>
   </div>
 
   <!-- SHIELD REACTION MODAL -->
@@ -387,8 +432,9 @@
 
   <!-- 3D POLYHEDRAL ROLL OVERLAY MODAL -->
   <div id="roll-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 p-4 text-center space-y-2.5 shadow-2xl">
-      <div class="space-y-0.5">
+    <div class="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 p-4 text-center space-y-2.5 shadow-2xl relative">
+      <button id="btn-toggle-dice-sfx" type="button" title="Toggle dice sound effects" class="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/35 border border-stone-700/80 text-stone-300 hover:text-amber-200 text-[11px] transition">&#128266;</button>
+      <div class="space-y-0.5 px-6">
         <h3 id="overlay-label" class="font-display text-lg sm:text-xl tracking-wide text-stone-100">Arcana</h3>
         <p id="overlay-subtitle" class="text-[11px] tracking-wider uppercase text-amber-300/80 font-medium">Skill Check</p>
         <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
@@ -436,9 +482,11 @@
         <div id="dc-box" class="relative z-10 pb-2"><div id="dc-kicker" class="text-[9px] tracking-[0.22em] uppercase text-stone-300/90 font-semibold">Difficulty Class</div><div id="dc-value" class="font-display text-3xl font-bold text-stone-100 leading-tight mt-0.5">11</div></div>
         <div class="relative z-10 flex items-center justify-center my-0.5"><div class="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/60 to-amber-400/80"></div><div class="mx-2 h-2 w-2 rotate-45 border border-amber-400 bg-amber-500/40"></div><div class="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/60 to-amber-400/80"></div></div>
         <div class="relative z-10 flex flex-col items-center justify-center pt-1">
-          <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="248" height="156" class="mx-auto block"></canvas></button>
+          <!-- Floating Final Total above Die -->
+          <div id="roll-floating-total" class="hidden mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide"></div>
+          <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="248" height="150" class="mx-auto block"></canvas></button>
           <div id="die-sub" class="text-[11px] text-stone-300/90 -mt-1">Tap die to roll</div>
-          <div id="roll-equation-tray" class="hidden w-full flex flex-wrap items-center justify-center gap-1.5 mt-2.5 pt-2 border-t border-amber-500/20"></div>
+          <div id="roll-equation-tray" class="w-full flex flex-wrap items-center justify-center gap-1.5 mt-2.5 pt-2 border-t border-amber-500/20"></div>
           <div id="roll-outcome-banner" class="hidden mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide"></div>
         </div>
       </div>
@@ -587,7 +635,8 @@
   <script>
     const STORE_KEY = 'solo_rpg_store_v1', LEGACY_STORAGE_KEY = 'smoke_and_steel_cfg_v1';
     const LOG_STORAGE_PREFIX = 'solo_rpg_log_v1_', HISTORY_STORAGE_PREFIX = 'solo_rpg_history_v1_', META_STORAGE_PREFIX = 'solo_rpg_meta_v1_';
-    const BASELINE_STORAGE_PREFIX = 'solo_rpg_baseline_v1_', CHECKPOINTS_STORAGE_PREFIX = 'solo_rpg_checkpoints_v1_', UNDO_STORAGE_PREFIX = 'solo_rpg_undo_v1_', FAST_ROLL_KEY = 'solo_rpg_fast_roll_v1';
+    const BASELINE_STORAGE_PREFIX = 'solo_rpg_baseline_v1_', CHECKPOINTS_STORAGE_PREFIX = 'solo_rpg_checkpoints_v1_', UNDO_STORAGE_PREFIX = 'solo_rpg_undo_v1_', NOTES_STORAGE_PREFIX = 'solo_rpg_notes_v1_';
+    const FAST_ROLL_KEY = 'solo_rpg_fast_roll_v1', DICE_SFX_KEY = 'solo_rpg_dice_sfx_v1';
     const MAX_LOG_ENTRIES = 40, MAX_REPO_LOG_ENTRIES = 12, MAX_GEMINI_TURNS = 6, MAX_UNDO_SNAPSHOTS = 6, MAX_CHECKPOINTS = 10;
 
     const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
@@ -613,7 +662,7 @@
       const subChars = []; bySubfolder.forEach((files) => subChars.push(files.find((f) => /_chr(?:\.md)?$/i.test(f)) || files[0]));
       const combined = [...subChars, ...flatChars];
       if (combined.length > 0) return combined.sort((a, b) => formatCharSwitcherLabel(a).localeCompare(formatCharSwitcherLabel(b)));
-      return blobs.filter((b) => /\.md$/i.test(b.path) && (prefix ? b.path.startsWith(prefix) && !b.path.slice(prefix.length).includes('/') : !b.path.includes('/')) && !/^(?:campaign_state|dm_instructions|story_engine|session_log|readme)\.md$/i.test(b.path.split('/').pop())).map((b) => b.path);
+      return blobs.filter((b) => /\.md$/i.test(b.path) && (prefix ? b.path.startsWith(prefix) && !b.path.slice(prefix.length).includes('/') : !b.path.includes('/')) && !/^(?:campaign_state|dm_instructions|story_engine|session_log|notes|readme)\.md$/i.test(b.path.split('/').pop())).map((b) => b.path);
     }
 
     function formatProseHtml(rawText) {
@@ -721,10 +770,12 @@
     function ensureCharacterBaseline(profileId, charPath, charContent) { if (!profileId || !charPath || !charContent) return; try { const prev = loadBaselineSnapshot(profileId); if (!prev) return; const chars = { ...(prev.characters || {}) }; if (!chars[charPath]) { chars[charPath] = charContent; prev.characters = chars; localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify(prev)); } } catch (_) {} }
 
     const state = {
-      activeDrawer: null, isBusy: false,
+      activeDrawer: null, desktopRightTab: 'adventures', isBusy: false,
+      busyMode: 'story', busyStartMs: 0, busyStepStartMs: 0, busyTimerInterval: null, lastTurnDurationStr: '',
       dieSides: 20, diceCount: 1, modifier: 0, dc: 0, isAttackRoll: false, isCritDamageOverlay: false,
       skillLabel: 'd20 Check', rollDisplayName: 'd20 Roll', rollSubtitle: 'Ability Check', rollMode: 'normal',
       lastRoll: null, rollPool: null, bonusDieSides: 0, bonusRoll: null, pendingRoll: null, fastRollTimer: null,
+      diceSfxEnabled: localStorage.getItem(DICE_SFX_KEY) !== '0',
       chainedAttack: null, dmgSpec: null, armedManeuver: null, activeRiders: [], vexAdvantage: false,
       movesCollapsed: false, movesMixMode: false, preparedMoves: [],
       turnPhase: 'IDLE', rollQueueState: null, fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, lastDmRenderContext: null, wakeLock: null,
@@ -732,47 +783,131 @@
       characterName: 'Player', concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false,
       equippedWeapon: { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 },
       companions: [], undoStack: [], checkpoints: [], deathSaves: { successes: 0, failures: 0 },
+      notes: [], notesSyncTimer: null, notesSyncStatus: 'Local',
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
       logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
       parsedChar: { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], saves: [], details: [] },
       charFolderExtras: { dir: '', historyFile: null, historyContent: '', images: [] },
       discoveredCampaigns: [], repoTree: [], repoCharacters: [], repoAssets: [], repoImageFiles: [], assetCache: {}, activePortraitKey: '', activePortraitAsset: null,
       campaignMeta: { location: '', tagline: '', sceneDesc: '', openingIntro: '' },
-      files: { rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null }, character: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null } }
+      files: { rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null }, character: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null }, notes: { path: '', content: '', sha: null } }
     };
 
+    /* ================= DRAWERS & DESKTOP RIGHT-COLUMN TABS ================= */
+    function syncDesktopRightTabsUI() {
+      const advBtn = document.getElementById('btn-desktop-tab-adventures'), noteBtn = document.getElementById('btn-desktop-tab-notes');
+      const isNotes = state.desktopRightTab === 'notes';
+      if (advBtn) advBtn.className = !isNotes ? 'py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-200 text-xs font-display font-bold uppercase tracking-wider transition' : 'py-1.5 rounded-lg bg-canvas border border-stone-700 text-stone-300 hover:text-stone-100 text-xs font-display font-bold uppercase tracking-wider transition';
+      if (noteBtn) noteBtn.className = isNotes ? 'py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/60 text-sky-200 text-xs font-display font-bold uppercase tracking-wider transition' : 'py-1.5 rounded-lg bg-canvas border border-stone-700 text-stone-300 hover:text-stone-100 text-xs font-display font-bold uppercase tracking-wider transition';
+    }
+
+    function setDesktopRightTab(tabName) {
+      state.desktopRightTab = tabName === 'notes' ? 'notes' : 'adventures';
+      syncDesktopRightTabsUI();
+      if (window.matchMedia('(min-width: 1024px)').matches) setOpenDrawer(null);
+    }
+
     function setOpenDrawer(drawerName) {
-      const shell = document.getElementById('right-drawer-shell'), backdrop = document.getElementById('drawer-backdrop'), charPane = document.getElementById('view-character'), advPane = document.getElementById('view-adventures');
-      const tabChar = document.getElementById('tab-drawer-character'), tabAdv = document.getElementById('tab-drawer-adventures');
-      if (!shell || !charPane || !advPane) return;
+      const shell = document.getElementById('right-drawer-shell'), backdrop = document.getElementById('drawer-backdrop');
+      const charPane = document.getElementById('view-character'), advPane = document.getElementById('view-adventures'), notesPane = document.getElementById('view-notes');
+      const tabChar = document.getElementById('tab-drawer-character'), tabAdv = document.getElementById('tab-drawer-adventures'), tabNotes = document.getElementById('tab-drawer-notes');
+      if (!shell || !charPane || !advPane || !notesPane) return;
+
       if (window.matchMedia('(min-width: 1024px)').matches) {
-        state.activeDrawer = null; shell.classList.add('translate-x-full'); backdrop?.classList.add('hidden');
-        charPane.classList.remove('hidden'); charPane.classList.add('flex'); advPane.classList.remove('hidden'); advPane.classList.add('flex');
+        state.activeDrawer = null;
+        shell.classList.add('translate-x-full');
+        backdrop?.classList.add('hidden');
+        charPane.classList.remove('hidden'); charPane.classList.add('flex');
+        const showNotes = state.desktopRightTab === 'notes';
+        advPane.classList.toggle('hidden', showNotes); advPane.classList.toggle('flex', !showNotes);
+        notesPane.classList.toggle('hidden', !showNotes); notesPane.classList.toggle('flex', showNotes);
+        syncDesktopRightTabsUI();
         return;
       }
+
       if (!drawerName || state.activeDrawer === drawerName) {
         state.activeDrawer = null; shell.classList.add('translate-x-full'); shell.classList.remove('translate-x-0'); backdrop?.classList.add('hidden');
       } else {
-        state.activeDrawer = drawerName; const showChar = drawerName === 'character';
+        state.activeDrawer = drawerName;
+        const showChar = drawerName === 'character', showAdv = drawerName === 'adventures', showNotes = drawerName === 'notes';
         charPane.classList.toggle('hidden', !showChar); charPane.classList.toggle('flex', showChar);
-        advPane.classList.toggle('hidden', showChar); advPane.classList.toggle('flex', !showChar);
+        advPane.classList.toggle('hidden', !showAdv); advPane.classList.toggle('flex', showAdv);
+        notesPane.classList.toggle('hidden', !showNotes); notesPane.classList.toggle('flex', showNotes);
         shell.classList.remove('translate-x-full'); shell.classList.add('translate-x-0'); backdrop?.classList.remove('hidden');
       }
       if (tabChar) tabChar.className = state.activeDrawer === 'character' ? 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-amber-500 text-stone-950 border border-r-0 border-amber-400 text-[11px] font-display font-bold tracking-wider uppercase shadow-lg transition' : 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-amber-300 shadow-lg hover:bg-surfaceAlt transition';
       if (tabAdv) tabAdv.className = state.activeDrawer === 'adventures' ? 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-amber-500 text-stone-950 border border-r-0 border-amber-400 text-[11px] font-display font-bold tracking-wider uppercase shadow-lg transition' : 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-stone-300 shadow-lg hover:bg-surfaceAlt transition';
+      if (tabNotes) tabNotes.className = state.activeDrawer === 'notes' ? 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-sky-500 text-stone-950 border border-r-0 border-sky-400 text-[11px] font-display font-bold tracking-wider uppercase shadow-lg transition' : 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-sky-300 shadow-lg hover:bg-surfaceAlt transition';
     }
     document.querySelectorAll('.drawer-tab-btn').forEach((btn) => btn.addEventListener('click', () => setOpenDrawer(btn.dataset.drawer)));
     document.querySelectorAll('.close-drawer-btn').forEach((btn) => btn.addEventListener('click', () => setOpenDrawer(null)));
     document.getElementById('drawer-backdrop')?.addEventListener('click', () => setOpenDrawer(null));
+    document.getElementById('btn-desktop-tab-adventures')?.addEventListener('click', () => setDesktopRightTab('adventures'));
+    document.getElementById('btn-desktop-tab-notes')?.addEventListener('click', () => setDesktopRightTab('notes'));
     document.getElementById('story-status-strip')?.addEventListener('click', (e) => { const btn = e.target.closest('[data-open-drawer]'); if (btn) setOpenDrawer(btn.dataset.openDrawer); });
     window.addEventListener('resize', () => { if (window.matchMedia('(min-width: 1024px)').matches) setOpenDrawer(null); });
 
+    /* ================= NON-BLOCKING THINKING CARD + DIMMING + TIMER ================= */
     const thinkingOverlay = document.getElementById('thinking-overlay'), thinkingTitle = document.getElementById('thinking-title'), thinkingSub = document.getElementById('thinking-sub');
+    const storyDimEl = document.getElementById('story-thinking-dim'), thinkingIconEl = document.getElementById('thinking-icon'), thinkingIconWrapEl = document.getElementById('thinking-icon-wrap'), thinkingTimerEl = document.getElementById('thinking-timer');
+    const QUILL_ICON_SVG = `<svg viewBox="0 0 24 24" class="w-6 h-6 text-sky-300" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20.24 12.24a6 6 0 0 0-8.49-8.49L5 10.5V19h8.5z"/><line x1="16" y1="8" x2="2" y2="22"/><line x1="17.5" y1="15" x2="9" y2="15"/></svg>`;
+    const SWORDS_ICON_HTML = `<span class="font-display text-2xl text-amber-300 leading-none">&#9876;</span>`;
+
+    function renderThinkingModeVisual(mode) {
+      const resolved = mode === 'combat' ? 'combat' : 'story';
+      state.busyMode = resolved;
+      if (thinkingIconEl) thinkingIconEl.innerHTML = resolved === 'combat' ? SWORDS_ICON_HTML : QUILL_ICON_SVG;
+      if (thinkingIconWrapEl) {
+        thinkingIconWrapEl.className = resolved === 'combat'
+          ? 'h-12 w-12 shrink-0 rounded-xl bg-amber-500/15 border border-amber-500/55 flex items-center justify-center animate-ember'
+          : 'h-12 w-12 shrink-0 rounded-xl bg-sky-500/15 border border-sky-400/55 flex items-center justify-center animate-ember';
+      }
+      if (thinkingTitle) thinkingTitle.className = resolved === 'combat' ? 'font-display text-sm text-amber-200 truncate' : 'font-display text-sm text-sky-200 truncate';
+    }
+
+    function updateThinkingTimerDisplay() {
+      if (!thinkingTimerEl || !state.busyStartMs) return;
+      const elapsedSec = Math.max(0, (performance.now() - state.busyStartMs) / 1000);
+      thinkingTimerEl.textContent = `${elapsedSec.toFixed(1)}s`;
+    }
+
     async function acquireWakeLock() { if ('wakeLock' in navigator) try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {} }
     async function releaseWakeLock() { if (state.wakeLock) { try { await state.wakeLock.release(); } catch (_) {} state.wakeLock = null; } }
-    async function beginBusyState(title, sub = 'Browse Sheet, Quest & Story freely') { state.isBusy = true; thinkingTitle.textContent = title; thinkingSub.textContent = sub; thinkingOverlay.style.display = 'flex'; syncTurnPhaseUI(); await acquireWakeLock(); }
-    function updateBusyState(title, sub) { if (title) thinkingTitle.textContent = title; if (sub) thinkingSub.textContent = sub; }
-    async function endBusyState() { state.isBusy = false; thinkingOverlay.style.display = 'none'; syncTurnPhaseUI(); await releaseWakeLock(); }
+
+    async function beginBusyState(title, sub = 'Story paused · Browse Sheet, Quest & Notes', mode = null) {
+      const inferredMode = mode || (state.combatState?.active ? 'combat' : 'story');
+      state.isBusy = true;
+      state.busyStartMs = performance.now();
+      state.busyStepStartMs = state.busyStartMs;
+      state.lastTurnDurationStr = '';
+      renderThinkingModeVisual(inferredMode);
+      thinkingTitle.textContent = title;
+      thinkingSub.textContent = sub;
+      updateThinkingTimerDisplay();
+      if (state.busyTimerInterval) clearInterval(state.busyTimerInterval);
+      state.busyTimerInterval = setInterval(updateThinkingTimerDisplay, 100);
+      storyDimEl?.classList.remove('hidden');
+      thinkingOverlay.style.display = 'flex';
+      syncTurnPhaseUI();
+      await acquireWakeLock();
+    }
+
+    function updateBusyState(title, sub, mode = null) {
+      if (mode) renderThinkingModeVisual(mode);
+      if (title) thinkingTitle.textContent = title;
+      if (sub) thinkingSub.textContent = sub;
+      state.busyStepStartMs = performance.now();
+    }
+
+    async function endBusyState() {
+      if (state.busyTimerInterval) { clearInterval(state.busyTimerInterval); state.busyTimerInterval = null; }
+      if (state.busyStartMs) state.lastTurnDurationStr = `${((performance.now() - state.busyStartMs) / 1000).toFixed(1)}s`;
+      state.isBusy = false;
+      storyDimEl?.classList.add('hidden');
+      thinkingOverlay.style.display = 'none';
+      syncTurnPhaseUI();
+      await releaseWakeLock();
+    }
 
     function syncTurnPhaseUI() {
       const isAwaiting = state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState && Array.isArray(state.rollQueueState.requests);
@@ -794,6 +929,161 @@
       if (undoBtn) undoBtn.classList.toggle('hidden', !(Array.isArray(state.undoStack) && state.undoStack.length > 0 && state.turnPhase === 'IDLE' && !state.isBusy));
     }
 
+    /* ================= CAMPAIGN-SPECIFIC PERSONAL NOTES (AUTO-SYNC NOTES.MD) ================= */
+    function getCampaignNotesPath(cfg = getConfig()) {
+      const cDir = cfg.campaignDir || inferCampaignDirFromPaths(cfg), prefix = cDir ? `${cDir}/` : '';
+      if (Array.isArray(state.repoTree) && state.repoTree.length > 0) {
+        const hit = state.repoTree.find((i) => i.type === 'blob' && new RegExp(`^${escapeRegex(prefix)}notes\\.md$`, 'i').test(i.path));
+        if (hit) return hit.path;
+      }
+      return `${prefix}NOTES.md`;
+    }
+
+    function buildNotesMarkdown(cfg = getConfig()) {
+      const list = Array.isArray(state.notes) ? state.notes : [];
+      const lines = [`# Personal Notes — ${cfg.campaignName || 'Campaign'}`, ''];
+      if (list.length === 0) { lines.push('_No personal notes yet._', ''); return lines.join('\n'); }
+      list.forEach((n) => {
+        const stamp = new Date(n.updatedAt || n.createdAt || Date.now()).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        lines.push(`### ${stamp} <!-- note:${n.id}|${n.createdAt || Date.now()}|${n.updatedAt || Date.now()} -->`);
+        lines.push(String(n.text || '').trim(), '');
+      });
+      return lines.join('\n');
+    }
+
+    function parseNotesMarkdown(md) {
+      if (!md || !md.trim()) return [];
+      const lines = md.split(/\r?\n/), notes = [];
+      let current = null;
+      const flush = () => {
+        if (!current) return;
+        const body = current.lines.join('\n').trim();
+        if (body && body !== '_No personal notes yet._') notes.push({ id: current.id, text: body, createdAt: current.createdAt, updatedAt: current.updatedAt });
+        current = null;
+      };
+      lines.forEach((line, idx) => {
+        const hM = line.match(/^###\s+(.+)$/);
+        if (hM) {
+          flush();
+          const metaM = hM[1].match(/<!--\s*note:([^|>]+)\|(\d+)\|(\d+)\s*-->/);
+          const ts = metaM ? Number(metaM[2]) : (Date.parse(hM[1].replace(/<!--[\s\S]*?-->/g, '').trim()) || (Date.now() - (lines.length - idx) * 1000));
+          current = { id: metaM ? metaM[1].trim() : `note_gh_${idx}_${ts.toString(36)}`, createdAt: ts, updatedAt: metaM ? Number(metaM[3]) : ts, lines: [] };
+        } else if (current) {
+          current.lines.push(line);
+        } else {
+          const bM = line.match(/^\s*[-*]\s+(.+)/);
+          if (bM && !/^_no personal notes/i.test(bM[1].trim())) {
+            const ts = Date.now() - (lines.length - idx) * 1000;
+            notes.push({ id: `note_b_${idx}`, text: bM[1].trim(), createdAt: ts, updatedAt: ts });
+          }
+        }
+      });
+      flush();
+      return notes;
+    }
+
+    function loadCampaignNotesLocal(profileId = getConfig().profileId) {
+      if (!profileId) { state.notes = []; return; }
+      try { const raw = JSON.parse(localStorage.getItem(NOTES_STORAGE_PREFIX + profileId) || '[]'); state.notes = Array.isArray(raw) ? raw.filter((n) => n && typeof n.text === 'string') : []; }
+      catch (_) { state.notes = []; }
+      renderNotesUI();
+    }
+
+    function saveCampaignNotesLocal(profileId = getConfig().profileId) {
+      if (!profileId) return;
+      try { localStorage.setItem(NOTES_STORAGE_PREFIX + profileId, JSON.stringify(state.notes || [])); } catch (_) {}
+    }
+
+    function setNotesSyncBadge(label, tone = 'muted') {
+      state.notesSyncStatus = label;
+      const el = document.getElementById('notes-sync-badge');
+      if (!el) return;
+      el.textContent = label;
+      el.className = tone === 'ok'
+        ? 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300'
+        : tone === 'busy'
+          ? 'text-[10px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200'
+          : tone === 'err'
+            ? 'text-[10px] px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300'
+            : 'text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400';
+    }
+
+    function scheduleNotesCommit() {
+      if (state.notesSyncTimer) clearTimeout(state.notesSyncTimer);
+      const cfg = getConfig(), targetPath = state.files.notes.path || getCampaignNotesPath(cfg);
+      state.files.notes.path = targetPath; state.files.notes.content = buildNotesMarkdown(cfg);
+      if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { setNotesSyncBadge('Local Only', 'muted'); return; }
+      setNotesSyncBadge('Syncing...', 'busy');
+      state.notesSyncTimer = setTimeout(async () => {
+        state.notesSyncTimer = null;
+        const latestCfg = getConfig(), path = state.files.notes.path || getCampaignNotesPath(latestCfg), content = buildNotesMarkdown(latestCfg);
+        state.files.notes.path = path; state.files.notes.content = content;
+        try {
+          let sha = state.files.notes.sha; if (!sha) sha = await ghGetFileSha(latestCfg, path);
+          state.files.notes.sha = await ghPutFile(latestCfg, path, content, sha, `Update personal notes (${latestCfg.campaignName})`);
+          setNotesSyncBadge('Synced ✓', 'ok');
+        } catch (err) {
+          if (err.status === 409) {
+            try { const latestSha = await ghGetFileSha(latestCfg, path); state.files.notes.sha = await ghPutFile(latestCfg, path, content, latestSha, `Update personal notes (${latestCfg.campaignName})`); setNotesSyncBadge('Synced ✓', 'ok'); }
+            catch (_) { setNotesSyncBadge('Sync Error', 'err'); }
+          } else setNotesSyncBadge('Sync Error', 'err');
+        }
+      }, 900);
+    }
+
+    function renderNotesUI() {
+      const cfg = getConfig(), titleEl = document.getElementById('notes-campaign-title'), fileEl = document.getElementById('notes-file-label');
+      const listEl = document.getElementById('notes-list'), clearBtn = document.getElementById('btn-clear-all-notes');
+      if (titleEl) titleEl.textContent = `${cfg.campaignName || 'Campaign'} Notes`;
+      if (fileEl) fileEl.textContent = state.files.notes.path || getCampaignNotesPath(cfg);
+      if (!listEl) return;
+      const list = Array.isArray(state.notes) ? state.notes : [];
+      if (clearBtn) clearBtn.classList.toggle('hidden', list.length === 0);
+      if (list.length === 0) { listEl.innerHTML = '<p class="text-stone-400">No personal notes yet for this campaign.</p>'; return; }
+      listEl.innerHTML = list.map((n) => {
+        const stamp = new Date(n.updatedAt || n.createdAt || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+        return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5" data-note-card="${escapeHtml(n.id)}">
+          <div class="flex items-center justify-between gap-2 text-[10px] text-stone-400">
+            <span>${escapeHtml(stamp)}</span>
+            <div class="flex items-center gap-1.5">
+              <button type="button" data-note-edit="${escapeHtml(n.id)}" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium">Edit</button>
+              <button type="button" data-note-del="${escapeHtml(n.id)}" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 font-bold">&times;</button>
+            </div>
+          </div>
+          <p class="note-body-text text-xs text-stone-200 whitespace-pre-wrap leading-relaxed break-words">${escapeHtml(n.text)}</p>
+        </div>`;
+      }).join('');
+    }
+
+    document.getElementById('btn-add-note')?.addEventListener('click', () => {
+      const inp = document.getElementById('note-composer-input'), txt = (inp?.value || '').trim(); if (!txt) return;
+      const now = Date.now();
+      state.notes = [{ id: `n_${now.toString(36)}_${Math.random().toString(36).slice(2, 5)}`, text: txt, createdAt: now, updatedAt: now }, ...(state.notes || [])];
+      inp.value = ''; saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit();
+    });
+    document.getElementById('btn-clear-all-notes')?.addEventListener('click', () => {
+      if (!Array.isArray(state.notes) || state.notes.length === 0) return;
+      state.notes = []; saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit();
+    });
+    document.getElementById('notes-list')?.addEventListener('click', (e) => {
+      const delBtn = e.target.closest('[data-note-del]');
+      if (delBtn) { state.notes = (state.notes || []).filter((n) => n.id !== delBtn.dataset.noteDel); saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return; }
+      const editBtn = e.target.closest('[data-note-edit]');
+      if (editBtn) {
+        const id = editBtn.dataset.noteEdit, note = (state.notes || []).find((n) => n.id === id), card = editBtn.closest('[data-note-card]'), bodyP = card?.querySelector('.note-body-text');
+        if (!note || !bodyP) return;
+        bodyP.outerHTML = `<div class="space-y-1.5 note-edit-box"><textarea class="note-edit-input w-full p-2 rounded-lg bg-canvas border border-sky-400/60 text-xs text-stone-100" rows="3">${escapeHtml(note.text)}</textarea><div class="flex items-center gap-1.5"><button type="button" data-note-save="${escapeHtml(id)}" class="flex-1 py-1 rounded bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-[11px]">Save</button><button type="button" data-note-cancel="1" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button></div></div>`;
+        card.querySelector('.note-edit-input')?.focus(); return;
+      }
+      const saveBtn = e.target.closest('[data-note-save]');
+      if (saveBtn) {
+        const id = saveBtn.dataset.noteSave, card = saveBtn.closest('[data-note-card]'), nextText = (card?.querySelector('.note-edit-input')?.value || '').trim();
+        if (!nextText) state.notes = (state.notes || []).filter((n) => n.id !== id);
+        else { const note = (state.notes || []).find((n) => n.id === id); if (note) { note.text = nextText; note.updatedAt = Date.now(); } }
+        saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return;
+      }
+      if (e.target.closest('[data-note-cancel]')) renderNotesUI();
+    });
     function captureGameSnapshot(label = '') {
       return {
         id: `snap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 5)}`, savedAt: Date.now(),
@@ -861,7 +1151,7 @@
         if (state.files.character.path && state.files.character.content) dirty.add('character');
         if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
         if (dirty.size > 0) {
-          await beginBusyState('Restoring to GitHub...', snap.label || sourceLabel);
+          await beginBusyState('Restoring to GitHub...', snap.label || sourceLabel, 'story');
           try { await persistMarkdownToGitHub(cfg, dirty, null); } catch (err) { appendSystemMessage(`Local restore ok, GitHub sync warning: ${err.message}`, 'warn'); } finally { await endBusyState(); }
         }
       }
@@ -1340,7 +1630,7 @@ RULES:
     }
 
     function loadCampaignMemory(profileId) {
-      const pid = profileId || getConfig().profileId; loadUndoAndCheckpointsStorage(pid);
+      const pid = profileId || getConfig().profileId; loadUndoAndCheckpointsStorage(pid); loadCampaignNotesLocal(pid);
       try { const rawLog = localStorage.getItem(LOG_STORAGE_PREFIX + pid); state.storyEntries = rawLog ? JSON.parse(rawLog) : []; if (!Array.isArray(state.storyEntries)) state.storyEntries = []; } catch (_) { state.storyEntries = []; }
       try { const rawHist = localStorage.getItem(HISTORY_STORAGE_PREFIX + pid); state.turnHistory = rawHist ? JSON.parse(rawHist) : []; if (!Array.isArray(state.turnHistory)) state.turnHistory = []; } catch (_) { state.turnHistory = []; }
       try {
@@ -1430,8 +1720,9 @@ RULES:
         const cleanBeat = String(entry.playerBeat || '').replace(/[ \t]+([.,!?;:])(?!:ROLL::)/g, '$1').replace(/([.!?])[ \t]*\.(?=\s|$)/g, '$1');
         const beatHtml = cleanBeat ? `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-2.5 mb-3 pb-3 border-b border-stone-800/80">${formatProseHtml(cleanBeat)}</div>` : '';
         const roundPill = entry.roundNum > 0 ? `<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-200 text-[10px] font-display font-bold uppercase tracking-wider">Round ${entry.roundNum}</span>` : '';
+        const timePill = entry.durationStr ? `<span class="px-1.5 py-0.5 rounded bg-black/35 border border-stone-700/80 text-stone-400 font-mono text-[10px]">${escapeHtml(entry.durationStr)}</span>` : '';
         const rewriteBtnHtml = (attachSuggested && state.lastDmRenderContext) ? `<button type="button" class="rewrite-dm-btn text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium transition">&#8635; Rewrite</button>` : '';
-        el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><div class="flex items-center gap-2 min-w-0"><p class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold truncate">${escapeHtml(entry.label || 'Dungeon Master')}</p>${roundPill}</div>${rewriteBtnHtml}</div>${rollHeaderHtml}${sceneArtHtml}${beatHtml}<div class="font-serif text-[16.5px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
+        el.innerHTML = `<div class="flex items-center justify-between gap-2 mb-2"><div class="flex items-center gap-2 min-w-0"><p class="text-[11px] uppercase tracking-wider text-amber-400 font-semibold truncate">${escapeHtml(entry.label || 'Dungeon Master')}</p>${roundPill}${timePill}</div>${rewriteBtnHtml}</div>${rollHeaderHtml}${sceneArtHtml}${beatHtml}<div class="font-serif text-[16.5px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(entry.narrative)}</div>`;
         if (entry.sceneImagePath) hydrateSceneArtEl(el.querySelector('.scene-art-img'), entry.sceneImagePath);
         const opts = Array.isArray(entry.suggestedOptions) ? entry.suggestedOptions : (Array.isArray(entry.suggestedRolls) ? entry.suggestedRolls : []);
         if (attachSuggested && opts.length > 0) renderSuggestedOptions(el, opts);
@@ -1449,7 +1740,7 @@ RULES:
       } else if (entry.type === 'ooc') {
         el.className = 'p-4 rounded-xl bg-sky-950/25 border border-sky-400/40 space-y-2.5';
         const artBtnsHtml = entry.offerFreeSvg ? `<div class="flex flex-wrap gap-2 mt-1"><button type="button" data-art-mode="free_raster" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-semibold transition">&#128444; Free AI Painting (No Key)</button><button type="button" data-art-mode="svg" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/60 text-violet-200 text-xs font-semibold transition">&#127912; Fast Free SVG Art</button></div>` : '';
-        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${artBtnsHtml}`;
+        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">${entry.durationStr ? `${escapeHtml(entry.durationStr)} · ` : ''}No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${artBtnsHtml}`;
       } else if (entry.type === 'system') {
         el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-xs space-y-2';
         const toneClass = entry.tone === 'error' ? 'text-rose-300' : entry.tone === 'success' ? 'text-emerald-300' : entry.tone === 'warn' ? 'text-amber-300' : 'text-amber-200';
@@ -1519,7 +1810,7 @@ RULES:
       document.title = `${titleText} — Solo Campaign Engine`; renderHeaderCampaignSelect(store);
       document.getElementById('char-file-label').textContent = cfg.charPath || 'Not set';
       document.getElementById('sync-status-text').textContent = (cfg.ghOwner && cfg.ghRepo) ? `Repo: ${cfg.ghOwner}/${cfg.ghRepo} (${cfg.ghBranch})` : 'No repository linked';
-      updateModelButton();
+      updateModelButton(); renderNotesUI();
       const hasRepo = Boolean(cfg.ghOwner && cfg.ghRepo && cfg.ghToken);
       if (cfg.geminiKey && hasRepo) { if (badge) badge.textContent = 'Ready to Sync'; if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-emerald-400 shrink-0'; }
       else if (cfg.geminiKey) { if (badge) badge.textContent = 'Gemini Only'; if (dot) dot.className = 'h-2.5 w-2.5 rounded-full bg-amber-400 shrink-0'; }
@@ -1958,7 +2249,7 @@ RULES:
     document.getElementById('btn-hp-plus').addEventListener('click', () => adjustCharacterStat('hp', 1));
     document.getElementById('btn-gold-minus').addEventListener('click', () => adjustCharacterStat('gold', -1));
     document.getElementById('btn-gold-plus').addEventListener('click', () => adjustCharacterStat('gold', 1));
-
+    
     function renderCompanionsUI() {
       const box = document.getElementById('companions-box'); if (!box) return;
       const list = Array.isArray(state.companions) ? state.companions : [];
@@ -2086,7 +2377,7 @@ RULES:
     document.getElementById('btn-close-asset').addEventListener('click', () => document.getElementById('asset-modal').classList.add('hidden'));
     document.getElementById('char-switcher').addEventListener('change', async (e) => {
       const nextPath = e.target.value; if (!nextPath || state.isBusy) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge();
-      await beginBusyState('Switching Character...', `Loading ${nextPath}`);
+      await beginBusyState('Switching Character...', `Loading ${nextPath}`, 'story');
       try {
         const cfg = getConfig(), fileData = await ghGetFile(cfg, nextPath); state.files.character = { path: nextPath, content: fileData.content, sha: fileData.sha };
         ensureCharacterBaseline(cfg.profileId, nextPath, fileData.content); await loadCharacterFolderExtras(cfg, state.repoTree, nextPath);
@@ -2098,17 +2389,18 @@ RULES:
     });
 
     function resetLoadedFilesState() {
-      state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null} };
+      state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null}, notes:{path:'',content:'',sha:null} };
       state.repoTree = []; state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
       state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }; state.companions = []; state.deathSaves = { successes: 0, failures: 0 };
+      state.notes = []; if (state.notesSyncTimer) { clearTimeout(state.notesSyncTimer); state.notesSyncTimer = null; } setNotesSyncBadge('Local', 'muted');
       state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.preparedMoves = []; state.lastSceneImagePath = '';
       state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
       document.getElementById('app-subtitle')?.classList.add('hidden'); document.getElementById('scene-description')?.classList.add('hidden'); document.getElementById('scene-location').textContent = 'Opening Scene';
-      renderCharacterExtrasUI(); renderCompanionsUI(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
+      renderCharacterExtrasUI(); renderCompanionsUI(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); renderNotesUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
       renderCampaignTrackerUI({ location: null, clocks: [], milestones: [] }, false); renderAssetsUI();
     }
 
-    async function loadCampaignFromGitHub() {
+    async function loadCampaignFromGitHub(forcePullNotes = false) {
       let cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) return;
       const hasPending = Boolean(state.charSyncTimer), snap = hasPending ? { hp: state.parsedChar.hp, maxHp: state.parsedChar.maxHp, ac: state.parsedChar.ac, gold: state.parsedChar.gold, xp: Number(state.parsedChar.xp) || 0, currencyUnit: state.parsedChar.currencyUnit || 'gp', resources: (state.parsedChar.resources || []).map((r) => ({ ...r })), inventory: (state.parsedChar.inventory || []).map((i) => ({ ...i })) } : null;
       let tree = [];
@@ -2126,7 +2418,15 @@ RULES:
         if (state.repoImageFiles.length === 0) state.repoImageFiles = tree.filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path));
       } else { state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; }
 
-      await Promise.all([['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath], ['character', cfg.charPath], ['sessionLog', cfg.sessionLogPath]].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha }; }));
+      const notesPath = getCampaignNotesPath(cfg);
+      await Promise.all([['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath], ['character', cfg.charPath], ['sessionLog', cfg.sessionLogPath], ['notes', notesPath]].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha }; }));
+      if (state.files.notes.content && (forcePullNotes || !Array.isArray(state.notes) || state.notes.length === 0)) {
+        const remoteNotes = parseNotesMarkdown(state.files.notes.content);
+        if (remoteNotes.length > 0 || forcePullNotes) { state.notes = remoteNotes; saveCampaignNotesLocal(cfg.profileId); }
+      }
+      if (state.files.notes.sha) setNotesSyncBadge('Synced ✓', 'ok'); else setNotesSyncBadge(cfg.ghToken ? 'Ready' : 'Local', 'muted');
+      renderNotesUI();
+
       await loadCharacterFolderExtras(cfg, tree, cfg.charPath);
       const parsedChar = parseCharacterMarkdown(state.files.character.content);
       if (!state.equippedWeapon?.name) state.equippedWeapon = extractPrimaryWeaponProfile(state.files.character.content);
@@ -2164,7 +2464,7 @@ RULES:
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
         const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.story.path && state.files.story.content) dirty.add('story'); if (state.files.character.path && state.files.character.content) dirty.add('character');
         if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
-        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Campaign restarted from Start Checkpoint!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
+        if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting state files on GitHub', 'story'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Campaign restarted from Start Checkpoint!', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
       }
       if (cfg.geminiKey) await generateOpeningSceneFromDM();
     }
@@ -2406,7 +2706,7 @@ RULES:
         let shieldBlockedThisHit = false; const currentEffectiveAc = getEffectiveAc();
         const canTriggerShield = !atk.isCrit && !atk.isFumble && atk.total >= currentEffectiveAc && atk.total < currentEffectiveAc + 5 && !econ.reactionUsed && (state.parsedChar.hp === null || state.parsedChar.hp > 0) && characterKnowsShield() && Boolean(getSpellSlotResource(1, false));
         if (canTriggerShield) {
-          await endBusyState(); const choseShield = await promptShieldReactionModal(enemy.name, atk.total, currentEffectiveAc); await beginBusyState('Resolving Outcome...', 'Updating combat & consulting Dungeon Master');
+          await endBusyState(); const choseShield = await promptShieldReactionModal(enemy.name, atk.total, currentEffectiveAc); await beginBusyState('Resolving Outcome...', 'Updating combat & consulting Dungeon Master', 'combat');
           if (choseShield) { const shieldRes = castShieldReaction(false); if (shieldRes.ok) { shieldBlockedThisHit = true; const sNote = `${playerName} cast Shield (Reaction)! AC boosted +5 -> ${shieldRes.effectiveAc} (spent 1× ${shieldRes.slot.resourceName}, ${shieldRes.slot.current}/${shieldRes.slot.max} left).`; engineRollLines.push(sNote); engineLog.push(sNote); } }
         }
         const outcome = resolveIncomingAttack(atk.total, atk.isCrit, atk.isFumble, enemy.dmg_dice || '1d6+2'), acLabel = econ.tempAcBonus > 0 ? `${outcome.effectiveAc} (${econ.tempAcSource || 'Shield'})` : `${outcome.effectiveAc}`;
@@ -2803,9 +3103,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         return;
       }
       if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Google AI Studio or OpenRouter key in Settings.', 'error'); return; }
-      await beginBusyState('Asking DM (OOC)...', 'Checking rules & scene state without advancing turn');
-      try { const answer = await callGeminiOOC(cfg, questionText); state.oocHistory = [...(state.oocHistory || []).slice(-5), { q: questionText, a: answer }]; pushStoryEntry({ type: 'ooc', question: questionText, answer }, true); }
-      catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+      await beginBusyState('Asking DM (OOC)...', 'Checking rules & scene state · Notes active', 'story');
+      try { const answer = await callGeminiOOC(cfg, questionText); state.oocHistory = [...(state.oocHistory || []).slice(-5), { q: questionText, a: answer }]; await endBusyState(); pushStoryEntry({ type: 'ooc', question: questionText, answer, durationStr: state.lastTurnDurationStr }, true); }
+      catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
     }
 
     function getRecentSceneSnippetForArt() {
@@ -2867,10 +3167,10 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     async function handleOocArtPrompt(promptText, mode = 'raster') {
       const cfg = getConfig(), artMode = mode === true ? 'svg' : (mode === false ? 'raster' : (mode || 'raster'));
-      await beginBusyState(artMode === 'svg' ? 'Drawing Fast SVG Art...' : artMode === 'free_raster' ? 'Painting Free AI Scene...' : 'Generating 512px Art...', artMode === 'raster' ? 'gemini-3.1-flash-image' : 'Using recent scene context');
+      await beginBusyState(artMode === 'svg' ? 'Drawing Fast SVG Art...' : artMode === 'free_raster' ? 'Painting Free AI Scene...' : 'Generating 512px Art...', artMode === 'raster' ? 'gemini-3.1-flash-image' : 'Using recent scene context', 'story');
       try {
-        if (artMode === 'svg') { const svgText = await generateFreeSvgArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = { isSvg: true, svgText, mimeType: 'image/svg+xml' }; pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
-        if (artMode === 'free_raster' || !cfg.geminiKey) { const draft = await generateFreeRasterArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = draft; pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
+        if (artMode === 'svg') { const svgText = await generateFreeSvgArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = { isSvg: true, svgText, mimeType: 'image/svg+xml' }; await endBusyState(); pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
+        if (artMode === 'free_raster' || !cfg.geminiKey) { const draft = await generateFreeRasterArt(cfg, promptText), draftId = `art_${Date.now().toString(36)}`; state.oocArtDrafts[draftId] = draft; await endBusyState(); pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true); return; }
         const sceneSnippet = getRecentSceneSnippetForArt();
         const parts = [{ text: `Dark fantasy tabletop RPG illustration (no text). Scene: ${promptText}. Location: ${document.getElementById('scene-location')?.textContent || 'Dungeon'}.${sceneSnippet ? ` Context: ${sceneSnippet.slice(0, 350)}` : ''}` }];
         const firstName = String(state.characterName || '').split(/\s+/)[0].toLowerCase();
@@ -2878,26 +3178,26 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
           try { let refB64 = state.assetCache[state.activePortraitAsset.sha]; if (!refB64 && cfg.ghToken) { refB64 = await ghGetBlobBase64(cfg, state.activePortraitAsset.sha); state.assetCache[state.activePortraitAsset.sha] = refB64; } if (refB64) parts.push({ inlineData: { mimeType: getMimeTypeFromPath(state.activePortraitAsset.path), data: refB64 } }); } catch (_) {}
         }
         const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ role: 'user', parts }], generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '16:9', imageSize: '512' } } }) }, 50000);
-        if (!res.ok) { const errMsg = parseGeminiError(res.status, await res.text(), 'gemini-3.1-flash-image'); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Google raster image requires billing (${errMsg}). Tap either free option below!`, offerFreeSvg: true }, true); return; }
+        if (!res.ok) { const errMsg = parseGeminiError(res.status, await res.text(), 'gemini-3.1-flash-image'); await endBusyState(); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Google raster image requires billing (${errMsg}). Tap either free option below!`, offerFreeSvg: true }, true); return; }
         const data = await res.json(), imgPart = (data.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
-        if (!imgPart) { pushStoryEntry({ type: 'ooc', question: promptText, answer: 'No raster image returned. Try one of the free options below:', offerFreeSvg: true }, true); return; }
+        if (!imgPart) { await endBusyState(); pushStoryEntry({ type: 'ooc', question: promptText, answer: 'No raster image returned. Try one of the free options below:', offerFreeSvg: true }, true); return; }
         const mimeType = imgPart.inlineData.mimeType || 'image/png', rawBase64 = imgPart.inlineData.data, draftId = `art_${Date.now().toString(36)}`;
         state.oocArtDrafts[draftId] = { isSvg: false, rawBase64, mimeType, dataUrl: `data:${mimeType};base64,${rawBase64}` };
-        pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true);
-      } catch (err) { appendSystemMessage(`Art generation failed: ${err.message}`, 'error'); } finally { await endBusyState(); }
+        await endBusyState(); pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true);
+      } catch (err) { await endBusyState(); appendSystemMessage(`Art generation failed: ${err.message}`, 'error'); }
     }
 
     async function generateOpeningSceneFromDM() {
       const cfg = getConfig(); if (!cfg.geminiKey && !cfg.openrouterKey) return;
-      await beginBusyState('Setting the Opening Scene...', `Consulting ${cfg.geminiModel}`);
+      await beginBusyState('Setting the Opening Scene...', `Consulting ${cfg.geminiModel} · Browse Sheet, Quest & Notes`, 'story');
       try {
         const res = await callGeminiDM(cfg, 'Begin the adventure. Establish the opening scene vividly with spoken dialogue if NPCs are present, and offer 3-4 diverse initial story options.', null, [], []);
         const dm = res.parsed || {}; syncSceneHeaderUI(dm.location || undefined, dm.scene_summary || undefined); applyGeminiCombatEvents(dm, null, 'Begin the adventure');
         const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The adventure begins.' }), options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [], sceneImagePath = resolveSceneImagePath(dm);
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.compactModelTurn }];
         state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
-        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, roundNum: 0, sceneImagePath, rollSummary: '', narrative: cleanedProse, suggestedOptions: options }, true);
         await endBusyState();
+        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: 0, sceneImagePath, rollSummary: '', narrative: cleanedProse, suggestedOptions: options }, true);
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           const dirty = new Set(); if (updateCampaignLocationAndDescInMarkdown(dm.location, dm.scene_summary)) dirty.add('campaign');
           if (state.files.campaign.path && dm.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dm.campaign_note.trim()}\n`; dirty.add('campaign'); }
@@ -2907,7 +3207,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         }
         renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
         saveSectionCheckpoint('Opening Scene');
-      } catch (err) { appendSystemMessage(err.message, 'error'); await endBusyState(); }
+      } catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
     }
 
     function formatRollBadge(rollObj) {
@@ -2941,7 +3241,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (!queueState) return;
       const cfg = getConfig(), actionText = queueState.actionText || 'Act on the roll.', setupBeat = String(queueState.setupNarration || '').trim(), allResults = Array.isArray(queueState.results) ? [...queueState.results] : [];
       const primaryRoll = finalRollObj || (allResults[allResults.length - 1]?.roll) || null, badge = buildTurnRollSummary(primaryRoll, allResults);
-      const isRetry = Boolean(cachedState);
+      const isRetry = Boolean(cachedState), evalPrefix = queueState._evalSec ? `Eval ${queueState._evalSec} · ` : '';
       if (!isRetry) {
         pushUndoSnapshot(actionText.slice(0, 42));
         allResults.forEach((qr) => {
@@ -2968,8 +3268,10 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.turnPhase = 'IDLE'; syncTurnPhaseUI(); renderStatusStripUI();
         appendSystemMessage('Roll recorded locally. Add a Gemini or OpenRouter key in Settings for DM replies.', 'info'); return;
       }
-      await beginBusyState(isRetry ? 'Retrying DM Turn...' : 'Resolving Outcome...', `Consulting ${cfg.geminiModel}`);
       let alreadyInActiveCombat = isRetry ? cachedState.alreadyInActiveCombat : Boolean(state.combatState?.active), preDmRollLines = isRetry ? cachedState.preDmRollLines : [];
+      const busyMode = alreadyInActiveCombat ? 'combat' : 'story';
+      if (state.isBusy) updateBusyState(isRetry ? 'Retrying DM Turn...' : 'Resolving Outcome...', `${evalPrefix}Consulting ${cfg.geminiModel}`, busyMode);
+      else await beginBusyState(isRetry ? 'Retrying DM Turn...' : 'Resolving Outcome...', `${evalPrefix}Consulting ${cfg.geminiModel}`, busyMode);
       try {
         await ensureEnemyCardsLoaded(cfg);
         const buildUnifiedRollLines = (resList = [], engLines = [], autoLines = []) => {
@@ -3008,8 +3310,8 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.compactUserTurn, model: dmResponse.compactModelTurn }];
         state.lastFailedRequest = null; state.turnPhase = 'IDLE'; syncTurnPhaseUI();
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound, combinedRollLines };
-        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
         await endBusyState();
+        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
           if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, primaryRoll).catch((ghErr) => appendSystemMessage(`GitHub background sync warning: ${ghErr.message}`, 'warn'));
@@ -3017,8 +3319,8 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       } catch (err) {
         state.turnPhase = 'IDLE'; syncTurnPhaseUI();
         state.lastFailedRequest = { isEvalOnly: false, actionText, rollObj: primaryRoll, allQueueResults: allResults, cachedEngine: { engineMeta, preDmRollLines, prevHpBeforeTurn, alreadyInActiveCombat } };
-        appendSystemMessage(`${err.message} — Your roll is safe; tap Retry Last Turn below.`, 'error', true);
         await endBusyState();
+        appendSystemMessage(`${err.message} — Your roll is safe; tap Retry Last Turn below.`, 'error', true);
       }
     }
 
@@ -3026,20 +3328,20 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       const ctx = state.lastDmRenderContext, cfg = getConfig(); if (!ctx || (!cfg.geminiKey && !cfg.openrouterKey) || state.turnPhase !== 'IDLE') return;
       let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
       if (lastDmIdx < 0) return;
-      state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI(); await beginBusyState('Rewriting Scene...', `Using ${cfg.geminiModel}`);
+      state.turnPhase = 'RESOLVING_OUTCOME'; syncTurnPhaseUI(); await beginBusyState('Rewriting Scene...', `Using ${cfg.geminiModel}`, state.combatState?.active ? 'combat' : 'story');
       const savedHist = [...state.turnHistory]; if (state.turnHistory.length > 0) state.turnHistory = state.turnHistory.slice(0, -1);
       try {
         const rewriteNote = `${ctx.setupBeat ? ctx.setupBeat + '\n' : ''}[REWRITE REQUEST: Keep exact dice results, write richer novel prose & spoken character dialogue.]`;
         const dmResponse = await callGeminiDM(cfg, ctx.actionText, ctx.primaryRoll, ctx.allResults, ctx.engineLogs, rewriteNote, ctx.combinedRollLines || []), dm = dmResponse.parsed || {};
         const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The situation shifts.', _engineRollLines: ctx.combinedRollLines });
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: dmResponse.compactUserTurn, model: dmResponse.compactModelTurn }];
+        await endBusyState();
         const targetEntry = state.storyEntries[lastDmIdx];
-        targetEntry.label = `Dungeon Master · ${dmResponse.modelUsed}`; targetEntry.roundNum = ctx.displayRound; targetEntry.playerBeat = ''; targetEntry.narrative = cleanedProse;
+        targetEntry.label = `Dungeon Master · ${dmResponse.modelUsed}`; targetEntry.durationStr = state.lastTurnDurationStr; targetEntry.roundNum = ctx.displayRound; targetEntry.playerBeat = ''; targetEntry.narrative = cleanedProse;
         targetEntry.suggestedOptions = Array.isArray(dm.suggested_options) ? dm.suggested_options : targetEntry.suggestedOptions;
         saveCampaignMemory(); renderStoryLogFromState();
-        await endBusyState();
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo && state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); persistMarkdownToGitHub(cfg, new Set(['sessionLog']), ctx.primaryRoll).catch(() => {}); }
-      } catch (err) { state.turnHistory = savedHist; appendSystemMessage(`Rewrite failed: ${err.message}`, 'error'); await endBusyState(); }
+      } catch (err) { state.turnHistory = savedHist; await endBusyState(); appendSystemMessage(`Rewrite failed: ${err.message}`, 'error'); }
       finally { state.turnPhase = 'IDLE'; syncTurnPhaseUI(); }
     }
 
@@ -3066,10 +3368,12 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (!cfg.geminiKey && !cfg.openrouterKey) { pushStoryEntry({ type: 'player', label: state.characterName || 'Player', text: cleanAction, rollBadge: '' }); appendSystemMessage('Local mode: add a Gemini or OpenRouter API key in Settings for DM turns.', 'info'); return; }
       if (state.combatState?.active && /\bbooming\s*blade\b/i.test(cleanAction) && /\bnick\b/i.test(cleanAction)) appendSystemMessage('2024 Rules Note: Booming Blade uses Magic action, so Nick cannot combine with it.', 'warn');
       if (/^(?:cast\s+shield|shield\s+reaction|use\s+shield|dodge|disengage|dash|end\s+turn|take\s+a\s+short\s+rest|take\s+a\s+long\s+rest|short\s+rest|long\s+rest)$/i.test(cleanAction)) { state.rollQueueState = { actionText: cleanAction, setupNarration: '', requests: [], currentIndex: 0, results: [] }; await resolveQueuedRollsOutcome(state.rollQueueState, null); return; }
-      state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI(); await beginBusyState('Evaluating Action...', 'Checking whether dice are needed');
+      const isCombatLike = Boolean(state.combatState?.active) || /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|booming\s*blade|fire\s*bolt|scorching\s*ray|burning\s*hands|toll\s*the\s*dead|eldritch)\b/i.test(cleanAction);
+      state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI(); await beginBusyState('Evaluating Action...', 'Checking whether dice are needed · Notes active', isCombatLike ? 'combat' : 'story');
       try {
         await ensureEnemyCardsLoaded(cfg);
         const evalRes = await evaluateOptionWithGemini(cfg, cleanAction);
+        const evalSec = state.busyStartMs ? `${((performance.now() - state.busyStartMs) / 1000).toFixed(1)}s` : '';
         let rolls = Array.isArray(evalRes.rolls) ? evalRes.rolls.filter((r) => r && r.label) : [], requiresRolls = Boolean(evalRes.requiresRolls) && rolls.length > 0;
         if (!requiresRolls && actionLikelyNeedsRollFallback(cleanAction)) {
           const isAtkAct = /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|booming\s*blade|fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), weap = getActiveWeaponProfile(), isSpellAtk = /\b(fire\s*bolt|scorching\s*ray|eldritch)\b/i.test(cleanAction), atkMod = isSpellAtk ? getSpellAttackMod(state.files.character.content || '') : weap.atkMod;
@@ -3077,9 +3381,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
           rolls = [{ id: 'fallback_1', label: isAtkAct ? (isSpellAtk ? 'Spell Attack' : `${weap.name} Attack`) : pickedSkill.name, skillOrStat: isAtkAct ? (isSpellAtk ? 'Fire Bolt' : weap.name) : pickedSkill.name, formula: `1d20${modVal >= 0 ? `+${modVal}` : modVal}`, dcOrAc: isAtkAct ? getPrimaryEnemyAC() : 12, purpose: isAtkAct ? 'attack' : 'skill', stakesIfFail: 'The attempt meets resistance.' }];
           requiresRolls = true;
         }
-        if (requiresRolls) { await endBusyState(); state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: rolls, currentIndex: 0, results: [] }; state.turnPhase = 'AWAITING_ROLLS'; openNextQueuedRoll(); return; }
+        if (requiresRolls) { await endBusyState(); state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: rolls, currentIndex: 0, results: [], _evalSec: evalSec }; state.turnPhase = 'AWAITING_ROLLS'; openNextQueuedRoll(); return; }
         applyImmediateStateDelta(evalRes.immediateStateDelta, cleanAction);
-        state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: [], currentIndex: 0, results: [] };
+        state.rollQueueState = { actionText: cleanAction, setupNarration: String(evalRes.setupNarration || '').trim(), requests: [], currentIndex: 0, results: [], _evalSec: evalSec };
         await resolveQueuedRollsOutcome(state.rollQueueState, null);
       } catch (err) {
         state.turnPhase = 'IDLE'; syncTurnPhaseUI(); await endBusyState();
@@ -3098,20 +3402,72 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (saveArtBtn) {
         const did = saveArtBtn.dataset.draftId, draft = state.oocArtDrafts[did], card = saveArtBtn.closest('article'), targetPath = (card?.querySelector('.ooc-art-path-input')?.value || '').trim().replace(/^\/+/, ''), cfg = getConfig();
         if (!draft || !targetPath) return; if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings before saving art.', 'error'); return; }
-        await beginBusyState('Saving Art to GitHub...', targetPath);
+        await beginBusyState('Saving Art to GitHub...', targetPath, 'story');
         try {
           const existingSha = await ghGetFileSha(cfg, targetPath), newSha = draft.isSvg ? await ghPutFile(cfg, targetPath, draft.svgText, existingSha, `Add art ${targetPath}`) : await ghPutFileBase64(cfg, targetPath, draft.rawBase64, existingSha, `Add art ${targetPath}`);
           const entry = state.storyEntries.find((x) => x.type === 'ooc_art' && x.draftId === did); if (entry) entry.savedPath = targetPath;
           const artItem = { path: targetPath, sha: newSha, type: 'blob' }; if (!state.repoImageFiles.some((f) => f.path === targetPath)) state.repoImageFiles.push(artItem); if (!state.repoAssets.some((f) => f.path === targetPath)) state.repoAssets.push(artItem);
-          if (!draft.isSvg) state.assetCache[newSha] = draft.rawBase64; saveCampaignMemory(); renderAssetsUI(); renderStoryLogFromState(); appendSystemMessage(`Saved art to ${targetPath}!`, 'success');
-        } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+          if (!draft.isSvg) state.assetCache[newSha] = draft.rawBase64; saveCampaignMemory(); renderAssetsUI(); renderStoryLogFromState(); await endBusyState(); appendSystemMessage(`Saved art to ${targetPath}!`, 'success');
+        } catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
         return;
       }
       if (e.target.closest('.retry-turn-btn')) { await retryLastFailedTurn(); return; }
       if (e.target.closest('.begin-scene-btn') && state.turnPhase === 'IDLE' && !state.isBusy) generateOpeningSceneFromDM();
     });
+    /* ================= 3D DICE ROLL OVERLAY & WEB AUDIO SFX ================= */
+    let diceAudioCtx = null;
+    function syncDiceSfxUI() {
+      const btn = document.getElementById('btn-toggle-dice-sfx');
+      if (!btn) return;
+      btn.innerHTML = state.diceSfxEnabled ? '&#128266;' : '&#128263;';
+      btn.title = state.diceSfxEnabled ? 'Dice sound ON (tap to mute)' : 'Dice sound muted (tap to unmute)';
+      btn.className = state.diceSfxEnabled
+        ? 'absolute top-3 right-3 px-2 py-1 rounded-lg bg-amber-500/15 border border-amber-500/40 text-amber-200 text-[11px] transition'
+        : 'absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/35 border border-stone-700/80 text-stone-500 text-[11px] transition';
+    }
 
-    /* ================= 3D DICE ROLL OVERLAY ================= */
+    function playDiceSound(kind = 'roll') {
+      if (!state.diceSfxEnabled) return;
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        if (!diceAudioCtx) diceAudioCtx = new AudioCtx();
+        if (diceAudioCtx.state === 'suspended') diceAudioCtx.resume();
+        const now = diceAudioCtx.currentTime;
+        if (kind === 'roll') {
+          [0, 0.08, 0.17, 0.27].forEach((offset, idx) => {
+            const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(220 + idx * 45 + Math.random() * 40, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.055);
+            gain.gain.setValueAtTime(0.06, now + offset);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+            osc.connect(gain); gain.connect(diceAudioCtx.destination);
+            osc.start(now + offset); osc.stop(now + offset + 0.065);
+          });
+        } else if (kind === 'crit' || kind === 'hit') {
+          const freqs = kind === 'crit' ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37];
+          freqs.forEach((f, idx) => {
+            const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
+            osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + idx * 0.06);
+            gain.gain.setValueAtTime(0.055, now + idx * 0.06);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.28);
+            osc.connect(gain); gain.connect(diceAudioCtx.destination);
+            osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.3);
+          });
+        } else if (kind === 'fumble') {
+          [196, 155.56].forEach((f, idx) => {
+            const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f, now + idx * 0.12);
+            gain.gain.setValueAtTime(0.035, now + idx * 0.12);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.22);
+            osc.connect(gain); gain.connect(diceAudioCtx.destination);
+            osc.start(now + idx * 0.12); osc.stop(now + idx * 0.12 + 0.24);
+          });
+        }
+      } catch (_) {}
+    }
+
     function clearPendingRoll() { if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; } state.pendingRoll = null; state.chainedAttack = null; state.isCritDamageOverlay = false; state.armedManeuver = null; state.activeRiders = []; const pill = document.getElementById('pending-roll-pill'), textEl = document.getElementById('pending-roll-text'); if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); } if (textEl) textEl.textContent = ''; }
     function setPendingRoll(rollObj) { clearPendingRoll(); state.pendingRoll = rollObj; const pill = document.getElementById('pending-roll-pill'), textEl = document.getElementById('pending-roll-text'); if (pill && textEl) { textEl.textContent = `Ready to send: ${formatRollBadge(rollObj)}`; pill.classList.remove('hidden'); pill.classList.add('flex'); } }
 
@@ -3119,49 +3475,117 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     const D20_VERTS = [[0, 1.05, 0], [0.94, 0.42, 0.31], [0.29, 0.42, 0.95], [-0.76, 0.42, 0.59], [-0.76, 0.42, -0.59], [0.29, 0.42, -0.95], [0.76, -0.42, 0.59], [-0.29, -0.42, 0.95], [-0.94, -0.42, 0.31], [-0.29, -0.42, -0.95], [0.76, -0.42, -0.59], [0, -1.05, 0]];
     const D20_FACES = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 1], [1, 6, 2], [2, 7, 3], [3, 8, 4], [4, 9, 5], [5, 10, 1], [6, 7, 2], [7, 8, 3], [8, 9, 4], [9, 10, 5], [10, 6, 1], [11, 7, 6], [11, 8, 7], [11, 9, 8], [11, 10, 9], [11, 6, 10]];
 
+    const D12_MESH = (() => {
+      const phi = (1 + Math.sqrt(5)) / 2, inv = 1 / phi, s = 0.56, verts = [];
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) verts.push([sx * s, sy * s, sz * s]);
+      for (const sy of [-1, 1]) for (const sz of [-1, 1]) verts.push([0, sy * inv * s, sz * phi * s]);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) verts.push([sx * inv * s, sy * phi * s, 0]);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) verts.push([sx * phi * s, 0, sz * inv * s]);
+      const normals = [];
+      for (const sy of [-1, 1]) for (const sz of [-1, 1]) normals.push([0, sy, sz * phi]);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) normals.push([sx, sy * phi, 0]);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) normals.push([sx * phi, 0, sz]);
+      const faces = normals.map((nRaw) => {
+        const nLen = Math.hypot(nRaw[0], nRaw[1], nRaw[2]), n = [nRaw[0] / nLen, nRaw[1] / nLen, nRaw[2] / nLen];
+        const scored = verts.map((v, idx) => ({ idx, v, d: v[0] * n[0] + v[1] * n[1] + v[2] * n[2] })).sort((a, b) => b.d - a.d).slice(0, 5);
+        const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+        const u = [n[1] * ref[2] - n[2] * ref[1], n[2] * ref[0] - n[0] * ref[2], n[0] * ref[1] - n[1] * ref[0]];
+        const uLen = Math.hypot(u[0], u[1], u[2]); u[0] /= uLen; u[1] /= uLen; u[2] /= uLen;
+        const w = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
+        scored.sort((a, b) => Math.atan2(a.v[0] * w[0] + a.v[1] * w[1] + a.v[2] * w[2], a.v[0] * u[0] + a.v[1] * u[1] + a.v[2] * u[2]) - Math.atan2(b.v[0] * w[0] + b.v[1] * w[1] + b.v[2] * w[2], b.v[0] * u[0] + b.v[1] * u[1] + b.v[2] * u[2]));
+        return scored.map((x) => x.idx);
+      });
+      return { verts, faces };
+    })();
+
     function buildPolyhedronMesh(sides) {
       if (sides === 20) return { verts: D20_VERTS, faces: D20_FACES };
+      if (sides === 12) return D12_MESH;
       if (sides === 4) return { verts: [[0, 1.02, 0], [0.96, -0.55, 0], [-0.48, -0.55, 0.83], [-0.48, -0.55, -0.83]], faces: [[0, 1, 2], [0, 2, 3], [0, 3, 1], [1, 3, 2]] };
       if (sides === 6) { const r = 0.76; return { verts: [[-r, -r, -r], [r, -r, -r], [r, r, -r], [-r, r, -r], [-r, -r, r], [r, -r, r], [r, r, r], [-r, r, r]], faces: [[4, 5, 6, 7], [1, 0, 3, 2], [5, 1, 2, 6], [0, 4, 7, 3], [7, 6, 2, 3], [0, 1, 5, 4]] }; }
-      const n = (sides === 8 || sides === 12) ? (sides === 8 ? 4 : 5) : 6, ringY = sides === 8 ? 0 : 0.44, topY = sides === 8 ? 1.02 : 0.96, botY = sides === 8 ? -1.02 : -0.96, verts = [[0, topY, 0]], ringA = [], ringB = [];
-      for (let i = 0; i < n; i++) { const a1 = (i * 2 * Math.PI) / n, a2 = ((i + 0.5) * 2 * Math.PI) / n; ringA.push(verts.length); verts.push([Math.cos(a1) * 0.9, ringY, Math.sin(a1) * 0.9]); ringB.push(verts.length); verts.push([Math.cos(a2) * 0.9, -ringY, Math.sin(a2) * 0.9]); }
-      const botIdx = verts.length; verts.push([0, botY, 0]); const faces = [];
-      for (let i = 0; i < n; i++) { const ni = (i + 1) % n; faces.push([0, ringA[i], ringA[ni]], [ringA[i], ringB[i], ringA[ni]]); if (sides !== 8) faces.push([ringA[ni], ringB[i], ringB[ni]]); faces.push([botIdx, ringB[ni], ringB[i]]); }
-      return { verts, faces };
+      if (sides === 8) {
+        const verts = [[0, 1.05, 0], [0.98, 0, 0], [0, 0, 0.98], [-0.98, 0, 0], [0, 0, -0.98], [0, -1.05, 0]];
+        const faces = [[0, 1, 2], [0, 2, 3], [0, 3, 4], [0, 4, 1], [5, 2, 1], [5, 3, 2], [5, 4, 3], [5, 1, 4]];
+        return { verts, faces };
+      }
+      if (sides === 10) {
+        const verts = [[0, 1.02, 0]], ringA = [], ringB = [];
+        for (let i = 0; i < 5; i++) {
+          const a1 = (i * 2 * Math.PI) / 5, a2 = ((i + 0.5) * 2 * Math.PI) / 5;
+          ringA.push(verts.length); verts.push([Math.cos(a1) * 0.92, 0.11, Math.sin(a1) * 0.92]);
+          ringB.push(verts.length); verts.push([Math.cos(a2) * 0.92, -0.11, Math.sin(a2) * 0.92]);
+        }
+        const botIdx = verts.length; verts.push([0, -1.02, 0]);
+        const faces = [];
+        for (let i = 0; i < 5; i++) {
+          const ni = (i + 1) % 5;
+          faces.push([0, ringA[i], ringB[i], ringA[ni]], [botIdx, ringB[ni], ringA[ni], ringB[i]]);
+        }
+        return { verts, faces };
+      }
+      return { verts: D20_VERTS, faces: D20_FACES };
     }
     function rot3(p, rx, ry, rz) { let [x, y, z] = p, cy = Math.cos(ry), sy = Math.sin(ry), x1 = x * cy + z * sy, z1 = -x * sy + z * cy, cx = Math.cos(rx), sx = Math.sin(rx), y2 = y * cx - z1 * sx, z2 = y * sx + z1 * cx, cz = Math.cos(rz), sz = Math.sin(rz); return [x1 * cz - y2 * sz, x1 * sz + y2 * cz, z2]; }
 
-    function drawPolyhedronOnCanvas(canvas, sides, valueText, rx, ry, rz = 0, settled = false, scaleFactor = 1) {
+    function drawPolyhedronOnCanvas(canvas, sides, valueText, rx, ry, rz = 0, settled = false, scaleFactor = 1, tone = 'normal') {
       if (!canvas) return;
-      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2 + (scaleFactor < 0.6 ? 0 : 2), scale = 54 * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
+      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2 + (scaleFactor < 0.6 ? 0 : 2), scale = 52 * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
       ctx.clearRect(0, 0, w, h);
       if (scaleFactor >= 0.7) {
-        const glow = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 74); glow.addColorStop(0, settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy + 4, 74, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.ellipse(cx, cy + 56, 44, 9, 0, 0, Math.PI * 2); ctx.fill();
+        const glowColor = tone === 'crit' ? 'rgba(16, 185, 129, 0.34)' : (tone === 'fumble' ? 'rgba(244, 63, 94, 0.32)' : (settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'));
+        const glow = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 72); glow.addColorStop(0, glowColor); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy + 4, 72, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.ellipse(cx, cy + 54, 42, 8.5, 0, 0, Math.PI * 2); ctx.fill();
       }
       const proj = verts.map((v) => { const r = rot3(v, rx, ry, rz), persp = 3.4 / (3.4 - r[2]); return { sx: cx + r[0] * scale * persp, sy: cy - r[1] * scale * persp, z: r[2], raw: r }; });
-      const ordered = faces.map((idxArr) => { const pts = idxArr.map((i) => proj[i]), avgZ = pts.reduce((s, p) => s + p.z, 0) / pts.length, u = [pts[1].raw[0] - pts[0].raw[0], pts[1].raw[1] - pts[0].raw[1], pts[1].raw[2] - pts[0].raw[2]], v = [pts[2].raw[0] - pts[0].raw[0], pts[2].raw[1] - pts[0].raw[1], pts[2].raw[2] - pts[0].raw[2]]; return { pts, avgZ, nz: u[0] * v[1] - u[1] * v[0] }; }).sort((a, b) => a.avgZ - b.avgZ);
+      const ordered = faces.map((idxArr) => {
+        const pts = idxArr.map((i) => proj[i]), avgZ = pts.reduce((s, p) => s + p.z, 0) / pts.length;
+        const u = [pts[1].raw[0] - pts[0].raw[0], pts[1].raw[1] - pts[0].raw[1], pts[1].raw[2] - pts[0].raw[2]];
+        const v = [pts[2].raw[0] - pts[0].raw[0], pts[2].raw[1] - pts[0].raw[1], pts[2].raw[2] - pts[0].raw[2]];
+        const nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0], nLen = Math.hypot(nx, ny, nz) || 1;
+        return { pts, avgZ, facing: Math.abs(nz / nLen) };
+      }).sort((a, b) => a.avgZ - b.avgZ);
+
       ordered.forEach((f) => {
-        if (f.nz < -0.55) return;
-        const light = Math.max(0.15, Math.min(1, 0.55 + f.nz * 0.45)), grad = ctx.createLinearGradient(cx, cy - 45 * scaleFactor, cx, cy + 45 * scaleFactor);
-        if (settled) { grad.addColorStop(0, `rgba(76, 61, 122, ${0.42 + light * 0.34})`); grad.addColorStop(1, `rgba(25, 21, 42, ${0.58 + light * 0.28})`); }
-        else { grad.addColorStop(0, `rgba(92, 74, 145, ${0.38 + light * 0.32})`); grad.addColorStop(1, `rgba(30, 25, 48, ${0.52 + light * 0.28})`); }
+        const depthBoost = Math.max(0, Math.min(1, (f.avgZ + 1) * 0.5));
+        const light = Math.max(0.18, Math.min(1, 0.35 + f.facing * 0.45 + depthBoost * 0.25));
+        const grad = ctx.createLinearGradient(cx, cy - 45 * scaleFactor, cx, cy + 45 * scaleFactor);
+        if (settled) {
+          grad.addColorStop(0, `rgba(82, 65, 134, ${0.38 + light * 0.38})`);
+          grad.addColorStop(1, `rgba(24, 20, 42, ${0.52 + light * 0.30})`);
+        } else {
+          grad.addColorStop(0, `rgba(92, 74, 145, ${0.34 + light * 0.34})`);
+          grad.addColorStop(1, `rgba(28, 23, 46, ${0.48 + light * 0.30})`);
+        }
         ctx.beginPath(); f.pts.forEach((p, i) => (i === 0 ? ctx.moveTo(p.sx, p.sy) : ctx.lineTo(p.sx, p.sy))); ctx.closePath();
-        ctx.fillStyle = grad; ctx.fill(); ctx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.78)' : 'rgba(214, 196, 255, 0.44)'; ctx.lineWidth = Math.max(0.8, (settled ? 1.5 : 1.15) * scaleFactor); ctx.stroke();
+        ctx.fillStyle = grad; ctx.fill();
+        ctx.strokeStyle = tone === 'crit' ? 'rgba(52, 211, 153, 0.85)' : (tone === 'fumble' ? 'rgba(251, 113, 133, 0.85)' : (settled ? 'rgba(251, 191, 36, 0.78)' : 'rgba(214, 196, 255, 0.44)'));
+        ctx.lineWidth = Math.max(0.8, (settled ? 1.45 : 1.1) * scaleFactor); ctx.stroke();
       });
-      const badgeR = Math.max(10, 25 * scaleFactor), badgeGrad = ctx.createRadialGradient(cx, cy - 3 * scaleFactor, 2, cx, cy, badgeR); badgeGrad.addColorStop(0, 'rgba(24, 20, 38, 0.92)'); badgeGrad.addColorStop(1, 'rgba(13, 11, 22, 0.84)');
-      ctx.beginPath(); ctx.arc(cx, cy, badgeR, 0, Math.PI * 2); ctx.fillStyle = badgeGrad; ctx.fill(); ctx.strokeStyle = settled ? 'rgba(251, 191, 36, 0.95)' : 'rgba(245, 158, 11, 0.55)'; ctx.lineWidth = Math.max(1, 1.6 * scaleFactor); ctx.stroke();
-      const labelStr = String(valueText ?? `d${sides}`), basePx = Math.round((labelStr.length >= 3 ? 18 : 23) * (scaleFactor < 0.6 ? 0.52 : scaleFactor));
+
+      const badgeR = Math.max(10, 24 * scaleFactor), badgeGrad = ctx.createRadialGradient(cx, cy - 3 * scaleFactor, 2, cx, cy, badgeR);
+      badgeGrad.addColorStop(0, 'rgba(24, 20, 38, 0.94)'); badgeGrad.addColorStop(1, 'rgba(13, 11, 22, 0.88)');
+      ctx.beginPath(); ctx.arc(cx, cy, badgeR, 0, Math.PI * 2); ctx.fillStyle = badgeGrad; ctx.fill();
+      ctx.strokeStyle = tone === 'crit' ? 'rgba(52, 211, 153, 0.95)' : (tone === 'fumble' ? 'rgba(251, 113, 133, 0.95)' : (settled ? 'rgba(251, 191, 36, 0.95)' : 'rgba(245, 158, 11, 0.55)'));
+      ctx.lineWidth = Math.max(1, 1.6 * scaleFactor); ctx.stroke();
+      const labelStr = String(valueText ?? `d${sides}`), basePx = Math.round((labelStr.length >= 3 ? 17 : 22) * (scaleFactor < 0.6 ? 0.52 : scaleFactor));
       ctx.font = `700 ${Math.max(10, basePx)}px Cinzel, Georgia, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)'; ctx.fillText(labelStr, cx + 1, cy + 1); ctx.fillStyle = settled ? '#fef3c7' : '#fde68a'; ctx.fillText(labelStr, cx, cy);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.85)'; ctx.fillText(labelStr, cx + 1, cy + 1);
+      ctx.fillStyle = tone === 'crit' ? '#a7f3d0' : (tone === 'fumble' ? '#fecdd3' : (settled ? '#fef3c7' : '#fde68a'));
+      ctx.fillText(labelStr, cx, cy);
     }
-    function drawPolyhedronDie(sides, valueText, rx, ry, rz = 0, settled = false) { drawPolyhedronOnCanvas(dieCanvas, sides, valueText, rx, ry, rz, settled, 1); }
+    function drawPolyhedronDie(sides, valueText, rx, ry, rz = 0, settled = false, tone = 'normal') { drawPolyhedronOnCanvas(dieCanvas, sides, valueText, rx, ry, rz, settled, 1, tone); }
 
     let isRollingAnim = false, dieIdleFrame = null, dieIdleAngle = 0.45;
+    function getRawDieTone() {
+      if (state.lastRoll === null || state.dieSides !== 20 || (Number(state.diceCount) || 1) !== 1) return 'normal';
+      if (Number(state.lastRoll) === 20) return 'crit';
+      if (Number(state.lastRoll) === 1) return 'fumble';
+      return 'normal';
+    }
     function startDieIdleLoop() {
       if (dieIdleFrame || isRollingAnim) return;
-      const tick = () => { if (isRollingAnim || document.getElementById('roll-overlay').classList.contains('hidden')) { dieIdleFrame = null; return; } dieIdleAngle += 0.012; drawPolyhedronDie(state.dieSides, state.lastRoll !== null ? String(state.lastRoll) : (state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`), 0.36 + Math.sin(dieIdleAngle * 0.7) * 0.14, dieIdleAngle, Math.cos(dieIdleAngle * 0.5) * 0.08, state.lastRoll !== null); dieIdleFrame = requestAnimationFrame(tick); };
+      const tick = () => { if (isRollingAnim || document.getElementById('roll-overlay').classList.contains('hidden')) { dieIdleFrame = null; return; } dieIdleAngle += 0.012; drawPolyhedronDie(state.dieSides, state.lastRoll !== null ? String(state.lastRoll) : (state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`), 0.36 + Math.sin(dieIdleAngle * 0.7) * 0.14, dieIdleAngle, Math.cos(dieIdleAngle * 0.5) * 0.08, state.lastRoll !== null, getRawDieTone()); dieIdleFrame = requestAnimationFrame(tick); };
       dieIdleFrame = requestAnimationFrame(tick);
     }
     function stopDieIdleLoop() { if (dieIdleFrame) { cancelAnimationFrame(dieIdleFrame); dieIdleFrame = null; } }
@@ -3211,34 +3635,63 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function renderEquationTray() {
       const tray = document.getElementById('roll-equation-tray'); if (!tray) return;
-      const isAdvDis = state.dieSides === 20 && state.rollMode !== 'normal', armedRiders = (state.activeRiders || []).filter((r) => r.armed), hasOtherDie = state.bonusDieSides > 0;
-      if (!isAdvDis && armedRiders.length === 0 && !hasOtherDie) { tray.classList.add('hidden'); tray.innerHTML = ''; return; }
+      const isAdvDis = state.dieSides === 20 && state.rollMode !== 'normal' && state.diceCount === 1;
+      const armedRiders = (state.activeRiders || []).filter((r) => r.armed), hasOtherDie = state.bonusDieSides > 0;
       const chunks = [], miniQueue = [], addOp = (sym) => chunks.push(`<span class="text-xs font-bold text-amber-400/80 px-0.5">${sym}</span>`);
+      const shortSkillTag = (state.skillLabel || 'Die').replace(/^\[Roll\s*\d+\/\d+\]\s*/i, '').replace(/\s*(?:Check|Saving\s*Throw|Damage|Attack)$/i, '').trim().slice(0, 11) || 'Die';
+
       if (isAdvDis) {
         const count = state.rollMode === 'super_advantage' ? 3 : 2, pool = Array.isArray(state.rollPool) ? state.rollPool : Array(count).fill(null); let keptUsed = false;
         const d20Html = pool.map((val, i) => {
           const isKept = val !== null && !keptUsed && val === state.lastRoll; if (isKept) keptUsed = true;
           const cid = `eq_d20_${i}`, dimCls = val !== null && !isKept ? 'opacity-45 line-through border-stone-700' : (val !== null ? 'border-emerald-400/80 bg-emerald-950/25' : 'border-amber-500/40');
           miniQueue.push({ id: cid, sides: 20, text: val !== null ? String(val) : 'd20', settled: isKept });
-          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${dimCls}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] font-semibold ${isKept ? 'text-emerald-300' : 'text-stone-400'}">${val !== null ? (isKept ? 'Kept' : 'Drop') : `d20 #${i + 1}`}</span></div>`;
+          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${dimCls}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] font-semibold ${isKept ? 'text-emerald-300' : 'text-stone-400'}">${val !== null ? (isKept ? 'Kept' : 'Drop') : `d20 #${i + 1}`}</span></div>`;
         }).join('');
         chunks.push(`<div class="flex items-center gap-1">${d20Html}</div>`);
+      } else if (state.diceCount > 1 && Array.isArray(state.rollPool) && state.rollPool.length > 1) {
+        const poolHtml = state.rollPool.map((val, i) => {
+          const cid = `eq_pool_${i}`;
+          miniQueue.push({ id: cid, sides: state.dieSides, text: String(val), settled: true });
+          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border border-amber-400/65"><canvas id="${cid}" width="42" height="42" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">d${state.dieSides} #${i + 1}</span></div>`;
+        }).join('<span class="text-[11px] font-bold text-amber-400/70 self-center">+</span>');
+        chunks.push(`<div class="flex flex-wrap items-center justify-center gap-1">${poolHtml}</div>`);
       } else {
-        const cid = 'eq_main_die', shortMain = state.skillLabel.replace(/\s*(?:Damage|Attack)$/i, '').slice(0, 10) || 'Base';
+        const cid = 'eq_main_die';
         miniQueue.push({ id: cid, sides: state.dieSides, text: state.lastRoll !== null ? String(state.lastRoll) : `${state.diceCount > 1 ? state.diceCount : ''}d${state.dieSides}`, settled: state.lastRoll !== null });
-        chunks.push(`<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${state.lastRoll !== null ? 'border-amber-400/70' : 'border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">${escapeHtml(shortMain)}</span></div>`);
+        chunks.push(`<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${state.lastRoll !== null ? 'border-amber-400/70' : 'border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">${escapeHtml(shortSkillTag)}</span></div>`);
       }
-      if (state.modifier !== 0) { addOp(state.modifier > 0 ? '+' : '-'); chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-black/35 border border-stone-700 text-center"><div class="font-display text-sm font-bold text-amber-300">${Math.abs(state.modifier)}</div><div class="text-[9px] text-stone-400">Mod</div></div>`); }
-      (state.activeRiders || []).forEach((rd, idx) => {
-        if (!rd.armed) return; addOp('+');
-        if (rd.flat > 0) chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-violet-950/35 border border-violet-400/50 text-center"><div class="font-display text-sm font-bold text-violet-200">${rd.flat}</div><div class="text-[9px] text-violet-300">${escapeHtml(rd.name)}</div></div>`);
-        else { const cid = `eq_rd_${idx}`, needsTap = rd.total === null && state.lastRoll !== null; miniQueue.push({ id: cid, sides: rd.sides, text: rd.total !== null ? String(rd.total) : rd.label, settled: rd.total !== null }); chunks.push(`<button type="button" data-eq-ridx="${idx}" class="eq-rider-btn flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : rd.total !== null ? 'bg-violet-950/35 border-violet-300/70' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] font-semibold ${needsTap ? 'text-amber-200' : 'text-violet-200'}">${escapeHtml(rd.name)}</span></button>`); }
+
+      const showModBox = state.modifier !== 0 || state.dc > 0 || state.isAttackRoll || state.dieSides === 20;
+      if (showModBox) {
+        addOp(state.modifier < 0 ? '-' : '+');
+        const modTag = state.isAttackRoll ? 'Atk Mod' : (state.dieSides === 20 ? `${shortSkillTag} Mod` : 'Mod');
+        chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-black/35 border border-stone-700 text-center"><div class="font-display text-sm font-bold text-amber-300">${state.modifier >= 0 ? `+${state.modifier}` : state.modifier}</div><div class="text-[9px] text-stone-400">${escapeHtml(modTag)}</div></div>`);
+      }
+
+      armedRiders.forEach((rd, idx) => {
+        addOp('+');
+        if (rd.flat > 0) chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-violet-950/35 border border-violet-400/50 text-center"><div class="font-display text-sm font-bold text-violet-200">+${rd.flat}</div><div class="text-[9px] text-violet-300">${escapeHtml(rd.name)}</div></div>`);
+        else { const cid = `eq_rd_${idx}`, needsTap = rd.total === null && state.lastRoll !== null; miniQueue.push({ id: cid, sides: rd.sides, text: rd.total !== null ? String(rd.total) : rd.label, settled: rd.total !== null }); chunks.push(`<button type="button" data-eq-ridx="${idx}" class="eq-rider-btn flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : rd.total !== null ? 'bg-violet-950/35 border-violet-300/70' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] font-semibold ${needsTap ? 'text-amber-200' : 'text-violet-200'}">${escapeHtml(rd.name)}</span></button>`); }
       });
-      if (hasOtherDie) { addOp('+'); const cid = 'eq_other_die', needsTap = state.bonusRoll === null && state.lastRoll !== null; miniQueue.push({ id: cid, sides: state.bonusDieSides, text: state.bonusRoll !== null ? String(state.bonusRoll) : `1d${state.bonusDieSides}`, settled: state.bonusRoll !== null }); chunks.push(`<button type="button" id="btn-eq-other-die" class="flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="46" height="46" class="block"></canvas><span class="text-[9px] text-emerald-300 font-semibold">${escapeHtml(state.armedManeuver ? state.armedManeuver.name.split(' ')[0] : 'Bonus')}</span></button>`); }
-      if (state.lastRoll !== null) { addOp('='); chunks.push(`<div class="px-2.5 py-1.5 rounded-xl bg-amber-500/20 border border-amber-400 text-center"><div class="font-display text-base font-bold text-amber-200">${computeEffectiveTotal()}</div><div class="text-[9px] text-amber-300 font-semibold">Total</div></div>`); }
+
+      if (hasOtherDie) {
+        addOp('+');
+        const cid = 'eq_other_die', needsTap = state.bonusRoll === null && state.lastRoll !== null;
+        miniQueue.push({ id: cid, sides: state.bonusDieSides, text: state.bonusRoll !== null ? String(state.bonusRoll) : `1d${state.bonusDieSides}`, settled: state.bonusRoll !== null });
+        chunks.push(`<button type="button" id="btn-eq-other-die" class="flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] text-emerald-300 font-semibold">${escapeHtml(state.armedManeuver ? state.armedManeuver.name.split(' ')[0] : 'Bonus')}</span></button>`);
+      }
+
+      addOp('=');
+      const totalDisplay = state.lastRoll !== null ? String(computeEffectiveTotal()) : '?';
+      chunks.push(`<div class="px-2.5 py-1.5 rounded-xl ${state.lastRoll !== null ? 'bg-amber-500/20 border-amber-400' : 'bg-black/35 border-stone-700'} border text-center"><div class="font-display text-base font-bold ${state.lastRoll !== null ? 'text-amber-200' : 'text-stone-400'}">${totalDisplay}</div><div class="text-[9px] ${state.lastRoll !== null ? 'text-amber-300' : 'text-stone-500'} font-semibold">Final</div></div>`);
+
       tray.innerHTML = chunks.join(''); tray.classList.remove('hidden');
-      miniQueue.forEach((m) => drawPolyhedronOnCanvas(document.getElementById(m.id), m.sides, m.text, 0.34, 0.48, 0, m.settled, 0.42));
-      tray.querySelectorAll('.eq-rider-btn').forEach((btn) => btn.addEventListener('click', () => { const rd = state.activeRiders[Number(btn.dataset.eqRidx)]; if (!rd || rd.flat > 0) return; rd.total = rollSingleRider(rd); updateRollReadout(); scheduleFastRollIfReady(); }));
+      miniQueue.forEach((m) => drawPolyhedronOnCanvas(document.getElementById(m.id), m.sides, m.text, 0.34, 0.48, 0, m.settled, 0.40));
+      tray.querySelectorAll('.eq-rider-btn').forEach((btn) => btn.addEventListener('click', () => {
+        const rd = armedRiders[Number(btn.dataset.eqRidx)]; if (!rd || rd.flat > 0) return;
+        rd.total = rollSingleRider(rd); playDiceSound('roll'); updateRollReadout(); scheduleFastRollIfReady();
+      }));
       document.getElementById('btn-eq-other-die')?.addEventListener('click', () => document.getElementById('btn-roll-bonus-die')?.click());
     }
 
@@ -3251,7 +3704,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       }).join('');
       tray.querySelectorAll('.rider-card-btn').forEach((btn) => btn.addEventListener('click', () => {
         const rd = state.activeRiders[Number(btn.dataset.riderIdx)]; if (!rd) return;
-        if (rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null) { rd.total = rollSingleRider(rd); updateRollReadout(); scheduleFastRollIfReady(); return; }
+        if (rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null) { rd.total = rollSingleRider(rd); playDiceSound('roll'); updateRollReadout(); scheduleFastRollIfReady(); return; }
         rd.armed = !rd.armed; if (rd.armed && rd.flat > 0) rd.total = rd.flat; else if (!rd.armed) rd.total = null; updateRollReadout();
       }));
     }
@@ -3262,11 +3715,39 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (!isAttackLike || !supRes || Number(supRes.cur) <= 0 || maneuvers.length === 0) { tray.innerHTML = ''; return; }
       const defaultSides = maneuvers[0].dieSides || 8;
       tray.innerHTML = maneuvers.map((man, idx) => { const sides = man.dieSides || defaultSides, active = state.armedManeuver && state.armedManeuver.name === man.name, shortName = man.name.replace(/\s+(?:Attack|Strike)$/i, ''); return `<button type="button" data-man-idx="${idx}" class="maneuver-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${active ? 'bg-gradient-to-b from-amber-500/30 to-amber-950/50 border-amber-300 text-amber-100 ring-1 ring-amber-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-amber-500/40 hover:border-amber-400 text-amber-200'}"><span class="font-display text-xs font-bold text-amber-300">+1d${sides}</span><span class="h-3.5 w-px bg-amber-500/30"></span><span class="text-[11px] font-medium">${escapeHtml(shortName)}</span></button>`; }).join('');
-      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => { const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return; if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; } else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1; } syncBonusDieUI(); updateRollReadout(); }));
+      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => { const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return; if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; } else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1; playDiceSound('roll'); } syncBonusDieUI(); updateRollReadout(); }));
     }
 
     function updateDcHeaderUI() { const dcBox = document.getElementById('dc-box'), kickerEl = document.getElementById('dc-kicker'), valEl = document.getElementById('dc-value'); if (!dcBox || !kickerEl || !valEl) return; if (state.dc > 0) { kickerEl.textContent = state.isAttackRoll ? 'Target Armor Class' : 'Difficulty Class'; valEl.textContent = String(state.dc); dcBox.classList.remove('hidden'); } else dcBox.classList.add('hidden'); }
-    function updateRollOutcomeBanner(total) { const banner = document.getElementById('roll-outcome-banner'); if (!banner) return; if (total === null || total === undefined || state.dc <= 0) { banner.classList.add('hidden'); banner.textContent = ''; return; } const success = Number(total) >= Number(state.dc); banner.textContent = state.isAttackRoll ? (success ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`) : (success ? `SUCCESS! (${total} vs DC ${state.dc})` : `FAILURE (${total} vs DC ${state.dc})`); banner.className = success ? 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200'; banner.classList.remove('hidden'); }
+
+    function updateFloatingTotalUI(total) {
+      const floatEl = document.getElementById('roll-floating-total');
+      if (!floatEl) return;
+      if (total === null || total === undefined) { floatEl.classList.add('hidden'); floatEl.textContent = ''; return; }
+      const tone = getRawDieTone();
+      let cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-amber-500/20 border-amber-400/75 text-amber-100';
+      let tag = '';
+      if (tone === 'crit') { cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-emerald-500/25 border-emerald-300 text-emerald-100'; tag = ' · NAT 20!'; }
+      else if (tone === 'fumble') { cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-rose-500/25 border-rose-400 text-rose-100'; tag = ' · NAT 1!'; }
+      else if (state.dc > 0) {
+        const success = Number(total) >= Number(state.dc);
+        cls = success ? 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
+        tag = state.isAttackRoll ? (success ? ' · HIT' : ' · MISS') : (success ? ' · PASS' : ' · FAIL');
+      }
+      floatEl.className = cls;
+      floatEl.textContent = `Final Total: ${total}${tag}`;
+      floatEl.classList.remove('hidden');
+    }
+
+    function updateRollOutcomeBanner(total) {
+      const banner = document.getElementById('roll-outcome-banner'); if (!banner) return;
+      if (total === null || total === undefined || state.dc <= 0) { banner.classList.add('hidden'); banner.textContent = ''; return; }
+      const success = Number(total) >= Number(state.dc);
+      banner.textContent = state.isAttackRoll ? (success ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`) : (success ? `SUCCESS! (${total} vs DC ${state.dc})` : `FAILURE (${total} vs DC ${state.dc})`);
+      banner.className = success ? 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
+      banner.classList.remove('hidden');
+    }
+
     function computeEffectiveTotal() { if (state.lastRoll === null) return null; const ridersSum = (state.activeRiders || []).reduce((s, rd) => s + (rd.armed && rd.total !== null ? Number(rd.total) : 0), 0); return Number(state.lastRoll) + (Number(state.modifier) || 0) + (state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0) + ridersSum; }
 
     function syncBonusDieUI() {
@@ -3280,6 +3761,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function updateRollReadout() {
       document.getElementById('overlay-label').textContent = state.rollDisplayName || state.skillLabel; document.getElementById('overlay-subtitle').textContent = state.rollSubtitle || 'Skill Check';
+      syncDiceSfxUI();
       const modeBanner = document.getElementById('roll-mode-banner'), toolPill = document.getElementById('roll-tool-pill');
       if (modeBanner) {
         if (state.dieSides === 20 && state.rollMode !== 'normal') {
@@ -3312,15 +3794,16 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       const sub = document.getElementById('die-sub'), useBtn = document.getElementById('btn-use-roll');
       if (state.lastRoll === null) {
         sub.textContent = state.diceCount > 1 ? `Tap die to roll ${state.diceCount}d${state.dieSides}` : (state.rollMode === 'advantage' ? 'Tap die to roll 2d20 (Advantage)' : state.rollMode === 'disadvantage' ? 'Tap die to roll 2d20 (Disadvantage)' : state.rollMode === 'super_advantage' ? 'Tap die to roll 3d20' : `Tap die to roll d${state.dieSides}`);
-        useBtn.disabled = true; updateRollOutcomeBanner(null); drawPolyhedronDie(state.dieSides, state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`, 0.36, dieIdleAngle, 0, false); startDieIdleLoop(); return;
+        useBtn.disabled = true; updateFloatingTotalUI(null); updateRollOutcomeBanner(null);
+        drawPolyhedronDie(state.dieSides, state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`, 0.36, dieIdleAngle, 0, false, 'normal'); startDieIdleLoop(); return;
       }
       stopDieIdleLoop(); const pendingRider = getNextUnrolledRider(); useBtn.disabled = Boolean(pendingRider);
-      const effTotal = computeEffectiveTotal(), bonusVal = state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0, extraParts = [];
-      if (state.modifier !== 0) extraParts.push(state.modifier > 0 ? `+ ${state.modifier}` : `- ${Math.abs(state.modifier)}`);
-      (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total !== null) extraParts.push(`+ ${rd.total} (${rd.name})`); });
-      if (bonusVal > 0) extraParts.push(`+ ${bonusVal} (${state.armedManeuver ? state.armedManeuver.name.replace(/\s+(?:Attack|Strike)$/i, '') : `1d${state.bonusDieSides}`})`);
-      sub.textContent = pendingRider ? `${state.skillLabel}: ${effTotal} · Tap die or Roll Riders (${pendingRider.name})` : `${state.skillLabel}: ${effTotal}${extraParts.length > 0 ? ` (${state.lastRoll} ${extraParts.join(' ')})` : ''}`;
-      updateRollOutcomeBanner(effTotal); drawPolyhedronDie(state.dieSides, String(effTotal), 0.28, 0.42, 0, true);
+      const effTotal = computeEffectiveTotal(), tone = getRawDieTone();
+      const rawPoolLabel = (state.diceCount > 1 && Array.isArray(state.rollPool) && state.rollPool.length > 1) ? `Raw [${state.rollPool.join(' + ')}] = ${state.lastRoll}` : `Raw Die: ${state.lastRoll}`;
+      sub.textContent = pendingRider ? `${rawPoolLabel} · Tap die or Roll Riders (${pendingRider.name})` : `${rawPoolLabel} · Final Total: ${effTotal}`;
+      updateFloatingTotalUI(effTotal);
+      updateRollOutcomeBanner(effTotal);
+      drawPolyhedronDie(state.dieSides, String(state.lastRoll), 0.28, 0.42, 0, true, tone);
     }
 
     function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skill Check', mod = 0, dc = 0, sides = 20, diceCount = 1, mode = 'normal', modeReason = '', toolName = '', purpose = 'other', isAttack = false, actionText = '', dmgSpec = null, chainedAttack = null, isCritDamage = false } = {}) {
@@ -3338,7 +3821,12 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       updateRollReadout(); document.getElementById('roll-overlay').classList.remove('hidden'); startDieIdleLoop();
     }
 
-    function closeRollModal() { stopDieIdleLoop(); document.getElementById('roll-overlay').classList.add('hidden'); if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI(); }
+    function closeRollModal() {
+      stopDieIdleLoop();
+      if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
+      document.getElementById('roll-overlay').classList.add('hidden');
+      if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI();
+    }
 
     function evaluateAttackOutcome(rollObj) {
       const isSingleD20 = Number(rollObj.sides) === 20 && (Number(rollObj.diceCount) || 1) === 1, targetName = String(state.combatState?.pendingTargetName || '').toLowerCase(), targetObj = (state.combatState?.enemies || []).find((e) => targetName && e.name.toLowerCase().includes(targetName)) || getPrimaryEnemyObj(), isCursed = Boolean(targetObj && /\bcursed\b/i.test(targetObj.status || ''));
@@ -3385,43 +3873,56 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       } else { const pool = Array.from({ length: count }, () => Math.floor(Math.random() * state.dieSides) + 1); state.rollPool = pool; state.lastRoll = pool.reduce((sum, n) => sum + n, 0); }
     }
 
+    function playOutcomeSoundIfDone() {
+      if (getNextUnrolledRider()) return;
+      const tone = getRawDieTone();
+      if (tone === 'crit') playDiceSound('crit');
+      else if (tone === 'fumble') playDiceSound('fumble');
+      else if (state.dc > 0 && computeEffectiveTotal() >= state.dc) playDiceSound('hit');
+    }
+
     function triggerDieRoll() {
       if (isRollingAnim) return;
       const nextRider = state.lastRoll !== null ? getNextUnrolledRider() : null;
       if (nextRider) {
-        stopDieIdleLoop(); isRollingAnim = true; const rSides = nextRider.sides || 6, start = performance.now(), duration = 420;
-        const stepR = (now) => { const p = Math.min(1, (now - start) / duration); if (p < 1) { drawPolyhedronDie(rSides, String(Math.floor(Math.random() * rSides) + 1), p * 5, p * 7, 0, false); document.getElementById('die-sub').textContent = `Rolling ${nextRider.name}...`; requestAnimationFrame(stepR); return; } nextRider.total = rollSingleRider(nextRider); isRollingAnim = false; updateRollReadout(); scheduleFastRollIfReady(); };
+        stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); const rSides = nextRider.sides || 6, start = performance.now(), duration = 420;
+        const stepR = (now) => { const p = Math.min(1, (now - start) / duration); if (p < 1) { drawPolyhedronDie(rSides, String(Math.floor(Math.random() * rSides) + 1), p * 5, p * 7, 0, false, 'normal'); document.getElementById('die-sub').textContent = `Rolling ${nextRider.name}...`; requestAnimationFrame(stepR); return; } nextRider.total = rollSingleRider(nextRider); isRollingAnim = false; updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady(); };
         requestAnimationFrame(stepR); return;
       }
-      stopDieIdleLoop(); isRollingAnim = true; state.lastRoll = null; state.rollPool = null;
+      stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); state.lastRoll = null; state.rollPool = null;
       (state.activeRiders || []).forEach((rd) => { if (!(rd.flat > 0)) rd.total = null; });
-      document.getElementById('btn-use-roll').disabled = true; updateRollOutcomeBanner(null);
+      document.getElementById('btn-use-roll').disabled = true; updateFloatingTotalUI(null); updateRollOutcomeBanner(null);
       const targetRx = 0.28, targetRy = 0.42, startRx = -1.2 + Math.random() * 2.4, startRy = Math.random() * Math.PI * 2, spinTurnsY = (3 + Math.floor(Math.random() * 2)) * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 560;
       const step = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3);
-        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false); document.getElementById('die-sub').textContent = 'Rolling...'; requestAnimationFrame(step); return; }
+        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal'); document.getElementById('die-sub').textContent = 'Rolling...'; requestAnimationFrame(step); return; }
         rollMainDieValues(); isRollingAnim = false;
         const dieBtn = document.getElementById('die-btn'); if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
-        updateRollReadout(); scheduleFastRollIfReady();
+        updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady();
       };
       requestAnimationFrame(step);
     }
 
     function triggerRollAllDice() {
-      if (isRollingAnim) return; stopDieIdleLoop(); isRollingAnim = true; document.getElementById('btn-use-roll').disabled = true;
+      if (isRollingAnim) return; stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); document.getElementById('btn-use-roll').disabled = true;
       const targetRx = 0.28, targetRy = 0.42, startRx = -1.1 + Math.random() * 2.2, startRy = Math.random() * Math.PI * 2, spinTurnsY = 3 * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 480;
       const stepAll = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3);
-        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false); document.getElementById('die-sub').textContent = 'Rolling all armed dice...'; requestAnimationFrame(stepAll); return; }
+        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal'); document.getElementById('die-sub').textContent = 'Rolling all armed dice...'; requestAnimationFrame(stepAll); return; }
         if (state.lastRoll === null) rollMainDieValues();
         (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total === null && !(rd.flat > 0)) rd.total = rollSingleRider(rd); });
         if (state.bonusDieSides > 0 && state.bonusRoll === null) state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1;
         isRollingAnim = false; const dieBtn = document.getElementById('die-btn'); if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
-        updateRollReadout(); scheduleFastRollIfReady();
+        updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady();
       };
       requestAnimationFrame(stepAll);
     }
 
+    document.getElementById('btn-toggle-dice-sfx')?.addEventListener('click', () => {
+      state.diceSfxEnabled = !state.diceSfxEnabled;
+      localStorage.setItem(DICE_SFX_KEY, state.diceSfxEnabled ? '1' : '0');
+      syncDiceSfxUI();
+    });
     document.getElementById('die-btn')?.addEventListener('click', triggerDieRoll);
     document.getElementById('btn-roll-all')?.addEventListener('click', triggerRollAllDice);
     document.getElementById('btn-use-roll')?.addEventListener('click', commitRollResult);
@@ -3439,7 +3940,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     document.getElementById('btn-mod-minus')?.addEventListener('click', () => { state.modifier = (Number(state.modifier) || 0) - 1; updateRollReadout(); });
     document.getElementById('btn-mod-plus')?.addEventListener('click', () => { state.modifier = (Number(state.modifier) || 0) + 1; updateRollReadout(); });
     document.getElementById('bonus-die-select')?.addEventListener('change', (e) => { state.armedManeuver = null; state.bonusDieSides = Number(e.target.value) || 0; state.bonusRoll = null; syncBonusDieUI(); updateRollReadout(); });
-    document.getElementById('btn-roll-bonus-die')?.addEventListener('click', () => { const sides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0); if (sides <= 0) return; state.bonusRoll = Math.floor(Math.random() * sides) + 1; syncBonusDieUI(); updateRollReadout(); scheduleFastRollIfReady(); });
+    document.getElementById('btn-roll-bonus-die')?.addEventListener('click', () => { const sides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0); if (sides <= 0) return; state.bonusRoll = Math.floor(Math.random() * sides) + 1; playDiceSound('roll'); syncBonusDieUI(); updateRollReadout(); scheduleFastRollIfReady(); });
     document.getElementById('chk-fast-roll')?.addEventListener('change', (e) => { state.fastRoll = Boolean(e.target.checked); localStorage.setItem(FAST_ROLL_KEY, state.fastRoll ? '1' : '0'); if (state.fastRoll) scheduleFastRollIfReady(); else if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; } });
     document.getElementById('btn-clear-roll')?.addEventListener('click', clearPendingRoll);
     document.getElementById('btn-open-roll')?.addEventListener('click', () => { if (state.turnPhase !== 'EVALUATING_OPTION' && state.turnPhase !== 'RESOLVING_OUTCOME') openRollModal({ label: 'Free Roll', displayName: 'Free Dice Roll', subtitle: 'Ad-Hoc Roll', mod: 0, dc: 0, sides: 20, diceCount: 1, mode: 'normal' }); });
@@ -3476,9 +3977,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     document.getElementById('btn-cycle-model')?.addEventListener('click', cycleGeminiModel);
     document.getElementById('btn-pull-repo')?.addEventListener('click', async () => {
       const cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings first.', 'warn'); return; }
-      await beginBusyState('Pulling from GitHub...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`);
-      try { await loadCampaignFromGitHub(); appendSystemMessage('Pulled latest campaign & character files from GitHub.', 'success'); }
-      catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+      await beginBusyState('Pulling from GitHub...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`, 'story');
+      try { await loadCampaignFromGitHub(true); await endBusyState(); appendSystemMessage('Pulled latest campaign, character & notes files from GitHub.', 'success'); }
+      catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
     });
     document.getElementById('header-campaign-select')?.addEventListener('change', async (e) => {
       const nextId = e.target.value; if (!nextId) return; const store = loadStore(); if (store.activeProfileId === nextId) return;
@@ -3605,15 +4106,16 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (prevActiveId !== prof.id) { resetLoadedFilesState(); loadCampaignMemory(prof.id); }
       const cfg = getConfig();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
-        await beginBusyState('Loading Campaign...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`);
-        try { await loadCampaignFromGitHub(); appendSystemMessage(`Loaded ${cfg.campaignName} from GitHub.`, 'success'); }
-        catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
+        await beginBusyState('Loading Campaign...', `Syncing ${cfg.ghOwner}/${cfg.ghRepo}`, 'story');
+        try { await loadCampaignFromGitHub(); await endBusyState(); appendSystemMessage(`Loaded ${cfg.campaignName} from GitHub.`, 'success'); }
+        catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
       } else renderStoryLogFromState();
     });
 
     (async function initApp() {
       const store = loadStore(); updateBadge(); loadCampaignMemory(store.activeProfileId);
-      renderCharacterUI(state.parsedChar); renderCampaignTrackerUI(parseCampaignTracker('', ''), false); renderAssetsUI();
+      renderCharacterUI(state.parsedChar); renderCampaignTrackerUI(parseCampaignTracker('', ''), false); renderAssetsUI(); renderNotesUI();
+      syncDesktopRightTabsUI(); syncDiceSfxUI();
       const cfg = getConfig();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) { try { await loadCampaignFromGitHub(); } catch (err) { appendSystemMessage(err.message, 'error'); } }
     })();
