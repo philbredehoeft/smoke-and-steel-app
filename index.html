@@ -114,6 +114,7 @@
                 <span id="econ-ac-pill" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 font-bold">AC +5</span>
               </div>
               <div class="flex items-center gap-1">
+                <button id="btn-toggle-manual-turn" type="button" title="Toggle Auto-End vs Hold Turn so you can still Move/Bonus Action after attacking" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium transition">Auto-End</button>
                 <button id="btn-action-surge" type="button" class="hidden px-1.5 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-200 font-semibold transition">Surge</button>
                 <button id="btn-end-combat-turn" type="button" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/50 text-amber-200 font-semibold transition">End Turn →</button>
               </div>
@@ -778,7 +779,7 @@
       diceSfxEnabled: localStorage.getItem(DICE_SFX_KEY) !== '0',
       chainedAttack: null, dmgSpec: null, armedManeuver: null, activeRiders: [], vexAdvantage: false,
       movesCollapsed: false, movesMixMode: false, preparedMoves: [],
-      turnPhase: 'IDLE', rollQueueState: null, fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', lastFailedRequest: null, lastDmRenderContext: null, wakeLock: null,
+      turnPhase: 'IDLE', rollQueueState: null, fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', manualEndTurn: localStorage.getItem('solo_rpg_manual_end_v1') === '1', lastFailedRequest: null, lastDmRenderContext: null, wakeLock: null,
       oocMode: false, oocArtMode: false, oocHistory: [], oocArtDrafts: {}, lastSceneImagePath: '',
       characterName: 'Player', concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false,
       equippedWeapon: { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 },
@@ -2657,12 +2658,13 @@ RULES:
         engineRollLines.push(`${playerName} Initiative: ${initRollTotal}`); engineLog.push(`Initiative Order locked: ${state.initiativeBoard.map((b) => `${b.name} (${b.initiative})`).join(' -> ')}`);
       }
 
-      const actionsLeft = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1), bonusActionKeepsTurn = isBonusHeal && actionsLeft > 0, hasActionSurgeLeft = !(initStep || isInitRoll) && !isEndTurnCmd && actionsLeft > 0, onlyInitNoAction = (initStep || isInitRoll) && !dealtAnyPlayerDamage && !missedSingleAttack && !hasAnyDamageOrAttackInQueue;
-      const shouldStepQueue = !isReactionOnlyAction && !bonusActionKeepsTurn && !hasActionSurgeLeft && !waitingForChainedDamage && (onlyInitNoAction || dealtAnyPlayerDamage || missedSingleAttack || isEndTurnCmd || isMainNoRollAction || isHealRoll || hasAnyDamageOrAttackInQueue);
+      const actionsLeft = Number.isFinite(Number(econ.actionsRemaining)) ? Number(econ.actionsRemaining) : (econ.actionUsed ? 0 : 1), bonusActionKeepsTurn = isBonusHeal && actionsLeft > 0, hasActionSurgeLeft = !(initStep || isInitRoll) && !isEndTurnCmd && actionsLeft > 0, heldByManualEnd = Boolean(state.manualEndTurn) && !(initStep || isInitRoll) && !isEndTurnCmd, onlyInitNoAction = (initStep || isInitRoll) && !dealtAnyPlayerDamage && !missedSingleAttack && !hasAnyDamageOrAttackInQueue;
+      const shouldStepQueue = !isReactionOnlyAction && !bonusActionKeepsTurn && !hasActionSurgeLeft && !heldByManualEnd && !waitingForChainedDamage && (onlyInitNoAction || dealtAnyPlayerDamage || missedSingleAttack || isEndTurnCmd || isMainNoRollAction || isHealRoll || hasAnyDamageOrAttackInQueue);
       const displayRound = Math.max(1, Number(combat.round) || 1);
       if (!shouldStepQueue) {
         if (isReactionOnlyAction) engineLog.push(`${playerName} reacted with Shield (AC ${getEffectiveAc()} until start of next turn).`);
         else if (bonusActionKeepsTurn) engineLog.push(`${playerName} used a Bonus Action and still has Action ${actionsLeft}/1 remaining.`);
+        else if (heldByManualEnd) engineLog.push(`${playerName} resolved this step (Hold Turn ON — enemies wait until you click End Turn).`);
         else if (hasActionSurgeLeft && (dealtAnyPlayerDamage || missedSingleAttack || isMainNoRollAction)) engineLog.push(`${playerName} still has Action ${actionsLeft}/1 remaining — enemies wait.`);
         renderCharacterUI(state.parsedChar); renderCombatTrackerUI();
         return { engineLog, engineRollLines, enginePlayerHpDelta, engineKillXp, potionAutoDeducted, displayRound, combatEndedNow: false, wasInCombat };
@@ -2901,7 +2903,6 @@ RULES:
         if (/gate\s*1\b/i.test(curLoc) && !/cleared|defeated|open/i.test(curLoc)) nextLoc = 'Proving Pit — Gate 1 Cleared';
         else if (curLoc && !/cleared|defeated/i.test(curLoc) && curLoc === (state.campaignMeta?.location || curLoc)) nextLoc = `${curLoc} — Cleared`;
         if (!nextDesc) nextDesc = 'The final enemy is out of the fight. The path ahead lies open.';
-        const mDirty = completeActiveEncounterMilestones(); mDirty.forEach((k) => dirty.add(k)); if (mDirty.length > 0) appliedNotes.push('Milestone completed!');
       }
       if (Array.isArray(dmResult.milestone_updates) && dmResult.milestone_updates.length > 0) { updateMilestonesInMarkdown(dmResult.milestone_updates, true).forEach((k) => dirty.add(k)); saveSectionCheckpoint(`Milestone: ${nextLoc || 'Progress'}`); }
       syncSceneHeaderUI(nextLoc || undefined, nextDesc || undefined);
@@ -3009,8 +3010,9 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 2. NOVEL-STYLE SPOKEN DIALOGUE: Whenever ${activeFirst} speaks with, questions, threatens, or interacts with NPCs/allies (like Darek) or enemies, write **live spoken dialogue in quotation marks** for BOTH ${activeFirst} and the NPCs! Match ${activeFirst}'s personality and speech style from the character sheet—never summarize conversations indirectly when actual back-and-forth dialogue fits.
 3. ENGINE AUTHORITY: Never invent or alter dice numbers, HP math, or kills—treat [ENGINE COMBAT & ROLL LOG] as final fact! Outside combat, use \`state_delta\` for exact \`hp_delta\`, \`gold_delta\`, \`inventory_add\`/\`inventory_remove\`, \`shield_equipped\`, \`equipped_weapon\`, and \`companion_updates\`. NEVER re-award gold or items already listed in \`Current Inventory\` / previous turns!
 4. COMBAT EVENTS & FACTIONS: If NPCs/traps/spiders damage an enemy in narration, record exact damage in \`combat_events.damage_enemies\`. If enemies are unaware of a Hidden player or fighting other monsters, set \`attitude\` to \`"unaware"\` or \`"fighting_enemies"\`. If enemies surrender, are bound unconscious, or are left behind, update \`combat_events.apply_statuses\` or \`remove_enemies\` and set \`combat.active: false\` when no hostile threats remain.
-5. PACING: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
-6. Provide 3-4 diverse \`suggested_options\` in natural story language (never include dice formulas, DCs, or ACs).`;
+5. STRICT CANON & ANTI-HALLUCINATION: Follow \`STORY_ENGINE.md\` and \`CAMPAIGN_STATE.md\` strictly. Never invent unscripted trapdoors, secret tunnels, or hidden rooms, and NEVER relocate canonical NPCs, bosses, or quest objectives to match where ${activeFirst} happens to look. A high skill roll in an ordinary or empty spot reveals realistic terrain, lore, or a subtle pointer toward the true path—never fabricated shortcuts.
+6. PACING BRAKE: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Resolve ONLY ${activeFirst}'s immediate action in the current scene—never fast-forward travel, skip intermediate rooms, or rush toward the ending. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
+7. Provide 3-4 diverse \`suggested_options\` in natural story language (never include dice formulas, DCs, or ACs).`;
       const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, shield_equipped: { type: 'BOOLEAN' }, equipped_weapon: { type: 'OBJECT', properties: { name: { type: 'STRING' }, atkMod: { type: 'INTEGER' }, count: { type: 'INTEGER' }, sides: { type: 'INTEGER' }, dmgMod: { type: 'INTEGER' } } }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, companion_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, ac: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, status: { type: 'STRING' }, add_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove: { type: 'BOOLEAN' } }, required: ['name'] } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
       const { recentTurns, compactUserTurn, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
@@ -3019,7 +3021,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
       const dmJsonHint = `\nReturn ONLY valid JSON with keys: location, scene_summary, scene_image, auto_rolls, narrative, hp_delta, gold_delta, xp_delta, milestone_updates, state_delta, campaign_note, story_note, character_note, combat, combat_events, suggested_options.`;
       for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
         const activeModel = candidateModels[mIdx], isGemma = /^gemma-/i.test(activeModel), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
-        const genConfig = isGemma ? { responseMimeType: 'application/json', temperature: inCombatNow ? 0.74 : 0.88 } : { responseMimeType: 'application/json', responseSchema, temperature: inCombatNow ? 0.74 : 0.88 };
+        const genConfig = isGemma ? { responseMimeType: 'application/json', temperature: inCombatNow ? 0.72 : 0.64 } : { responseMimeType: 'application/json', responseSchema, temperature: inCombatNow ? 0.72 : 0.64 };
         if (cfg.thinkingLevel && cfg.thinkingLevel !== 'auto' && /^gemini-[34]/i.test(activeModel)) genConfig.thinkingConfig = { thinkingLevel: cfg.thinkingLevel };
         const sysTxt = isGemma ? `${systemInstruction}${dmJsonHint}` : systemInstruction;
         const payload = JSON.stringify({ systemInstruction: { parts: [{ text: sysTxt }] }, contents, generationConfig: genConfig });
@@ -3043,7 +3045,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
         try {
           const orMsgs = []; recentTurns.forEach((t) => { if (t.user) orMsgs.push({ role: 'user', content: t.user }); if (t.model) orMsgs.push({ role: 'assistant', content: t.model }); });
           orMsgs.push({ role: 'user', content: prompt });
-          const orRes = await callOpenRouterFallback(cfg, `${systemInstruction}${dmJsonHint}`, orMsgs, true, inCombatNow ? 0.74 : 0.88);
+          const orRes = await callOpenRouterFallback(cfg, `${systemInstruction}${dmJsonHint}`, orMsgs, true, inCombatNow ? 0.72 : 0.64);
           const parsed = JSON.parse(orRes.text); return { parsed, rawJsonText: orRes.text, modelUsed: orRes.modelUsed, compactUserTurn, compactModelTurn: buildCompactHistoryModel(parsed) };
         } catch (orErr) { failures.push(orErr.message); }
       }
@@ -3197,7 +3199,10 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.compactModelTurn }];
         state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
         await endBusyState();
-        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: 0, sceneImagePath, rollSummary: '', narrative: cleanedProse, suggestedOptions: options }, true);
+        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
+        if (dmResponse.modelUsed && dmResponse.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
+          appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${dmResponse.modelUsed} handled this turn.`, 'warn');
+        }
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           const dirty = new Set(); if (updateCampaignLocationAndDescInMarkdown(dm.location, dm.scene_summary)) dirty.add('campaign');
           if (state.files.campaign.path && dm.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dm.campaign_note.trim()}\n`; dirty.add('campaign'); }
