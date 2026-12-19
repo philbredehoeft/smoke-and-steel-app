@@ -3199,9 +3199,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.compactModelTurn }];
         state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
         await endBusyState();
-        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
-        if (dmResponse.modelUsed && dmResponse.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
-          appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${dmResponse.modelUsed} handled this turn.`, 'warn');
+        pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: 0, sceneImagePath, rollSummary: '', narrative: cleanedProse, suggestedOptions: options }, true);
+        if (res.modelUsed && res.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
+          appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${res.modelUsed} handled this turn.`, 'warn');
         }
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           const dirty = new Set(); if (updateCampaignLocationAndDescInMarkdown(dm.location, dm.scene_summary)) dirty.add('campaign');
@@ -3317,6 +3317,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound, combinedRollLines };
         await endBusyState();
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
+        if (dmResponse.modelUsed && dmResponse.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
+          appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${dmResponse.modelUsed} handled this turn.`, 'warn');
+        }
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
           if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
           if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, primaryRoll).catch((ghErr) => appendSystemMessage(`GitHub background sync warning: ${ghErr.message}`, 'warn'));
@@ -3981,6 +3984,19 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     document.getElementById('btn-ooc-art-toggle')?.addEventListener('click', () => { if (!state.oocMode) setOocMode(true); state.oocArtMode = !state.oocArtMode; syncOocModeUI(); });
     document.getElementById('btn-resume-roll-queue')?.addEventListener('click', () => { if (state.turnPhase === 'AWAITING_ROLLS' && state.rollQueueState) openNextQueuedRoll(); });
     document.getElementById('btn-cancel-roll-queue')?.addEventListener('click', () => cancelRollQueue(true));
+    function syncManualTurnBtnUI() {
+      const btn = document.getElementById('btn-toggle-manual-turn');
+      if (!btn) return;
+      btn.textContent = state.manualEndTurn ? 'Hold Turn' : 'Auto-End';
+      btn.className = state.manualEndTurn
+        ? 'px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-sky-200 font-semibold transition'
+        : 'px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium transition';
+    }
+    document.getElementById('btn-toggle-manual-turn')?.addEventListener('click', () => {
+      state.manualEndTurn = !state.manualEndTurn;
+      localStorage.setItem('solo_rpg_manual_end_v1', state.manualEndTurn ? '1' : '0');
+      syncManualTurnBtnUI();
+    });
     document.getElementById('btn-end-combat-turn')?.addEventListener('click', () => { if (state.turnPhase === 'IDLE' && !state.isBusy && state.combatState?.active) executePlayerActionTurn('End Turn', null); });
     document.getElementById('btn-action-surge')?.addEventListener('click', () => {
       if (state.turnPhase !== 'IDLE' || state.isBusy || !state.combatState?.active) return;
@@ -4132,7 +4148,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     (async function initApp() {
       const store = loadStore(); updateBadge(); loadCampaignMemory(store.activeProfileId);
       renderCharacterUI(state.parsedChar); renderCampaignTrackerUI(parseCampaignTracker('', ''), false); renderAssetsUI(); renderNotesUI();
-      setDesktopRightTab('adventures'); syncDiceSfxUI();
+      setDesktopRightTab('adventures'); syncDiceSfxUI(); syncManualTurnBtnUI();
       const cfg = getConfig();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) { try { await loadCampaignFromGitHub(); } catch (err) { appendSystemMessage(err.message, 'error'); } }
     })();
