@@ -3435,34 +3435,46 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         if (diceAudioCtx.state === 'suspended') diceAudioCtx.resume();
         const now = diceAudioCtx.currentTime;
         if (kind === 'roll') {
-          [0, 0.08, 0.17, 0.27].forEach((offset, idx) => {
-            const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
+          [0, 0.07, 0.15, 0.25].forEach((offset, idx) => {
+            // Crisp noise "clack"
+            const len = Math.floor(diceAudioCtx.sampleRate * 0.035);
+            const buf = diceAudioCtx.createBuffer(1, len, diceAudioCtx.sampleRate);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.35));
+            const noise = diceAudioCtx.createBufferSource(); noise.buffer = buf;
+            const filter = diceAudioCtx.createBiquadFilter(); filter.type = 'bandpass';
+            filter.frequency.value = 950 + idx * 180 + Math.random() * 250; filter.Q.value = 2.2;
+            const nGain = diceAudioCtx.createGain(); nGain.gain.setValueAtTime(0.32, now + offset);
+            noise.connect(filter); filter.connect(nGain); nGain.connect(diceAudioCtx.destination);
+            noise.start(now + offset);
+            // Warm wooden "thud"
+            const osc = diceAudioCtx.createOscillator(), oGain = diceAudioCtx.createGain();
             osc.type = 'triangle';
-            osc.frequency.setValueAtTime(220 + idx * 45 + Math.random() * 40, now + offset);
-            osc.frequency.exponentialRampToValueAtTime(95, now + offset + 0.055);
-            gain.gain.setValueAtTime(0.06, now + offset);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
-            osc.connect(gain); gain.connect(diceAudioCtx.destination);
+            osc.frequency.setValueAtTime(190 + idx * 25, now + offset);
+            osc.frequency.exponentialRampToValueAtTime(75, now + offset + 0.055);
+            oGain.gain.setValueAtTime(0.18, now + offset);
+            oGain.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.06);
+            osc.connect(oGain); oGain.connect(diceAudioCtx.destination);
             osc.start(now + offset); osc.stop(now + offset + 0.065);
           });
         } else if (kind === 'crit' || kind === 'hit') {
           const freqs = kind === 'crit' ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37];
           freqs.forEach((f, idx) => {
             const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
-            osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + idx * 0.06);
-            gain.gain.setValueAtTime(0.055, now + idx * 0.06);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.06 + 0.28);
+            osc.type = 'sine'; osc.frequency.setValueAtTime(f, now + idx * 0.065);
+            gain.gain.setValueAtTime(0.16, now + idx * 0.065);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.065 + 0.32);
             osc.connect(gain); gain.connect(diceAudioCtx.destination);
-            osc.start(now + idx * 0.06); osc.stop(now + idx * 0.06 + 0.3);
+            osc.start(now + idx * 0.065); osc.stop(now + idx * 0.065 + 0.34);
           });
         } else if (kind === 'fumble') {
-          [196, 155.56].forEach((f, idx) => {
+          [196, 146.83].forEach((f, idx) => {
             const osc = diceAudioCtx.createOscillator(), gain = diceAudioCtx.createGain();
-            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f, now + idx * 0.12);
-            gain.gain.setValueAtTime(0.035, now + idx * 0.12);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.12 + 0.22);
+            osc.type = 'sawtooth'; osc.frequency.setValueAtTime(f, now + idx * 0.13);
+            gain.gain.setValueAtTime(0.10, now + idx * 0.13);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.13 + 0.24);
             osc.connect(gain); gain.connect(diceAudioCtx.destination);
-            osc.start(now + idx * 0.12); osc.stop(now + idx * 0.12 + 0.24);
+            osc.start(now + idx * 0.13); osc.stop(now + idx * 0.13 + 0.26);
           });
         }
       } catch (_) {}
