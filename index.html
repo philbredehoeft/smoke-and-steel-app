@@ -651,7 +651,7 @@
     function escapeHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     function escapeRegex(s) { return String(s ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
     function titleCaseName(raw) { return String(raw || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()); }
-    function isCharDocPath(p) { const f = String(p || '').split('/').pop(); return Boolean(f && !/_(?:hist|history)\b|^readme\b/i.test(f) && (/\.md$/i.test(f) || !/\.[a-z0-9]{1,8}$/i.test(f))); }
+    function isCharDocPath(p) { const f = String(p || '').split('/').pop(); return Boolean(f && !/_(?:hist|history|base)\b|^readme\b/i.test(f) && (/\.md$/i.test(f) || !/\.[a-z0-9]{1,8}$/i.test(f))); }
     function getCharStem(p) { return String(p || '').split('/').pop().replace(/(?:_chr)?(?:\.md)?$/i, '').toLowerCase(); }
     function formatCharSwitcherLabel(path) { const parts = String(path || '').split('/'), file = parts.pop() || ''; return file.replace(/(?:_chr)?(?:\.md)?$/i, '').replace(/[_-]+/g, ' ').trim() || titleCaseName(parts.pop() || 'Character'); }
     function inferCampaignDirFromPaths(obj) { if (obj && typeof obj.campaignDir === 'string') return obj.campaignDir.replace(/^\/+|\/+$/g, ''); const probe = String(obj?.campaignPath || obj?.rulesPath || obj?.storyPath || obj?.sessionLogPath || '').trim(), idx = probe.lastIndexOf('/'); return idx >= 0 ? probe.slice(0, idx) : ''; }
@@ -2494,7 +2494,22 @@ RULES:
       const cfg = getConfig(), baseline = loadBaselineSnapshot(cfg.profileId), charPath = state.files.character.path;
       if (baseline && baseline.campaign) { if (state.files.campaign.path) state.files.campaign.content = baseline.campaign; }
       else if (state.files.campaign.content) state.files.campaign.content = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
-      const savedCharMd = charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '';
+      let baseCharMd = '';
+      if (charPath && cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+        const parts = charPath.split('/');
+        const parentDir = parts.slice(0, -1).join('/');
+        const stem = getCharStem(charPath);
+        const dirPrefix = parentDir ? `${parentDir}/` : '';
+        const baseCandidates = (state.repoTree || []).filter((i) => i.type === 'blob' && i.path.startsWith(dirPrefix) && !i.path.slice(dirPrefix.length).includes('/') && /_base\.md$/i.test(i.path));
+        const matchedBase = baseCandidates.find((b) => stem && getCharStem(b.path.replace(/_base(?=\.md$)/i, '')) === stem) || baseCandidates[0];
+        if (matchedBase) {
+          try {
+            const baseFile = await ghGetFile(cfg, matchedBase.path);
+            if (baseFile.content) baseCharMd = baseFile.content;
+          } catch (_) {}
+        }
+      }
+      const savedCharMd = baseCharMd || (charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '');
       if (charPath && savedCharMd) state.files.character.content = savedCharMd; else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
       state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = extractPrimaryWeaponProfile(state.files.character.content || ''); state.companions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
       renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), false); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
