@@ -27,6 +27,17 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     .writing-vertical { writing-mode: vertical-rl; text-orientation: mixed; }
+  
+    /* Mobile & combat HUD polish */
+    @media (max-width: 420px) {
+      header .flex.items-center.gap-1\.5, header .flex.items-center.gap-2 { min-width: 0; }
+      #campaign-select { max-width: 7.5rem; min-width: 0; font-size: 0.75rem; }
+      #model-cycle-btn { padding-left: 0.375rem; padding-right: 0.375rem; }
+    }
+    #combat-status-pill {
+      backdrop-filter: blur(8px);
+    }
+
   </style>
 </head>
 <body class="bg-canvas text-stone-100 font-sans antialiased selection:bg-amber-500/30 selection:text-amber-200 overflow-hidden">
@@ -572,7 +583,7 @@
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div><label class="block text-stone-400 mb-1">Google AI Studio API Key</label><input id="cfg-gemini-key" type="password" placeholder="AIza..." class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
-            <div><label class="block text-stone-400 mb-1">Gemini Model</label><input id="cfg-gemini-model" type="text" placeholder="gemini-3.8-flash" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+            <div><label class="block text-stone-400 mb-1">Gemini Model</label><input id="cfg-gemini-model" type="text" placeholder="gemini-2.5-flash" class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div><label class="block text-stone-400 mb-1">OpenRouter Backup Key (optional)</label><input id="cfg-openrouter-key" type="password" placeholder="sk-or-v1-..." class="w-full min-h-[38px] px-3 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
@@ -641,7 +652,7 @@
     const FAST_ROLL_KEY = 'solo_rpg_fast_roll_v1', DICE_SFX_KEY = 'solo_rpg_dice_sfx_v1';
     const MAX_LOG_ENTRIES = 40, MAX_REPO_LOG_ENTRIES = 12, MAX_GEMINI_TURNS = 6, MAX_UNDO_SNAPSHOTS = 6, MAX_CHECKPOINTS = 10;
 
-    const MODEL_PRESETS = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-4-hydrogen', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
+    const MODEL_PRESETS = ['gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
     const OPENROUTER_PRESETS = ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'openrouter/free'];
     const DEFAULT_SKILLS = [{ name: 'Persuasion', mod: 0 }, { name: 'Stealth', mod: 0 }, { name: 'Perception', mod: 0 }, { name: 'Arcana', mod: 0 }];
     const STANDARD_SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival', 'Initiative'];
@@ -750,21 +761,21 @@
           const p = JSON.parse(raw);
           if (Array.isArray(p.profiles) && p.profiles.length > 0) {
             const profiles = p.profiles.map((x) => makeDefaultProfile(x)), active = profiles.find((x) => x.id === p.activeProfileId) || profiles[0];
-            return { activeProfileId: active.id, geminiKey: (p.geminiKey || '').trim(), geminiModel: (p.geminiModel || 'gemini-3.8-flash').trim(), openrouterKey: (p.openrouterKey || '').trim(), openrouterModel: (p.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: p.thinkingLevel || 'auto', ghOwner: (p.ghOwner ?? active.ghOwner ?? '').trim(), ghRepo: (p.ghRepo ?? active.ghRepo ?? '').trim(), ghBranch: (p.ghBranch ?? active.ghBranch ?? 'main').trim() || 'main', ghToken: (p.ghToken ?? active.ghToken ?? '').trim(), profiles };
+            return { activeProfileId: active.id, geminiKey: (p.geminiKey || '').trim(), geminiModel: (p.geminiModel || 'gemini-2.5-flash').trim(), openrouterKey: (p.openrouterKey || '').trim(), openrouterModel: (p.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: p.thinkingLevel || 'auto', ghOwner: (p.ghOwner ?? active.ghOwner ?? '').trim(), ghRepo: (p.ghRepo ?? active.ghRepo ?? '').trim(), ghBranch: (p.ghBranch ?? active.ghBranch ?? 'main').trim() || 'main', ghToken: (p.ghToken ?? active.ghToken ?? '').trim(), profiles };
           }
         }
         const legRaw = localStorage.getItem(LEGACY_STORAGE_KEY);
-        if (legRaw) { const leg = JSON.parse(legRaw), m = makeDefaultProfile({ id: 'migrated_default', name: leg.ghRepo || 'Migrated Campaign', ghOwner: (leg.ghOwner || '').trim(), ghRepo: (leg.ghRepo || '').trim(), ghBranch: 'main', ghToken: (leg.ghToken || '').trim(), charPath: (leg.charPath || '').trim() }); const s = { activeProfileId: m.id, geminiKey: (leg.geminiKey || '').trim(), geminiModel: (leg.geminiModel || 'gemini-3.8-flash').trim(), thinkingLevel: 'auto', ghOwner: m.ghOwner, ghRepo: m.ghRepo, ghBranch: 'main', ghToken: m.ghToken, profiles: [m] }; localStorage.setItem(STORE_KEY, JSON.stringify(s)); return s; }
+        if (legRaw) { const leg = JSON.parse(legRaw), m = makeDefaultProfile({ id: 'migrated_default', name: leg.ghRepo || 'Migrated Campaign', ghOwner: (leg.ghOwner || '').trim(), ghRepo: (leg.ghRepo || '').trim(), ghBranch: 'main', ghToken: (leg.ghToken || '').trim(), charPath: (leg.charPath || '').trim() }); const s = { activeProfileId: m.id, geminiKey: (leg.geminiKey || '').trim(), geminiModel: (leg.geminiModel || 'gemini-2.5-flash').trim(), thinkingLevel: 'auto', ghOwner: m.ghOwner, ghRepo: m.ghRepo, ghBranch: 'main', ghToken: m.ghToken, profiles: [m] }; localStorage.setItem(STORE_KEY, JSON.stringify(s)); return s; }
       } catch (_) {}
       const init = makeDefaultProfile({ id: 'default' });
-      return { activeProfileId: init.id, geminiKey: '', geminiModel: 'gemini-3.8-flash', thinkingLevel: 'auto', ghOwner: '', ghRepo: '', ghBranch: 'main', ghToken: '', profiles: [init] };
+      return { activeProfileId: init.id, geminiKey: '', geminiModel: 'gemini-2.5-flash', thinkingLevel: 'auto', ghOwner: '', ghRepo: '', ghBranch: 'main', ghToken: '', profiles: [init] };
     }
 
     function saveStore(store) { localStorage.setItem(STORE_KEY, JSON.stringify(store)); }
     function getActiveProfile(store = loadStore()) { return store.profiles.find((p) => p.id === store.activeProfileId) || store.profiles[0]; }
     function getConfig() {
       const store = loadStore(), prof = getActiveProfile(store);
-      return { profileId: prof.id, campaignName: (prof.name || 'Solo Campaign').trim(), campaignDir: inferCampaignDirFromPaths(prof), geminiKey: (store.geminiKey || '').trim(), geminiModel: (store.geminiModel || 'gemini-3.8-flash').trim(), openrouterKey: (store.openrouterKey || '').trim(), openrouterModel: (store.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: store.thinkingLevel || 'auto', ghOwner: (prof.ghOwner || store.ghOwner || '').trim(), ghRepo: (prof.ghRepo || store.ghRepo || '').trim(), ghBranch: (prof.ghBranch || store.ghBranch || 'main').trim() || 'main', ghToken: (prof.ghToken || store.ghToken || '').trim(), rulesPath: (prof.rulesPath || '').trim(), campaignPath: (prof.campaignPath || '').trim(), storyPath: (prof.storyPath || '').trim(), charPath: (prof.charPath || '').trim(), sessionLogPath: (prof.sessionLogPath || '').trim(), assetsDir: (prof.assetsDir || '').trim() };
+      return { profileId: prof.id, campaignName: (prof.name || 'Solo Campaign').trim(), campaignDir: inferCampaignDirFromPaths(prof), geminiKey: (store.geminiKey || '').trim(), geminiModel: (store.geminiModel || 'gemini-2.5-flash').trim(), openrouterKey: (store.openrouterKey || '').trim(), openrouterModel: (store.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: store.thinkingLevel || 'auto', ghOwner: (prof.ghOwner || store.ghOwner || '').trim(), ghRepo: (prof.ghRepo || store.ghRepo || '').trim(), ghBranch: (prof.ghBranch || store.ghBranch || 'main').trim() || 'main', ghToken: (prof.ghToken || store.ghToken || '').trim(), rulesPath: (prof.rulesPath || '').trim(), campaignPath: (prof.campaignPath || '').trim(), storyPath: (prof.storyPath || '').trim(), charPath: (prof.charPath || '').trim(), sessionLogPath: (prof.sessionLogPath || '').trim(), assetsDir: (prof.assetsDir || '').trim() };
     }
 
     function loadBaselineSnapshot(profileId) { if (!profileId) return null; try { const r = localStorage.getItem(BASELINE_STORAGE_PREFIX + profileId); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
@@ -1461,7 +1472,7 @@ RULES:
 === CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
 
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
-      const step2Order = [cfg.geminiModel || 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODEL_PRESETS];
+      const step2Order = [cfg.geminiModel || 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODEL_PRESETS];
       const candidateModels = cfg.geminiKey ? [...new Set(step2Order.filter(Boolean))] : [], failures = [];
       const step2JsonHint = `\nReturn ONLY valid JSON with keys: requiresRolls, setupNarration, rolls, immediateStateDelta.`;
       const normalizeStep2 = (evalRes) => {
@@ -3093,7 +3104,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
       const { recentTurns, compactUserTurn, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed.]` : prompt }] });
-      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
+      const startingModel = cfg.geminiModel || 'gemini-2.5-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
       const dmJsonHint = `\nReturn ONLY valid JSON with keys: location, scene_summary, scene_image, auto_rolls, narrative, hp_delta, gold_delta, xp_delta, milestone_updates, state_delta, campaign_note, story_note, character_note, combat, combat_events, suggested_options.`;
       for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
         const activeModel = candidateModels[mIdx], isGemma = /^gemma-/i.test(activeModel), url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(activeModel)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
@@ -3138,7 +3149,7 @@ Conditions: ${(state.activeConditions || []).join(', ') || 'None'} | Conc: ${sta
 Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, ${e.status})`).join('; ') : 'None'}
 === RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
       const contents = []; (state.oocHistory || []).slice(-4).forEach((h) => { if (h.q) contents.push({ role: 'user', parts: [{ text: h.q }] }); if (h.a) contents.push({ role: 'model', parts: [{ text: h.a }] }); }); contents.push({ role: 'user', parts: [{ text: questionText }] });
-      const startingModel = cfg.geminiModel || 'gemini-3.8-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
+      const startingModel = cfg.geminiModel || 'gemini-2.5-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
       for (let i = 0; i < candidateModels.length; i++) {
         const m = candidateModels[i], url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`;
         try {
@@ -3194,7 +3205,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     }
 
     async function callFastTextHelper(cfg, sysTxt, userTxt, maxTokens = 3200) {
-      const fastOrder = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-3.8-flash', ...MODEL_PRESETS];
+      const fastOrder = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', cfg.geminiModel || 'gemini-2.5-flash', ...MODEL_PRESETS];
       const models = cfg.geminiKey ? [...new Set(fastOrder.filter(Boolean))] : [], errs = [];
       for (const m of models) {
         const genConfig = { temperature: 0.7, maxOutputTokens: maxTokens };
@@ -3276,7 +3287,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
         await endBusyState();
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: 0, sceneImagePath, rollSummary: '', narrative: cleanedProse, suggestedOptions: options }, true);
-        if (res.modelUsed && res.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
+        if (res.modelUsed && res.modelUsed !== (cfg.geminiModel || 'gemini-2.5-flash')) {
           appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${res.modelUsed} handled this turn.`, 'warn');
         }
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
@@ -3393,7 +3404,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         state.lastDmRenderContext = { actionText: effectiveAction, primaryRoll, allResults, engineLogs: engineMeta.engineLog || [], setupBeat, displayRound, combinedRollLines };
         await endBusyState();
         pushStoryEntry({ type: 'dm', label: `Dungeon Master · ${dmResponse.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: displayRound, sceneImagePath, rollSummary: '', stateBadges: engineMeta._stateBadges || [], narrative: cleanedProse, suggestedOptions: options }, true);
-        if (dmResponse.modelUsed && dmResponse.modelUsed !== (cfg.geminiModel || 'gemini-3.8-flash')) {
+        if (dmResponse.modelUsed && dmResponse.modelUsed !== (cfg.geminiModel || 'gemini-2.5-flash')) {
           appendSystemMessage(`Heads up: ${cfg.geminiModel || 'Primary model'} was busy, so ${dmResponse.modelUsed} handled this turn.`, 'warn');
         }
         if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
@@ -4145,7 +4156,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     function populateMarkdownDatalist() { const dl = document.getElementById('repo-md-list'); if (dl) dl.innerHTML = (state.repoTree || []).filter((i) => i.type === 'blob' && /\.md$/i.test(i.path)).map((i) => `<option value="${escapeHtml(i.path)}"></option>`).join(''); }
     function fillSettingsFromStore(store, targetProfId = null) {
       const prof = (targetProfId && store.profiles.find((p) => p.id === targetProfId)) || getActiveProfile(store); draftProfileId = prof.id;
-      document.getElementById('cfg-gemini-key').value = store.geminiKey || ''; document.getElementById('cfg-gemini-model').value = store.geminiModel || 'gemini-3.8-flash';
+      document.getElementById('cfg-gemini-key').value = store.geminiKey || ''; document.getElementById('cfg-gemini-model').value = store.geminiModel || 'gemini-2.5-flash';
       document.getElementById('cfg-openrouter-key').value = store.openrouterKey || ''; document.getElementById('cfg-openrouter-model').value = store.openrouterModel || 'google/gemma-4-31b-it:free';
       document.getElementById('cfg-thinking-level').value = store.thinkingLevel || 'auto';
       document.getElementById('cfg-gh-owner').value = prof.ghOwner || store.ghOwner || ''; document.getElementById('cfg-gh-repo').value = prof.ghRepo || store.ghRepo || '';
@@ -4199,14 +4210,14 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       const box = document.getElementById('cfg-backup-box'), st = document.getElementById('backup-status');
       try {
         const parsed = JSON.parse((box?.value || '').trim()); if (!Array.isArray(parsed.profiles) || parsed.profiles.length === 0) throw new Error('Invalid backup JSON.');
-        const normalized = { activeProfileId: parsed.activeProfileId || parsed.profiles[0].id, geminiKey: String(parsed.geminiKey || '').trim(), geminiModel: String(parsed.geminiModel || 'gemini-3.8-flash').trim(), openrouterKey: String(parsed.openrouterKey || '').trim(), openrouterModel: String(parsed.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: parsed.thinkingLevel || 'auto', ghOwner: String(parsed.ghOwner || '').trim(), ghRepo: String(parsed.ghRepo || '').trim(), ghBranch: String(parsed.ghBranch || 'main').trim() || 'main', ghToken: String(parsed.ghToken || '').trim(), profiles: parsed.profiles.map((p) => makeDefaultProfile(p)) };
+        const normalized = { activeProfileId: parsed.activeProfileId || parsed.profiles[0].id, geminiKey: String(parsed.geminiKey || '').trim(), geminiModel: String(parsed.geminiModel || 'gemini-2.5-flash').trim(), openrouterKey: String(parsed.openrouterKey || '').trim(), openrouterModel: String(parsed.openrouterModel || 'google/gemma-4-31b-it:free').trim(), thinkingLevel: parsed.thinkingLevel || 'auto', ghOwner: String(parsed.ghOwner || '').trim(), ghRepo: String(parsed.ghRepo || '').trim(), ghBranch: String(parsed.ghBranch || 'main').trim() || 'main', ghToken: String(parsed.ghToken || '').trim(), profiles: parsed.profiles.map((p) => makeDefaultProfile(p)) };
         saveStore(normalized); fillSettingsFromStore(normalized, normalized.activeProfileId); updateBadge();
         if (st) { st.textContent = 'Backup restored! Click "Save & Load Campaign".'; st.className = 'text-[11px] text-emerald-300'; st.classList.remove('hidden'); }
       } catch (err) { if (st) { st.textContent = err.message; st.className = 'text-[11px] text-rose-300'; st.classList.remove('hidden'); } }
     });
     document.getElementById('btn-save-settings')?.addEventListener('click', async () => {
       const store = loadStore(), prevActiveId = store.activeProfileId, targetId = draftProfileId || prevActiveId, prof = store.profiles.find((p) => p.id === targetId) || getActiveProfile(store);
-      store.geminiKey = document.getElementById('cfg-gemini-key').value.trim(); store.geminiModel = (document.getElementById('cfg-gemini-model').value || 'gemini-3.8-flash').trim();
+      store.geminiKey = document.getElementById('cfg-gemini-key').value.trim(); store.geminiModel = (document.getElementById('cfg-gemini-model').value || 'gemini-2.5-flash').trim();
       store.openrouterKey = document.getElementById('cfg-openrouter-key').value.trim(); store.openrouterModel = (document.getElementById('cfg-openrouter-model').value || 'google/gemma-4-31b-it:free').trim();
       store.thinkingLevel = document.getElementById('cfg-thinking-level').value || 'auto';
       store.ghOwner = document.getElementById('cfg-gh-owner').value.trim(); store.ghRepo = document.getElementById('cfg-gh-repo').value.trim();
@@ -4237,5 +4248,5 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
   </script>
 </body>
 </html>
-index (80)-fixed.html
-Displaying index (80)-fixed.html.
+index-fixed.html
+Displaying index-fixed.html.
