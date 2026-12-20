@@ -185,113 +185,69 @@
           <button id="tab-drawer-notes" type="button" data-drawer="notes" class="drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-sky-300 shadow-lg hover:bg-surfaceAlt transition">Notes</button>
         </div>
 
-        <section id="view-character" class="drawer-pane w-full h-full lg:col-span-3 min-h-0 flex flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
-          <div class="border-b border-stone-800 pb-3 space-y-2">
+        <section id="view-character" class="drawer-pane w-full h-full lg:col-span-3 min-h-0 flex flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-3.5 space-y-2 overflow-y-auto shadow-2xl lg:shadow-none">
+          <div class="border-b border-stone-800 pb-2 space-y-2">
             <div class="flex items-center gap-3">
-              <button id="char-portrait-btn" type="button" class="hidden shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-amber-500/40 bg-canvas hover:border-amber-400 transition"><img id="char-portrait-img" src="" alt="Character portrait" class="w-full h-full object-cover" /></button>
+              <button id="char-portrait-btn" type="button" class="hidden shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-amber-500/45 bg-canvas hover:border-amber-400 transition"><img id="char-portrait-img" src="" alt="Character portrait" class="w-full h-full object-cover" /></button>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
+                  <p class="text-[10px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
                   <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
                 </div>
-                <h2 id="char-name" class="font-display text-lg text-stone-100 mt-0.5 truncate">Active Character</h2>
-                <p id="char-class" class="text-xs text-stone-400 truncate">Load repo to sync character</p>
+                <h2 id="char-name" class="font-display text-base text-stone-100 mt-0.5 truncate">Active Character</h2>
+                <p id="char-class" class="text-[11px] text-stone-400 truncate">Load repo to sync character</p>
               </div>
             </div>
-            <div id="char-switcher-wrap" class="hidden"><select id="char-switcher" class="w-full min-h-[36px] px-2.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-200"></select></div>
+            <div id="char-switcher-wrap" class="hidden"><select id="char-switcher" class="w-full min-h-[34px] px-2.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-200"></select></div>
             <div id="char-extras-bar" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5">
-              <button id="btn-view-char-history" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-semibold transition">&#128214; History</button>
+              <button id="btn-view-char-traits" type="button" class="hidden px-2 py-0.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-[11px] font-semibold transition">&#9878; Traits &amp; Feats</button>
+              <button id="btn-view-char-history" type="button" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-semibold transition">&#128214; History</button>
               <div id="char-gallery-strip" class="flex flex-wrap items-center gap-1.5"></div>
             </div>
-          </div>
-
-          <div class="grid grid-cols-3 gap-2 text-center">
-            <div class="p-2 rounded-xl bg-surfaceAlt border border-stone-800">
-              <div class="text-[10px] uppercase text-stone-400">HP</div>
-              <div id="char-hp" class="text-sm font-semibold text-emerald-400 mt-0.5">-- / --</div>
-              <div class="flex items-center justify-center gap-1.5 mt-1.5">
-                <button id="btn-hp-minus" type="button" class="w-6 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button>
-                <button id="btn-hp-plus" type="button" class="w-6 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button>
+            <div id="xp-tracker-wrap" class="px-2 py-1 rounded-lg bg-surfaceAlt/80 border border-stone-800 space-y-1 text-[11px]">
+              <div class="flex items-center justify-between gap-1.5">
+                <span id="char-xp-status" class="font-semibold text-amber-200 shrink-0">0 XP · Lvl 1</span>
+                <span id="char-xp-next" class="text-[10px] text-stone-400 truncate">300 XP to Lvl 2</span>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button id="btn-xp-minus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[9px] leading-none">-25</button>
+                  <button id="btn-xp-plus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[9px] leading-none">+25</button>
+                </div>
               </div>
+              <div class="h-1 rounded-full bg-canvas overflow-hidden"><div id="char-xp-bar" class="h-full bg-amber-500 rounded-full transition-all" style="width: 0%"></div></div>
             </div>
-            <div class="p-2 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
-              <div class="text-[10px] uppercase text-stone-400">AC</div>
-              <div id="char-ac" class="text-sm font-semibold text-stone-100 mt-0.5">--</div>
-              <button id="btn-toggle-shield-equip" type="button" title="Equip or stow physical shield (+2 AC)" class="mt-1.5 px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300 transition">Shield: OFF</button>
-            </div>
-            <div class="p-2 rounded-xl bg-surfaceAlt border border-stone-800">
-              <div class="text-[10px] uppercase text-stone-400">Gold</div>
-              <div id="char-gold" class="text-sm font-semibold text-amber-400 mt-0.5">0 gp</div>
-              <div class="flex items-center justify-center gap-1.5 mt-1.5">
-                <button id="btn-gold-minus" type="button" class="w-6 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button>
-                <button id="btn-gold-plus" type="button" class="w-6 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5">
+            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[9px] uppercase text-stone-400 font-semibold">HP</span>
+                <div class="flex items-center gap-0.5">
+                  <button id="btn-hp-minus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">-</button>
+                  <button id="btn-hp-plus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">+</button>
+                </div>
               </div>
+              <div id="char-hp" class="text-xs sm:text-sm font-semibold text-emerald-400 mt-0.5 leading-tight">-- / --</div>
             </div>
-          </div>
-
-          <div id="equipped-weapon-wrap" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-400/90">Equipped Weapon</span>
-              <button id="btn-edit-weapon" type="button" class="text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Edit</button>
-            </div>
-            <div class="flex items-center justify-between gap-2">
-              <span id="equipped-weapon-name" class="font-semibold text-stone-100 truncate">Weapon</span>
-              <span id="equipped-weapon-stats" class="text-[11px] text-amber-300 font-mono shrink-0">+3 · 1d8</span>
-            </div>
-            <div id="equipped-weapon-form" class="hidden pt-1.5 border-t border-stone-700/70 space-y-1.5">
-              <input id="inp-weapon-name" type="text" placeholder="e.g. Hellreaver Longsword +1" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" />
-              <div class="grid grid-cols-3 gap-1.5">
-                <div><label class="block text-[9px] text-stone-400">Atk Mod</label><input id="inp-weapon-atk" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
-                <div><label class="block text-[9px] text-stone-400">Dmg Die</label><select id="inp-weapon-die" class="w-full px-1.5 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100"><option value="1d4">1d4</option><option value="1d6">1d6</option><option value="1d8">1d8</option><option value="1d10">1d10</option><option value="1d12">1d12</option><option value="2d6">2d6</option></select></div>
-                <div><label class="block text-[9px] text-stone-400">Dmg Mod</label><input id="inp-weapon-dmg-mod" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
+            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[9px] uppercase text-stone-400 font-semibold">AC</span>
+                <button id="btn-toggle-shield-equip" type="button" title="Equip or stow physical shield (+2 AC)" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[9px] font-semibold text-stone-300 leading-none transition">Shd: OFF</button>
               </div>
-              <div class="flex items-center gap-1.5">
-                <button id="btn-save-weapon" type="button" class="flex-1 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px]">Save Weapon</button>
-                <button id="btn-cancel-weapon" type="button" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button>
+              <div id="char-ac" class="text-xs sm:text-sm font-semibold text-stone-100 mt-0.5 leading-tight">--</div>
+            </div>
+            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[9px] uppercase text-stone-400 font-semibold">Gold</span>
+                <div class="flex items-center gap-0.5">
+                  <button id="btn-gold-minus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">-</button>
+                  <button id="btn-gold-plus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">+</button>
+                </div>
               </div>
+              <div id="char-gold" class="text-xs sm:text-sm font-semibold text-amber-400 mt-0.5 leading-tight">0 gp</div>
             </div>
           </div>
 
-          <div id="xp-tracker-wrap" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-400/90">Experience (5e)</span>
-              <span id="char-xp-status" class="text-[11px] font-semibold text-amber-200">0 XP · Lvl 1</span>
-            </div>
-            <div class="h-1.5 rounded-full bg-canvas overflow-hidden"><div id="char-xp-bar" class="h-full bg-amber-500 rounded-full transition-all" style="width: 0%"></div></div>
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <span id="char-xp-next" class="text-[10px] text-stone-400 truncate">300 XP to Level 2</span>
-              <div class="flex items-center gap-1 shrink-0">
-                <button id="btn-xp-minus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">-25</button>
-                <button id="btn-xp-plus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">+25</button>
-              </div>
-            </div>
-          </div>
-
-          <div id="rest-actions-wrap" class="grid grid-cols-2 gap-2">
-            <button id="btn-short-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-xs font-medium transition">Short Rest</button>
-            <button id="btn-long-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-amber-200 text-xs font-medium transition">Long Rest</button>
-          </div>
-
-          <div id="conditions-panel" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Status &amp; Conditions</span>
-              <div class="flex items-center gap-1">
-                <button id="btn-toggle-hidden" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Hidden</button>
-                <button id="btn-toggle-inspiration" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Insp: OFF</button>
-              </div>
-            </div>
-            <div id="conditions-pills" class="flex flex-wrap gap-1 text-[11px] text-stone-400">None</div>
-          </div>
-
-          <div id="concentration-wrap" class="hidden p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/35 space-y-1.5 text-xs">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-bold text-amber-300">Concentrating</span>
-              <button id="btn-drop-concentration" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">Drop</button>
-            </div>
-            <div id="concentration-spell" class="font-semibold text-amber-100 truncate"></div>
-          </div>
-
-          <div id="death-saves-wrap" class="hidden p-2.5 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-2 text-xs">
+          <div id="death-saves-wrap" class="hidden p-2 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1.5 text-xs">
             <div class="flex items-center justify-between gap-2">
               <span class="text-[10px] uppercase tracking-wider font-bold text-rose-300">Death Saving Throws</span>
               <button id="btn-reset-death-saves" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">Reset</button>
@@ -308,47 +264,128 @@
             </div>
           </div>
 
-          <div id="resources-wrap" class="hidden space-y-1.5"><p class="text-xs font-semibold text-stone-300">Class Resources &amp; Slots</p><div id="resources-box" class="space-y-1.5"></div></div>
-
-          <div id="inventory-wrap" class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-semibold text-stone-300">Inventory &amp; Loot (tap item to use)</p>
-              <button id="btn-toggle-add-item" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold">+ Add</button>
+          <div id="concentration-wrap" class="hidden px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-2 text-xs">
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="text-[10px] uppercase tracking-wider font-bold text-amber-300 shrink-0">Conc:</span>
+              <span id="concentration-spell" class="font-semibold text-amber-100 truncate"></span>
             </div>
-            <div id="char-add-item-form" class="hidden p-2 rounded-xl bg-canvas border border-stone-700 space-y-1.5 text-xs">
-              <div class="flex items-center gap-1.5">
-                <input id="new-item-name" type="text" placeholder="Item name (e.g. Red Tree Stake)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-                <input id="new-item-count" type="number" value="1" min="1" max="99" class="w-14 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 text-center" />
-              </div>
-              <div class="flex items-center gap-1.5">
-                <button id="btn-save-new-item" type="button" class="flex-1 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold">Add to Pack</button>
-                <button id="btn-cancel-new-item" type="button" class="px-2.5 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
-              </div>
-            </div>
-            <div id="inventory-box" class="space-y-1.5"><p class="text-[11px] text-stone-400">No items tracked yet.</p></div>
+            <button id="btn-drop-concentration" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 shrink-0">Drop</button>
           </div>
 
-          <div id="char-prepared-moves-wrap" class="space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <p class="text-xs font-semibold text-stone-300">Standard Tactics &amp; Moves</p>
-              <button id="btn-toggle-add-move" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold">+ Add</button>
-            </div>
-            <div id="char-add-move-form" class="hidden p-2.5 rounded-xl bg-canvas border border-stone-700 space-y-2 text-xs">
-              <input id="new-move-label" type="text" placeholder="Tactic name (e.g. Disguise + Actor Bluff)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-              <input id="new-move-action" type="text" placeholder="Action text (e.g. Use Disguise Kit & Actor feat for Adv Deception)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-              <div class="flex items-center gap-1.5">
-                <button id="btn-save-new-move" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold">Save to Sheet</button>
-                <button id="btn-cancel-new-move" type="button" class="px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
-              </div>
-            </div>
-            <div id="char-prepared-moves-box" class="space-y-1.5"></div>
+          <div id="resources-wrap" class="hidden space-y-1"><div id="resources-box" class="space-y-1"></div></div>
+
+          <div id="char-sheet-tabs" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas border border-stone-800 shrink-0">
+            <button type="button" data-char-tab="combat" class="char-tab-btn py-1 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Combat</button>
+            <button type="button" data-char-tab="skills" class="char-tab-btn py-1 rounded-lg bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Skills</button>
+            <button type="button" data-char-tab="gear" class="char-tab-btn py-1 rounded-lg bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Gear</button>
           </div>
 
-          <div><p class="text-xs font-semibold text-stone-300 mb-2">Quick Skill Rolls</p><div id="skills-grid" class="grid grid-cols-2 gap-1.5"></div></div>
-          <div><p class="text-xs font-semibold text-stone-300 mb-2">Saving Throws</p><div id="saves-grid" class="grid grid-cols-3 gap-1.5"></div></div>
-          <div class="text-xs text-stone-300 space-y-1.5 pt-2 border-t border-stone-800/80">
-            <div id="char-details" class="space-y-1.5 text-stone-400"><p>Character file details will populate once synced.</p></div>
-            <p class="text-stone-400 text-[11px] pt-1 break-all">Repo file: <code id="char-file-label" class="text-stone-300">Not set</code></p>
+          <!-- COMBAT TAB -->
+          <div id="char-panel-combat" class="space-y-2">
+            <div id="rest-actions-wrap" class="grid grid-cols-2 gap-1.5">
+              <button id="btn-short-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-xs font-medium transition">Short Rest</button>
+              <button id="btn-long-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-amber-200 text-xs font-medium transition">Long Rest</button>
+            </div>
+
+            <div id="equipped-weapon-wrap" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="min-w-0 flex items-center gap-1.5">
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-400/90 shrink-0">Hands:</span>
+                  <span id="active-hands-label" class="text-[11px] font-semibold text-amber-200 truncate">Weapon</span>
+                  <span id="equipped-weapon-name" class="hidden"></span>
+                  <span id="equipped-weapon-stats" class="hidden"></span>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <button id="btn-toggle-weapons-min" type="button" title="Show only checked weapons" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Min</button>
+                  <button id="btn-edit-weapon" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Edit</button>
+                </div>
+              </div>
+              <div id="weapons-box" class="space-y-1"></div>
+              <div id="equipped-weapon-form" class="hidden pt-1.5 border-t border-stone-700/70 space-y-1.5">
+                <input id="inp-weapon-name" type="text" placeholder="e.g. Hellreaver Longsword +1" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" />
+                <div class="grid grid-cols-3 gap-1.5">
+                  <div><label class="block text-[9px] text-stone-400">Atk Mod</label><input id="inp-weapon-atk" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
+                  <div><label class="block text-[9px] text-stone-400">Dmg Die</label><select id="inp-weapon-die" class="w-full px-1.5 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100"><option value="1d4">1d4</option><option value="1d6">1d6</option><option value="1d8">1d8</option><option value="1d10">1d10</option><option value="1d12">1d12</option><option value="2d6">2d6</option></select></div>
+                  <div><label class="block text-[9px] text-stone-400">Dmg Mod</label><input id="inp-weapon-dmg-mod" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-save-weapon" type="button" class="flex-1 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px]">Save Weapon</button>
+                  <button id="btn-cancel-weapon" type="button" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="spells-wrap" class="hidden p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[10px] uppercase tracking-wider font-semibold text-violet-300">Spells</span>
+                  <span id="spells-dc-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-violet-200 font-semibold truncate"></span>
+                </div>
+                <button id="btn-toggle-spells-min" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold shrink-0">Hide</button>
+              </div>
+              <div id="spells-box" class="space-y-1"></div>
+            </div>
+
+            <div id="char-prepared-moves-wrap" class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Tactics &amp; Moves</p>
+                <button id="btn-toggle-add-move" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold">+ Add</button>
+              </div>
+              <div id="char-add-move-form" class="hidden p-2.5 rounded-xl bg-canvas border border-stone-700 space-y-2 text-xs">
+                <input id="new-move-label" type="text" placeholder="Tactic name (e.g. Disguise + Actor Bluff)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                <input id="new-move-action" type="text" placeholder="Action text (e.g. Use Disguise Kit & Actor feat for Adv Deception)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                <div class="flex items-center gap-1.5">
+                  <button id="btn-save-new-move" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold">Save to Sheet</button>
+                  <button id="btn-cancel-new-move" type="button" class="px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
+                </div>
+              </div>
+              <div id="char-prepared-moves-box" class="space-y-1"></div>
+            </div>
+
+            <div id="conditions-panel" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Status &amp; Conditions</span>
+                <div class="flex items-center gap-1">
+                  <button id="btn-toggle-hidden" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Hidden</button>
+                  <button id="btn-toggle-inspiration" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Insp: OFF</button>
+                </div>
+              </div>
+              <div id="conditions-pills" class="flex flex-wrap gap-1 text-[11px] text-stone-400">None</div>
+            </div>
+          </div>
+
+          <!-- SKILLS TAB -->
+          <div id="char-panel-skills" class="hidden space-y-3">
+            <div><p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300 mb-2">Quick Skill Rolls</p><div id="skills-grid" class="grid grid-cols-2 gap-1.5"></div></div>
+            <div><p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300 mb-2">Saving Throws</p><div id="saves-grid" class="grid grid-cols-3 gap-1.5"></div></div>
+          </div>
+
+          <!-- GEAR TAB -->
+          <div id="char-panel-gear" class="hidden space-y-2.5">
+            <div id="inventory-wrap" class="space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Inventory</p>
+                <div class="flex items-center gap-1">
+                  <button id="btn-toggle-inventory-collapse" type="button" class="text-[10px] px-2 py-0.5 rounded-md bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Hide</button>
+                  <button id="btn-toggle-add-item" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold">+ Add</button>
+                </div>
+              </div>
+              <div id="inventory-body" class="space-y-1.5">
+                <div id="char-add-item-form" class="hidden p-2 rounded-xl bg-canvas border border-stone-700 space-y-1.5 text-xs">
+                  <div class="flex items-center gap-1.5">
+                    <input id="new-item-name" type="text" placeholder="Item name (e.g. Red Tree Stake)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                    <input id="new-item-count" type="number" value="1" min="1" max="99" class="w-14 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 text-center" />
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <button id="btn-save-new-item" type="button" class="flex-1 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold">Add to Pack</button>
+                    <button id="btn-cancel-new-item" type="button" class="px-2.5 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
+                  </div>
+                </div>
+                <div id="inventory-box" class="space-y-1.5"><p class="text-[11px] text-stone-400">No items tracked yet.</p></div>
+              </div>
+            </div>
+
+            <p class="text-stone-400 text-[11px] pt-2 border-t border-stone-800/80 break-all">Repo file: <code id="char-file-label" class="text-stone-300">Not set</code></p>
           </div>
         </section>
 
@@ -794,7 +831,7 @@
       turnPhase: 'IDLE', rollQueueState: null, fastRoll: localStorage.getItem(FAST_ROLL_KEY) === '1', manualEndTurn: localStorage.getItem('solo_rpg_manual_end_v1') === '1', lastFailedRequest: null, lastDmRenderContext: null, wakeLock: null,
       oocMode: false, oocArtMode: false, oocHistory: [], oocArtDrafts: {}, lastSceneImagePath: '',
       characterName: 'Player', concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false,
-      equippedWeapon: { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 },
+      equippedWeapon: { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }, equippedWeaponNames: [], weaponsMinimized: false, spellsCollapsed: false, inventoryCollapsed: false,
       companions: [], undoStack: [], checkpoints: [], deathSaves: { successes: 0, failures: 0 },
       notes: [], notesSyncTimer: null, notesSyncStatus: 'Local',
       storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
@@ -929,7 +966,7 @@
       if (input) input.disabled = locked; if (sendBtn) sendBtn.disabled = locked; if (endTurnBtn) endTurnBtn.disabled = locked;
       const clearBtn = document.getElementById('btn-clear-log'), charSel = document.getElementById('char-switcher');
       if (clearBtn) clearBtn.disabled = isBusy; if (charSel) charSel.disabled = isBusy;
-      document.querySelectorAll('.suggested-rolls-box button, #char-prepared-moves-box button, #skills-grid button, #saves-grid button').forEach((btn) => { btn.disabled = locked; btn.classList.toggle('opacity-45', locked); btn.classList.toggle('pointer-events-none', locked); });
+      document.querySelectorAll('.suggested-rolls-box button, #char-prepared-moves-box button, #weapons-box button, #spells-box button, #inventory-box .inv-quick-use-btn, #skills-grid button, #saves-grid button').forEach((btn) => { btn.disabled = locked; btn.classList.toggle('opacity-45', locked); btn.classList.toggle('pointer-events-none', locked); });
       if (banner) {
         if (isAwaiting) {
           const idx = state.rollQueueState.currentIndex || 0, total = state.rollQueueState.requests.length, curReq = state.rollQueueState.requests[idx] || state.rollQueueState.requests[0];
@@ -1610,7 +1647,7 @@ RULES:
     function renderCombatTrackerUI() { renderInitiativeWindowUI(); }
 
     function renderStatusStripUI() {
-      const hpEl = document.getElementById('strip-hp'), acEl = document.getElementById('strip-ac'), concEl = document.getElementById('strip-conc'), condEl = document.getElementById('strip-conditions');
+      const stripEl = document.getElementById('story-status-strip'), hpEl = document.getElementById('strip-hp'), acEl = document.getElementById('strip-ac'), concEl = document.getElementById('strip-conc'), condEl = document.getElementById('strip-conditions');
       if (hpEl) {
         const hp = state.parsedChar?.hp, maxHp = state.parsedChar?.maxHp;
         if (hp !== null && maxHp !== null) { hpEl.textContent = `${hp}/${maxHp}`; const r = maxHp > 0 ? hp / maxHp : 1; hpEl.className = r <= 0.25 ? 'text-rose-400' : r <= 0.5 ? 'text-amber-300' : 'text-emerald-400'; }
@@ -1622,16 +1659,26 @@ RULES:
         acEl.className = tempAc > 0 ? 'text-sky-300' : 'text-stone-100';
       }
       if (concEl) { const sp = String(state.concentrationSpell || '').trim(); concEl.textContent = sp ? `Conc: ${sp}` : ''; concEl.classList.toggle('hidden', !sp); }
+      const isHid = hasHiddenCondition(), isInsp = Boolean(state.heroicInspiration), otherConds = (state.activeConditions || []).filter((c) => !/^hidden$/i.test(c));
+      if (stripEl) {
+        stripEl.className = otherConds.length > 0
+          ? 'flex flex-wrap items-center gap-1.5 text-[11px] p-1 rounded-lg bg-rose-500/10 ring-1 ring-rose-400/70 transition'
+          : isHid
+            ? 'flex flex-wrap items-center gap-1.5 text-[11px] p-1 rounded-lg bg-violet-500/10 ring-1 ring-violet-400/75 transition'
+            : isInsp
+              ? 'flex flex-wrap items-center gap-1.5 text-[11px] p-1 rounded-lg bg-amber-500/10 ring-1 ring-amber-400/75 transition'
+              : 'flex flex-wrap items-center gap-1.5 text-[11px] transition';
+      }
       if (condEl) {
         const pills = [];
-        if (state.heroicInspiration) pills.push(`<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/50 text-amber-200 font-semibold">&#10024; Inspired</span>`);
-        (state.activeConditions || []).forEach((c) => { const isHid = /^hidden$/i.test(c); pills.push(`<button type="button" data-open-drawer="character" class="px-2 py-0.5 rounded-md border font-semibold ${isHid ? 'bg-violet-500/20 border-violet-400/50 text-violet-200' : 'bg-rose-500/15 border-rose-400/45 text-rose-200'}">${escapeHtml(c)}</button>`); });
+        if (isInsp) pills.push(`<button type="button" data-open-drawer="character" class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/60 text-amber-200 font-semibold">&#10024; Inspired</button>`);
+        (state.activeConditions || []).forEach((c) => { const hid = /^hidden$/i.test(c); pills.push(`<button type="button" data-open-drawer="character" class="px-2 py-0.5 rounded-md border font-semibold ${hid ? 'bg-violet-500/20 border-violet-400/60 text-violet-200' : 'bg-rose-500/15 border-rose-400/50 text-rose-200'}">${escapeHtml(c)}</button>`); });
         condEl.innerHTML = pills.join('');
       }
       const condPanel = document.getElementById('conditions-pills'), hidBtn = document.getElementById('btn-toggle-hidden'), inspBtn = document.getElementById('btn-toggle-inspiration');
       if (condPanel) { const list = Array.isArray(state.activeConditions) ? state.activeConditions : []; condPanel.innerHTML = list.length > 0 ? list.map((c, idx) => `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-canvas border border-stone-700 text-stone-200">${escapeHtml(c)}<button type="button" data-cond-rm="${idx}" class="text-stone-400 hover:text-rose-300 leading-none">&times;</button></span>`).join('') : 'None'; }
-      if (hidBtn) { const on = hasHiddenCondition(); hidBtn.textContent = on ? 'Hidden: ON' : 'Hidden'; hidBtn.className = on ? 'px-2 py-0.5 rounded bg-violet-500/25 border border-violet-400/60 text-[10px] font-semibold text-violet-200' : 'px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300'; }
-      if (inspBtn) { const on = Boolean(state.heroicInspiration); inspBtn.textContent = on ? 'Insp: READY' : 'Insp: OFF'; inspBtn.className = on ? 'px-2 py-0.5 rounded bg-amber-500/25 border border-amber-400/60 text-[10px] font-semibold text-amber-200' : 'px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300'; }
+      if (hidBtn) { hidBtn.textContent = isHid ? 'Hidden: ON' : 'Hidden'; hidBtn.className = isHid ? 'px-2 py-0.5 rounded bg-violet-500/25 border border-violet-400/60 text-[10px] font-semibold text-violet-200' : 'px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300'; }
+      if (inspBtn) { inspBtn.textContent = isInsp ? 'Insp: READY' : 'Insp: OFF'; inspBtn.className = isInsp ? 'px-2 py-0.5 rounded bg-amber-500/25 border border-amber-400/60 text-[10px] font-semibold text-amber-200' : 'px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300'; }
     }
 
     function syncSceneHeaderUI(locationStr, descStr) {
@@ -1874,38 +1921,82 @@ RULES:
     function extractStatValue(md, labelPattern) { if (!md) return null; const kv = md.match(new RegExp(`(?:^|\\n|\\|)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*([^\\n|]+)`, 'i')); if (kv) return kv[1].replace(/[*_`]/g, '').trim(); const tb = md.match(new RegExp(`(?:^|\\n)\\s*\\|\\s*(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*\\|\\s*([^|\\n]+)`, 'i')); return tb ? tb[1].replace(/[*_`]/g, '').trim() : null; }
     function replaceStatInMarkdown(md, labelPattern, newValueStr) { if (!md) return md; const kvRx = new RegExp(`((?:^|\\n|\\|)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?\\s*)([^\\n|]+)`, 'i'); if (kvRx.test(md)) return md.replace(kvRx, (_, p, o) => `${p}${newValueStr}${/\s+$/.test(o) ? ' ' : ''}`); const tblRx = new RegExp(`((?:^|\\n)\\s*\\|\\s*(?:\\*\\*|__)?(?:${labelPattern})(?:\\s*\\([^)]+\\))?(?:\\*\\*|__)?\\s*\\|\\s*)([^|\\n]+)`, 'i'); return tblRx.test(md) ? md.replace(tblRx, `$1${newValueStr} `) : md; }
 
+    function normalizeResourceKey(rawName) {
+      return String(rawName || '').toLowerCase()
+        .replace(/\b\d*d\d+\b/g, '')
+        .replace(/\b(?:magic|level|lvl)\b/g, '')
+        .replace(/\bslots?\b/g, 'slot')
+        .replace(/\bhit\s*di(?:ce|e)\b/g, 'hitdice')
+        .replace(/[^a-z0-9]+/g, '')
+        .trim();
+    }
+
     function replaceResourceInMarkdown(md, name, nextCur, max) {
-      if (!md || !name) return md; const escaped = escapeRegex(name.trim());
-      const colonRx = new RegExp(`(${escaped}(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'i');
-      if (colonRx.test(md)) return md.replace(colonRx, `$1${nextCur}/${max}`);
-      const parenRx = new RegExp(`(${escaped}\\s*\\(\\s*)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'i');
-      if (parenRx.test(md)) return md.replace(parenRx, `$1${nextCur}/${max}`);
-      const tblRx = new RegExp(`(\\|\\s*(?:\\*\\*|__)?${escaped}(?:\\*\\*|__)?\\s*\\|\\s*)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'i');
-      return tblRx.test(md) ? md.replace(tblRx, `$1${nextCur}/${max}`) : md;
+      if (!md || !name) return md;
+      const targetNorm = normalizeResourceKey(name);
+      const replaceOne = (doc, rawName) => {
+        const esc = escapeRegex(rawName.trim());
+        const colonRx = new RegExp(`(${esc}(?:\\*\\*|__)?\\s*:\\s*(?:\\*\\*|__)?)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'gi');
+        const parenRx = new RegExp(`(${esc}\\s*\\(\\s*)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'gi');
+        const tblRx = new RegExp(`(\\|\\s*(?:\\*\\*|__)?${esc}(?:\\*\\*|__)?\\s*\\|\\s*)(\\d+\\s*(?:\\/|of)\\s*\\d+)`, 'gi');
+        return doc.replace(colonRx, `$1${nextCur}/${max}`).replace(parenRx, `$1${nextCur}/${max}`).replace(tblRx, `$1${nextCur}/${max}`);
+      };
+      let out = replaceOne(md, name);
+      if (targetNorm) {
+        out.split('\n').forEach((line) => {
+          const m = line.match(/^\s*(?:[-*]\s*)?(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'()-]{1,32}?)(?:\*\*|__)?\s*[:(]\s*\d+\s*(?:\/|\bof\b)\s*\d+/i);
+          if (m && normalizeResourceKey(m[1]) === targetNorm && m[1].trim().toLowerCase() !== name.trim().toLowerCase()) out = replaceOne(out, m[1].trim());
+        });
+      }
+      return out;
     }
 
     function parseCharacterResources(md) {
       if (!md) return []; const resources = [], seen = new Set();
-      const addRes = (rawName, cur, max) => { const cleanName = rawName.replace(/[*_`]/g, '').trim(); if (!cleanName || max < 1 || max > 20 || cur < 0 || cur > max) return; if (/^(?:current\s+|max(?:imum)?\s+)?(?:hp|hit\s*points|resources?|session\s*note|xp|experience)$/i.test(cleanName)) return; if (/(?:^|[\s\-–—/:])(?:hp|hit\s*points)$/i.test(cleanName)) return; const key = cleanName.toLowerCase(); if (!seen.has(key)) { seen.add(key); resources.push({ name: cleanName, cur, max }); } };
+      const addRes = (rawName, cur, max) => {
+        const cleanName = rawName.replace(/[*_`]/g, '').trim();
+        if (!cleanName || max < 1 || max > 20 || cur < 0 || cur > max) return;
+        if (/^(?:current\s+|max(?:imum)?\s+)?(?:hp|hit\s*points|resources?|session\s*note|xp|experience)$/i.test(cleanName)) return;
+        if (/(?:^|[\s\-–—/:])(?:hp|hit\s*points)$/i.test(cleanName)) return;
+        const key = normalizeResourceKey(cleanName) || cleanName.toLowerCase();
+        if (!seen.has(key)) { seen.add(key); resources.push({ name: cleanName, cur, max }); }
+      };
       const cleanMd = md.replace(/^\s*-\s*Session Note:.*$/gim, '');
-      const colonRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'()-]{1,28}?)(?:\*\*|__)?\s*[:|]\s*(?:\*\*|__)?\s*(\d+)\s*(?:\/|\bof\b)\s*(\d+)/gi; let m; while ((m = colonRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
-      const parenRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'-]{1,26}?)(?:\*\*|__)?\s*\(\s*(\d+)\s*(?:\/|\bof\b)\s*(\d+)(?:[^)]*)\)/gi; while ((m = parenRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
+      const colonRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'()-]{1,32}?)(?:\*\*|__)?\s*[:|]\s*(?:\*\*|__)?\s*(\d+)\s*(?:\/|\bof\b)\s*(\d+)/gi; let m; while ((m = colonRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
+      const parenRx = /(?:^|\n|\||·|•|[-*]|:)\s*(?:\*\*|__)?([A-Za-z0-9][A-Za-z0-9\s/+'-]{1,28}?)(?:\*\*|__)?\s*\(\s*(\d+)\s*(?:\/|\bof\b)\s*(\d+)(?:[^)]*)\)/gi; while ((m = parenRx.exec(cleanMd)) !== null) addRes(m[1], Number(m[2]), Number(m[3]));
       return resources.slice(0, 8);
     }
 
     function parseInventoryFromMarkdown(md, resourceNames = []) {
       if (!md) return []; const items = [], seen = new Set(), resSet = new Set((resourceNames || []).map((n) => String(n).toLowerCase()));
-      const skipRx = /^(?:current\s+)?(?:hp|hit\s*points|ac|armor\s*class|gold|gp|sp|cp|ep|pp|coins?|credits?|currency|xp|experience|level|lvl|save\s*dc|initiative|speed|session\s*note|turn\s*update|arc\s*note|weapon|weapons)$/i;
-      const addItem = (rawName, count) => { const clean = rawName.replace(/[*_`]/g, '').trim(), cnt = Math.max(0, Math.min(99, Number(count) || 0)); if (!clean || clean.length < 2 || clean.length > 52 || skipRx.test(clean) || resSet.has(clean.toLowerCase())) return; const key = clean.toLowerCase(); if (!seen.has(key)) { seen.add(key); items.push({ name: clean, count: cnt }); } };
-      const invSec = md.match(/#{2,3}\s*[^\n]*(?:Inventory|Consumables?|Gear|Items|Pack|Equipment|Loot)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i), sourceText = invSec ? invSec[1] : (extractStatValue(md, 'Equipment|Gear|Inventory|Consumables?') || '');
-      sourceText.split(/\n|,/).forEach((rawLine) => {
-        const line = rawLine.replace(/^\s*[-*•]\s*/, '').replace(/[*_`]/g, '').trim(); if (!line || /\d+\s*\/\s*\d+/.test(line)) return;
-        let m = line.match(/^([A-Za-z0-9][A-Za-z0-9\s'+()-]{1,46}?)\s*(?::|\()\s*x?\s*(\d+)\s*\)?$/i); if (m) { addItem(m[1], m[2]); return; }
-        m = line.match(/^(\d+)\s*x?\s+([A-Za-z][A-Za-z0-9\s'+()-]{1,44})$/i); if (m) { addItem(m[2], m[1]); return; }
-        m = line.match(/^([A-Za-z0-9][A-Za-z0-9\s'+()-]{1,46}?)\s+x(\d+)$/i); if (m) { addItem(m[1], m[2]); return; }
-        if (invSec && !/\b(?:to\s*hit|ac\s*\d+|1d\d+|2d\d+)\b/i.test(line)) addItem(line.replace(/\s*\([^)]*\)$/, '').trim(), 1);
+      const skipRx = /^(?:current\s+)?(?:hp|hit\s*points|ac|armor\s*class|gold|gp|sp|cp|ep|pp|coins?|credits?|currency|xp|experience|level|lvl|save\s*dc|initiative|speed|session\s*note|turn\s*update|arc\s*note|weapon|weapons|equipped|tools\s*&\s*kits|adventuring\s*gear|gear|equipment|consumables?)$/i;
+      const addItem = (rawName, count) => {
+        const clean = rawName.replace(/[*_`]/g, '').replace(/:+$/, '').trim(), cnt = Math.max(0, Math.min(99, Number(count) || 0));
+        if (!clean || clean.length < 2 || clean.length > 52 || skipRx.test(clean) || resSet.has(clean.toLowerCase())) return;
+        const key = clean.toLowerCase(); if (!seen.has(key)) { seen.add(key); items.push({ name: clean, count: cnt }); }
+      };
+      const invSec = md.match(/#{2,3}\s*[^\n]*(?:Inventory|Consumables?|Gear|Items|Pack|Equipment|Loot)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      const lines = invSec ? invSec[1].split('\n') : (extractStatValue(md, 'Equipment|Gear|Inventory|Consumables?') || '').split(',');
+      lines.forEach((rawLine) => {
+        const line = rawLine.replace(/^\s*[-*•]\s*/, '').replace(/[*_`]/g, '').trim();
+        if (!line || /\d+\s*\/\s*\d+/.test(line) || /:\s*$/.test(line) || /^pouch\s+with\b/i.test(line)) return;
+        const cleanedLine = line.replace(/\*\([^)]*\)\*/g, '').replace(/\s*\(Goal:[^)]*\)/gi, '').trim();
+        const ammoM = cleanedLine.match(/^(.+?)\s*\+\s*(Bolts|Arrows)\s*\(\s*(\d+)\s*\)$/i);
+        if (ammoM) { addItem(ammoM[1].trim(), 1); addItem(ammoM[2].trim(), Number(ammoM[3])); return; }
+        const endColonM = cleanedLine.match(/^(.+?)\s*:\s*x?\s*(\d+)\s*$/i);
+        if (endColonM) { addItem(endColonM[1].replace(/\([^)]*\)$/, '').trim(), endColonM[2]); return; }
+        const parenCntM = cleanedLine.match(/^([A-Za-z0-9][A-Za-z0-9\s'+-]{1,46}?)\s*\(\s*x?\s*(\d+)\s*\)$/i);
+        if (parenCntM) { addItem(parenCntM[1], parenCntM[2]); return; }
+        const leadCntM = cleanedLine.match(/^(\d+)\s*x?\s+([A-Za-z][A-Za-z0-9\s'+()-]{1,44})$/i);
+        if (leadCntM) { addItem(leadCntM[2], leadCntM[1]); return; }
+        const xCntM = cleanedLine.match(/^([A-Za-z0-9][A-Za-z0-9\s'+-]{1,46}?)\s+x(\d+)$/i);
+        if (xCntM) { addItem(xCntM[1], xCntM[2]); return; }
+        if (invSec && !/\b(?:to\s*hit|ac\s*\d+|1d\d+|2d\d+)\b/i.test(cleanedLine)) {
+          addItem(cleanedLine.replace(/\s*\([^)]*\)/g, '').trim(), 1);
+        }
       });
-      const knownConsumablesRx = /\b(Potions?\s+of\s+Healing|Healing\s+Potions?|Javelins?|Rations?|Torches?|Alchemist'?s?\s+Fire|Antitoxin)\b(?:\s*(?::|\(|x)\s*x?(\d+)\)?)?/gi; let km; while ((km = knownConsumablesRx.exec(md)) !== null) { if (km[2]) addItem(km[1].replace(/Potions\b/i, 'Potion'), km[2]); }
+      const knownConsumablesRx = /\b(Potions?\s+of\s+Healing|Healing\s+Potions?|Javelins?|Rations?|Torches?|Alchemist'?s?\s+Fire|Antitoxin)\b(?:\s*(?::|\(|x)\s*x?(\d+)\)?)?/gi; let km;
+      while ((km = knownConsumablesRx.exec(md)) !== null) { if (km[2]) addItem(km[1].replace(/Potions\b/i, 'Potion'), km[2]); }
       return items.slice(0, 16);
     }
 
@@ -1924,10 +2015,81 @@ RULES:
     function parseXpFromMarkdown(md) { if (!md) return null; const raw = extractStatValue(md, 'XP|Experience\\s*Points?|Experience'), m = raw ? raw.match(/(-?\d+(?:,\d{3})*)/) : null; return m ? Math.max(0, Number(m[1].replace(/,/g, '')) || 0) : null; }
     function upsertXpInMarkdown(md, nextXp) { if (!md) return md; if (/(?:^|\n|\|)\s*(?:[-*]\s*)?(?:\*\*|__)?(?:XP|Experience\\s*Points?|Experience)(?:\*\*|__)?\s*[:|]/i.test(md)) { const u = replaceStatInMarkdown(md, 'XP|Experience\\s*Points?|Experience', `${nextXp} XP`); if (u !== md) return u; } return `${md.trim()}\n- XP: ${nextXp} XP\n`; }
 
-    function extractPrimaryWeaponProfile(md) {
-      const fallback = { name: 'Weapon', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }; if (!md) return fallback;
-      const scope = extractStatValue(md, 'Weapon|Primary\\s*Weapon|Weapons|Attack') || '', searchScope = scope || md, nameMatch = scope.match(/^([A-Za-z0-9][A-Za-z0-9\s'+-]{1,32}?)(?:\s*[:(]|$)/), atkMatch = searchScope.match(/([+-]\d+)\s*(?:to\s*hit|hit|atk|attack)/i), dmgMatch = searchScope.match(/\b(\d+)d(4|6|8|10|12)\s*([+-]\s*\d+)?\b/i);
-      return { name: nameMatch ? nameMatch[1].trim() : 'Weapon', atkMod: atkMatch ? Number(atkMatch[1]) : 3, count: dmgMatch ? Math.max(1, Number(dmgMatch[1]) || 1) : 1, sides: dmgMatch ? (Number(dmgMatch[2]) || 8) : 8, dmgMod: dmgMatch && dmgMatch[3] ? Number(dmgMatch[3].replace(/\s+/g, '')) : 0 };
+    function parseWeaponsFromMarkdown(md) {
+      if (!md) return [];
+      const weapons = [], seen = new Set();
+      const sec = md.match(/#{2,3}\s*[^\n]*(?:Combat\s*&\s*Weapons|Weapons?|Attacks?)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      const lines = sec ? sec[1].split('\n') : md.split('\n').filter((l) => /^\s*(?:[-*]\s*)?(?:\*\*|__)?(?:Primary\s*(?:Melee|Weapon)|Off-?Hand[^:]*|Ranged\s*Weapon|Secondary\s*Weapon|Weapons?)(?:\*\*|__)?\s*:/i.test(l));
+      const slotPrefixRx = /^(?:Primary\s*(?:Melee|Ranged|Weapon)|Off-?Hand(?:\s*\/\s*Ranged)?|Secondary(?:\s*Weapon)?|Ranged\s*Weapon|Melee\s*Weapon|Weapons?|Attack)$/i;
+      lines.forEach((rawLine) => {
+        const line = rawLine.replace(/^\s*[-*•]\s*/, '').replace(/[*_`]/g, '').trim();
+        if (!line || /^(?:Ranged\s*Spell|Spell\s*(?:Save\s*DC|Attack)|Armor|AC)\b/i.test(line)) return;
+        let name = '', body = line;
+        const colonIdx = line.indexOf(':');
+        if (colonIdx > 0 && colonIdx < 28) {
+          const left = line.slice(0, colonIdx).trim(), right = line.slice(colonIdx + 1).trim();
+          if (slotPrefixRx.test(left)) { body = right; name = right.split(/[(:]/)[0].trim(); }
+          else { name = left; body = right; }
+        } else {
+          name = line.split(/[(:]/)[0].trim();
+        }
+        const atkM = body.match(/([+-]\d+)\s*(?:to\s*hit|hit|atk|attack)/i) || body.match(/^\(?\s*([+-]\d+)\b/);
+        const dmgM = body.match(/\b(\d+)d(4|6|8|10|12)\s*([+-]\s*\d+)?\b/i);
+        if (!name || (!atkM && !dmgM)) return;
+        const key = name.toLowerCase(); if (seen.has(key)) return; seen.add(key);
+        const tagParts = [];
+        const masteryM = body.match(/Mastery:\s*([A-Za-z]+)/i); if (masteryM) tagParts.push(masteryM[1]);
+        const rangeM = body.match(/\b(?:Thrown|Range)\s+(\d+\/\d+)/i); if (rangeM) tagParts.push(rangeM[1]);
+        if (/\bLoading\b/i.test(body)) tagParts.push('Loading');
+        weapons.push({
+          name,
+          atkMod: atkM ? Number(atkM[1]) : 3,
+          count: dmgM ? Math.max(1, Number(dmgM[1]) || 1) : 1,
+          sides: dmgM ? (Number(dmgM[2]) || 8) : 8,
+          dmgMod: dmgM && dmgM[3] ? Number(dmgM[3].replace(/\s+/g, '')) : 0,
+          tags: tagParts.join(' · ')
+        });
+      });
+      return weapons.slice(0, 8);
+    }
+
+    function parseSpellsFromMarkdown(md) {
+      if (!md) return [];
+      const spells = [], seen = new Set();
+      const sec = md.match(/#{2,3}\s*[^\n]*(?:Spells?|Spellcasting|Prepared\s*Spells?|Known\s*Spells?|Cantrips?)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      if (!sec) return [];
+      let currentGroup = 'Spell';
+      sec[1].split('\n').forEach((rawLine) => {
+        const clean = rawLine.replace(/^\s*[-*•]\s*/, '').trim();
+        if (!clean) return;
+        const noFlavor = clean.replace(/\*?\bFlavor\s*:\*?\s*[\s\S]*$/i, '').replace(/[*_`]/g, '').trim();
+        if (/:\s*$/.test(noFlavor) || /\b(?:cantrips?|level\s*\d+|1st|2nd|3rd|\d+th)\b[^.()]*:\s*$/i.test(noFlavor)) {
+          if (/cantrip/i.test(noFlavor)) currentGroup = 'Cantrip';
+          else { const lvlM = noFlavor.match(/(\d+)/); currentGroup = lvlM ? `Lvl ${lvlM[1]}` : 'Spell'; }
+          return;
+        }
+        const m = noFlavor.match(/^([^(:\n]+?)\s*(?:\(([^)]+)\)|:\s*(.+))?\.?$/);
+        if (!m) return;
+        const name = m[1].replace(/\.$/, '').trim();
+        if (!name || name.length < 2 || name.length > 42 || seen.has(name.toLowerCase())) return;
+        seen.add(name.toLowerCase());
+        const summary = String(m[2] || m[3] || '').replace(/\.$/, '').trim();
+        spells.push({
+          name,
+          levelTag: currentGroup,
+          summary,
+          isConc: /\bconcentration\b/i.test(summary),
+          isBonus: /\bbonus\s*action\b/i.test(summary),
+          isReaction: /\breaction\b/i.test(summary)
+        });
+      });
+      return spells.slice(0, 16);
+    }
+
+    function extractPrimaryWeaponProfile(md) {   
+      const weapons = parseWeaponsFromMarkdown(md);
+      if (weapons.length > 0) return { name: weapons[0].name, atkMod: weapons[0].atkMod, count: weapons[0].count, sides: weapons[0].sides, dmgMod: weapons[0].dmgMod };
+      return { name: 'Weapon', atkMod: 3, count: 1, sides: 8, dmgMod: 0 };
     }
 
     function getActiveWeaponProfile() { const base = extractPrimaryWeaponProfile(state.files.character.content || ''); return (state.equippedWeapon && state.equippedWeapon.name) ? { ...base, ...state.equippedWeapon } : base; }
@@ -2048,6 +2210,66 @@ RULES:
       else if (runBtn) { setOpenDrawer(null); executePlayerActionTurn(mv.action, null); }
     });
 
+    document.getElementById('char-sheet-tabs')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.char-tab-btn'); if (!btn) return;
+      const tab = btn.dataset.charTab || 'combat';
+      ['combat', 'skills', 'gear'].forEach((t) => document.getElementById(`char-panel-${t}`)?.classList.toggle('hidden', t !== tab));
+      document.querySelectorAll('.char-tab-btn').forEach((b) => {
+        const active = b.dataset.charTab === tab;
+        b.className = active
+          ? 'char-tab-btn py-1 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[11px] font-display font-bold uppercase tracking-wider transition'
+          : 'char-tab-btn py-1 rounded-lg bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[11px] font-display font-bold uppercase tracking-wider transition';
+      });
+    });
+
+    document.getElementById('weapons-box')?.addEventListener('click', (e) => {
+      const btn = e.target.closest('.weapon-atk-btn'); if (!btn || state.turnPhase !== 'IDLE' || state.isBusy) return;
+      const list = (Array.isArray(state.parsedChar?.weapons) && state.parsedChar.weapons.length > 0) ? state.parsedChar.weapons : [getActiveWeaponProfile()];
+      const w = list[Number(btn.dataset.weaponIdx)]; if (!w) return;
+      state.equippedWeapon = { name: w.name, atkMod: w.atkMod, count: w.count, sides: w.sides, dmgMod: w.dmgMod };
+      setOpenDrawer(null);
+      executePlayerActionTurn(`Attack with ${w.name}`, null);
+    });
+
+    document.getElementById('weapons-box')?.addEventListener('change', (e) => {
+      const chk = e.target.closest('.weapon-equip-chk'); if (!chk) return;
+      const list = (Array.isArray(state.parsedChar?.weapons) && state.parsedChar.weapons.length > 0) ? state.parsedChar.weapons : [getActiveWeaponProfile()];
+      const w = list[Number(chk.dataset.weaponIdx)]; if (!w) return;
+      const curSet = new Set((state.equippedWeaponNames || []).map((n) => n.toLowerCase()));
+      if (chk.checked) {
+        if (!curSet.has(w.name.toLowerCase())) state.equippedWeaponNames = [...(state.equippedWeaponNames || []), w.name];
+        state.equippedWeapon = { name: w.name, atkMod: w.atkMod, count: w.count, sides: w.sides, dmgMod: w.dmgMod };
+      } else {
+        state.equippedWeaponNames = (state.equippedWeaponNames || []).filter((n) => n.toLowerCase() !== w.name.toLowerCase());
+      }
+      renderCharacterUI(state.parsedChar); saveCampaignMemory();
+    });
+
+    document.getElementById('btn-toggle-weapons-min')?.addEventListener('click', () => {
+      state.weaponsMinimized = !state.weaponsMinimized;
+      renderCharacterUI(state.parsedChar);
+    });
+
+    document.getElementById('btn-toggle-spells-min')?.addEventListener('click', () => {
+      state.spellsCollapsed = !state.spellsCollapsed;
+      renderCharacterUI(state.parsedChar);
+    });
+
+    document.getElementById('btn-toggle-inventory-collapse')?.addEventListener('click', () => {
+      state.inventoryCollapsed = !state.inventoryCollapsed;
+      renderCharacterUI(state.parsedChar);
+    });
+
+    document.getElementById('spells-box')?.addEventListener('click', (e) => {
+      const castBtn = e.target.closest('.spell-cast-btn'), mixBtn = e.target.closest('.spell-mix-btn');
+      if (state.turnPhase !== 'IDLE' || state.isBusy) return;
+      const idx = Number((castBtn || mixBtn)?.dataset.spellIdx ?? mixBtn?.dataset.spellMixIdx);
+      const sp = state.parsedChar?.spells?.[idx]; if (!sp) return;
+      const actText = `Cast ${sp.name}${sp.isBonus ? ' (Bonus Action)' : ''}`;
+      if (mixBtn) { const inp = document.getElementById('action-input'); if (inp) { const cur = inp.value.trim(); inp.value = cur ? `${cur}, and ${actText.charAt(0).toLowerCase() + actText.slice(1)}` : actText; } setOpenDrawer(null); inp?.focus(); }
+      else if (castBtn) { setOpenDrawer(null); executePlayerActionTurn(actText, null); }
+    });
+
     function parseCharacterMarkdown(md) {
       if (!md || !md.trim()) return { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], saves: [], details: [] };
       const rawName = extractStatValue(md, 'Character\\s*Name|Character|Name') || (md.match(/^#\s+(.+)/m)?.[1] || '').replace(/[*_`]/g, '').trim() || 'Adventurer';
@@ -2097,8 +2319,9 @@ const saves = ABILITY_SAVES.map((ab) => {
   const val = extractStatValue(md, pat);
   if (val) details.push({ label: dL, value: val });
 });
+      const weapons = parseWeaponsFromMarkdown(md), spells = parseSpellsFromMarkdown(md);
       const portrait = extractStatValue(md, 'Portrait|Avatar|Image|Token') || (md.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1] || '').trim() || '';
-      return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, saves, details: details.slice(0, 5), portrait };
+      return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, weapons, spells, skills, saves, details: details.slice(0, 5), portrait };
     }
 
     function renderXpTrackerUI() {
@@ -2132,12 +2355,35 @@ const saves = ABILITY_SAVES.map((ab) => {
     }
 
     function renderCharacterExtrasUI() {
-      const bar = document.getElementById('char-extras-bar'), histBtn = document.getElementById('btn-view-char-history'), strip = document.getElementById('char-gallery-strip'); if (!bar || !histBtn || !strip) return;
+      const bar = document.getElementById('char-extras-bar'), traitsBtn = document.getElementById('btn-view-char-traits'), histBtn = document.getElementById('btn-view-char-history'), strip = document.getElementById('char-gallery-strip'); if (!bar || !histBtn || !strip) return;
+      const hasTraits = Boolean(state.files?.character?.content && state.files.character.content.trim());
       const hasHist = Boolean(state.charFolderExtras?.historyFile), imgs = Array.isArray(state.charFolderExtras?.images) ? state.charFolderExtras.images : [];
+      if (traitsBtn) traitsBtn.classList.toggle('hidden', !hasTraits);
       histBtn.classList.toggle('hidden', !hasHist);
-      strip.innerHTML = imgs.slice(0, 6).map((img, idx) => { const fName = img.path.split('/').pop(), tag = /_prt\./i.test(fName) ? 'Portrait' : /_chr\./i.test(fName) ? 'Full Art' : fName.replace(/\.[^.]+$/, '').slice(0, 14); return `<button type="button" data-char-img-idx="${idx}" class="char-gal-btn px-2 py-1 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-200 text-[11px] transition">&#128444; ${escapeHtml(tag)}</button>`; }).join('');
-      bar.classList.toggle('hidden', !hasHist && imgs.length === 0);
+      strip.innerHTML = imgs.slice(0, 6).map((img, idx) => { const fName = img.path.split('/').pop(), tag = /_prt\./i.test(fName) ? 'Portrait' : /_chr\./i.test(fName) ? 'Full Art' : fName.replace(/\.[^.]+$/, '').slice(0, 14); return `<button type="button" data-char-img-idx="${idx}" class="char-gal-btn px-2 py-0.5 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-200 text-[11px] transition">&#128444; ${escapeHtml(tag)}</button>`; }).join('');
+      bar.classList.toggle('hidden', !hasTraits && !hasHist && imgs.length === 0);
     }
+
+    function buildCharacterTraitsHtml(md) {
+      if (!md || !md.trim()) return '<p class="text-xs text-stone-400">Load a character sheet to view traits and feats.</p>';
+      const sections = md.split(/\n(?=##\s+)/).map((blk) => {
+        const m = blk.match(/^##\s+([^\n]+)\n([\s\S]*)$/);
+        return m ? { title: m[1].trim(), body: m[2].trim() } : null;
+      }).filter(Boolean);
+      const wantedRx = /(?:Feature|Feat|Trait|Invocation|Persona|Appearance|Playstyle|Tactical|Background|Lineage|Ability|Notes)/i;
+      const matched = sections.filter((s) => wantedRx.test(s.title) && s.body);
+      if (matched.length === 0) return `<div class="font-serif text-[15px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(md)}</div>`;
+      return matched.map((s) => {
+        const cleanBody = s.body.replace(/^\s*[-*]\s+/gm, '• ').replace(/^\s*\d+\.\s+/gm, (m) => m.trim() + ' ');
+        return `<div class="p-3.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-2"><h4 class="text-[11px] uppercase tracking-wider font-bold text-amber-300">${escapeHtml(s.title)}</h4><div class="text-xs sm:text-[13px] leading-relaxed text-stone-200 space-y-1.5">${formatProseHtml(cleanBody)}</div></div>`;
+      }).join('');
+    }
+
+    document.getElementById('btn-view-char-traits')?.addEventListener('click', () => {
+      document.getElementById('asset-modal-title').textContent = `${state.characterName || 'Character'} — Traits, Feats & Persona`;
+      document.getElementById('asset-modal-body').innerHTML = buildCharacterTraitsHtml(state.files?.character?.content || '');
+      document.getElementById('asset-modal').classList.remove('hidden');
+    });
 
     document.getElementById('btn-view-char-history')?.addEventListener('click', () => { const hf = state.charFolderExtras?.historyFile; if (!hf) return; if (state.charFolderExtras.historyContent) { document.getElementById('asset-modal-title').textContent = hf.path; document.getElementById('asset-modal-body').innerHTML = `<div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(state.charFolderExtras.historyContent)}</div>`; document.getElementById('asset-modal').classList.remove('hidden'); } else openAssetModal(hf); });
     document.getElementById('char-gallery-strip')?.addEventListener('click', (e) => { const btn = e.target.closest('.char-gal-btn'); if (btn && state.charFolderExtras?.images?.[Number(btn.dataset.charImgIdx)]) openAssetModal(state.charFolderExtras.images[Number(btn.dataset.charImgIdx)]); });
@@ -2151,7 +2397,9 @@ const saves = ABILITY_SAVES.map((ab) => {
       let match = folderImgs.find((f) => /_prt\.[^.]+$/i.test(f.path)) || null;
       if (!match && /^https?:\/\//i.test(rawHint)) { state.activePortraitAsset = { url: rawHint, path: rawHint }; img.src = rawHint; btn.classList.remove('hidden'); return; }
       const imgs = Array.isArray(state.repoImageFiles) ? state.repoImageFiles : [];
-      if (!match && rawHint && imgs.length > 0) { const cleanHint = rawHint.replace(/^\.?\//, '').toLowerCase(), hintBase = cleanHint.split('/').pop(); match = imgs.find((f) => f.path.toLowerCase() === cleanHint) || imgs.find((f) => f.path.toLowerCase().endsWith('/' + cleanHint)) || imgs.find((f) => f.path.split('/').pop().toLowerCase() === hintBase); }
+      const allTreeImgs = (state.repoTree || []).filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path));
+      const searchPool = allTreeImgs.length > 0 ? [...imgs, ...allTreeImgs] : imgs;
+      if (!match && rawHint && searchPool.length > 0) { const cleanHint = rawHint.replace(/^\.?\//, '').toLowerCase(), hintBase = cleanHint.split('/').pop(); match = searchPool.find((f) => f.path.toLowerCase() === cleanHint) || searchPool.find((f) => f.path.toLowerCase().endsWith('/' + cleanHint)) || searchPool.find((f) => f.path.split('/').pop().toLowerCase() === hintBase); }
       if (!match && folderImgs.length > 0) match = folderImgs.find((f) => /_chr\.[^.]+$/i.test(f.path)) || folderImgs[0];
       if (!match && charPath && imgs.length > 0) { const norm = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, ''), fileStem = norm(getCharStem(charPath)), nameStem = norm(parsed?.name || ''); match = imgs.find((f) => { const imgStem = norm(f.path.split('/').pop().replace(/\.[^.]+$/, '')); return imgStem === fileStem || (nameStem && imgStem === nameStem); }); }
       if (!match) { hidePortrait(); return; }
@@ -2171,6 +2419,48 @@ const saves = ABILITY_SAVES.map((ab) => {
       const weap = getActiveWeaponProfile();
       document.getElementById('equipped-weapon-name').textContent = weap.name || 'Weapon';
       document.getElementById('equipped-weapon-stats').textContent = `${weap.atkMod >= 0 ? `+${weap.atkMod}` : weap.atkMod} · ${weap.count}d${weap.sides}${weap.dmgMod === 0 ? '' : (weap.dmgMod > 0 ? `+${weap.dmgMod}` : weap.dmgMod)}`;
+      const wList = (Array.isArray(parsed.weapons) && parsed.weapons.length > 0) ? parsed.weapons : [weap];
+      if (!Array.isArray(state.equippedWeaponNames) || (state.equippedWeaponNames.length === 0 && !state._handsTouched)) {
+        state.equippedWeaponNames = wList[0]?.name ? [wList[0].name] : [];
+        state._handsTouched = true;
+      }
+      const eqSet = new Set((state.equippedWeaponNames || []).map((n) => n.toLowerCase()));
+      const activeHands = [...(state.equippedWeaponNames || [])];
+      if (state.shieldEquipped) activeHands.push('Shield');
+      const handsLabelEl = document.getElementById('active-hands-label');
+      if (handsLabelEl) handsLabelEl.textContent = activeHands.length > 0 ? activeHands.join(' + ') : 'Empty Hands';
+      const wMinBtn = document.getElementById('btn-toggle-weapons-min');
+      if (wMinBtn) wMinBtn.textContent = state.weaponsMinimized ? 'All' : 'Min';
+      const weaponsBox = document.getElementById('weapons-box');
+      if (weaponsBox) {
+        const rows = wList.map((w, idx) => ({ w, idx, isEq: eqSet.has(w.name.toLowerCase()) }));
+        const visibleRows = (state.weaponsMinimized && rows.some((r) => r.isEq)) ? rows.filter((r) => r.isEq) : rows;
+        weaponsBox.innerHTML = visibleRows.map(({ w, idx, isEq }) => {
+          const atkStr = w.atkMod >= 0 ? `+${w.atkMod}` : String(w.atkMod);
+          const dmgStr = `${w.count}d${w.sides}${w.dmgMod === 0 ? '' : (w.dmgMod > 0 ? `+${w.dmgMod}` : w.dmgMod)}`;
+          return `<div class="px-2 py-1 rounded-xl bg-canvas/85 border ${isEq ? 'border-amber-500/50' : 'border-stone-800'} flex items-center justify-between gap-1.5"><input type="checkbox" data-weapon-idx="${idx}" ${isEq ? 'checked' : ''} title="Check if equipped in hand" class="weapon-equip-chk rounded bg-surfaceAlt border-stone-600 text-amber-500 cursor-pointer shrink-0" /><button type="button" data-weapon-idx="${idx}" class="weapon-atk-btn min-w-0 flex-1 text-left group"><div class="flex items-center gap-1"><span class="font-semibold text-stone-100 group-hover:text-amber-200 truncate">${escapeHtml(w.name)}</span>${w.tags ? `<span class="text-[10px] text-stone-400 truncate">· ${escapeHtml(w.tags)}</span>` : ''}</div></button><span class="text-[11px] font-mono text-amber-300 font-semibold shrink-0">${atkStr} · ${dmgStr}</span></div>`;
+        }).join('');
+      }
+      const spellsWrap = document.getElementById('spells-wrap'), spellsBox = document.getElementById('spells-box'), spellsBadge = document.getElementById('spells-dc-badge'), spellsMinBtn = document.getElementById('btn-toggle-spells-min');
+      if (spellsWrap && spellsBox) {
+        const sList = Array.isArray(parsed.spells) ? parsed.spells : [];
+        if (sList.length > 0) {
+          if (spellsBadge) spellsBadge.textContent = `DC ${getSpellSaveDC()} · +${getSpellAttackMod()} Atk`;
+          if (spellsMinBtn) spellsMinBtn.textContent = state.spellsCollapsed ? 'Show' : 'Hide';
+          spellsBox.classList.toggle('hidden', Boolean(state.spellsCollapsed));
+          spellsBox.innerHTML = sList.map((sp, idx) => {
+            const tags = [sp.levelTag, sp.isConc ? 'Conc' : '', sp.isBonus ? 'Bonus' : (sp.isReaction ? 'React' : '')].filter(Boolean).join(' · ');
+            return `<div class="px-2 py-1 rounded-xl bg-canvas/85 border border-stone-800 flex items-center justify-between gap-2"><button type="button" data-spell-idx="${idx}" title="${escapeHtml(sp.summary || sp.name)}" class="spell-cast-btn min-w-0 flex-1 text-left group"><div class="flex items-center gap-1.5"><span class="font-semibold text-violet-100 group-hover:text-amber-200 truncate">${escapeHtml(sp.name)}</span><span class="text-[10px] px-1.5 rounded bg-violet-500/15 text-violet-300 shrink-0">${escapeHtml(tags)}</span></div>${sp.summary ? `<p class="text-[10px] text-stone-400 truncate mt-0.5">${escapeHtml(sp.summary)}</p>` : ''}</button><button type="button" data-spell-mix-idx="${idx}" title="Add to action bar" class="spell-mix-btn w-5 h-5 rounded bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-300 text-[11px] leading-none shrink-0">+</button></div>`;
+          }).join('');
+          spellsWrap.classList.remove('hidden');
+        } else {
+          spellsWrap.classList.add('hidden');
+          spellsBox.innerHTML = '';
+        }
+      }
+      const invBodyEl = document.getElementById('inventory-body'), invColBtn = document.getElementById('btn-toggle-inventory-collapse');
+      if (invBodyEl) invBodyEl.classList.toggle('hidden', Boolean(state.inventoryCollapsed));
+      if (invColBtn) invColBtn.textContent = state.inventoryCollapsed ? 'Open' : 'Hide';
       state.preparedMoves = parsePreparedMoves(state.files.character.content || '', parsed);
       renderCharacterPreparedMovesUI();
       document.getElementById('char-name').textContent = parsed.name; document.getElementById('char-class').textContent = parsed.subtitle;
@@ -2182,22 +2472,40 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (parsed.ac !== null) { acEl.textContent = tempAcBonus > 0 ? `${Number(parsed.ac) + tempAcBonus} (${parsed.ac}+${tempAcBonus})` : String(parsed.ac); acEl.className = tempAcBonus > 0 ? 'text-sm font-semibold text-sky-300 mt-0.5' : 'text-sm font-semibold text-stone-100 mt-0.5'; }
       else { acEl.textContent = '--'; acEl.className = 'text-sm font-semibold text-stone-100 mt-0.5'; }
       const shdBtn = document.getElementById('btn-toggle-shield-equip');
-      if (shdBtn) { shdBtn.textContent = state.shieldEquipped ? 'Shield: ON' : 'Shield: OFF'; shdBtn.className = state.shieldEquipped ? 'mt-1.5 px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/60 text-[10px] font-semibold text-emerald-200 transition' : 'mt-1.5 px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300 transition'; }
+      if (shdBtn) { shdBtn.textContent = state.shieldEquipped ? 'Shd: ON' : 'Shd: OFF'; shdBtn.className = state.shieldEquipped ? 'px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/60 text-[9px] font-semibold text-emerald-200 leading-none transition' : 'px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[9px] font-semibold text-stone-300 leading-none transition'; }
       document.getElementById('char-gold').textContent = `${parsed.gold} ${parsed.currencyUnit}`;
       const resWrap = document.getElementById('resources-wrap'), resBox = document.getElementById('resources-box');
       if (Array.isArray(parsed.resources) && parsed.resources.length > 0) { resBox.innerHTML = parsed.resources.map((r, idx) => `<div class="px-2.5 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex items-center justify-between gap-2 text-xs"><span class="truncate text-stone-200 font-medium">${escapeHtml(r.name)}</span><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-res-idx="${idx}" data-res-delta="-1" class="res-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button><span class="${r.cur <= 0 ? 'text-rose-300' : 'text-amber-300'} font-semibold min-w-[28px] text-center">${r.cur}/${r.max}</span><button type="button" data-res-idx="${idx}" data-res-delta="1" class="res-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button></div></div>`).join(''); resWrap.classList.remove('hidden'); }
       else { resWrap.classList.add('hidden'); resBox.innerHTML = ''; }
       const invBox = document.getElementById('inventory-box');
       if (invBox) {
-        if (Array.isArray(parsed.inventory) && parsed.inventory.length > 0) invBox.innerHTML = parsed.inventory.map((it, idx) => `<div class="px-2.5 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex items-center justify-between gap-2 text-xs"><button type="button" data-inv-use="${escapeHtml(it.name)}" title="Tap to add to message bar" class="inv-use-btn text-left truncate text-stone-200 hover:text-amber-200 font-medium flex-1">${escapeHtml(it.name)}</button><div class="flex items-center gap-1.5 shrink-0"><button type="button" data-inv-idx="${idx}" data-inv-delta="-1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button><span class="${it.count <= 0 ? 'text-rose-300' : 'text-emerald-300'} font-semibold min-w-[24px] text-center">x${it.count}</span><button type="button" data-inv-idx="${idx}" data-inv-delta="1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button></div></div>`).join('');
-        else invBox.innerHTML = '<p class="text-[11px] text-stone-400">No items tracked yet.</p>';
+        if (Array.isArray(parsed.inventory) && parsed.inventory.length > 0) {
+          const weaponNames = new Set((parsed.weapons || []).map((w) => w.name.toLowerCase()));
+          const activeWeapName = String(getActiveWeaponProfile().name || '').toLowerCase();
+          invBox.innerHTML = parsed.inventory.map((it, idx) => {
+            const low = it.name.toLowerCase(), norm = low.replace(/s$/, '');
+            const isShield = /\bshield\b/i.test(it.name) && !/spell/i.test(it.name);
+            const isArmor = /\b(?:leather\s*armor|studded\s*leather|chain\s*(?:shirt|mail)|scale\s*mail|breastplate|half\s*plate|ring\s*mail|hide\s*armor|padded\s*armor|splint|plate\s*armor)\b/i.test(it.name);
+            const isWeapon = !/\b(?:bolts|arrows)\b/i.test(it.name) && (weaponNames.has(low) || weaponNames.has(norm) || /\b(?:sword|dagger|bow|crossbow|axe|mace|spear|javelin|rapier|hammer|glaive|halberd)\b/i.test(it.name));
+            const isEquipped = (isShield && state.shieldEquipped) || (isWeapon && activeWeapName && (activeWeapName === low || activeWeapName === norm || low.includes(activeWeapName)));
+            let actionPill = '';
+            if (isShield) actionPill = `<button type="button" data-inv-idx="${idx}" data-inv-act="shield" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-[10px] font-semibold shrink-0">${state.shieldEquipped ? 'Stow' : 'Equip'}</button>`;
+            else if (isArmor) actionPill = `<button type="button" data-inv-idx="${idx}" data-inv-act="armor" class="px-2 py-0.5 rounded bg-sky-500/15 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 text-[10px] font-semibold shrink-0">Equip</button>`;
+            else if (isWeapon) actionPill = `<button type="button" data-inv-idx="${idx}" data-inv-act="weapon" class="px-2 py-0.5 rounded ${isEquipped ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-surfaceAlt hover:bg-stone-700 border-stone-600 text-stone-200'} border text-[10px] font-semibold shrink-0">${isEquipped ? 'Active' : 'Equip'}</button>`;
+            else actionPill = `<button type="button" data-inv-idx="${idx}" data-inv-act="use" ${it.count <= 0 ? 'disabled' : ''} class="inv-quick-use-btn px-2 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/30 disabled:opacity-35 border border-emerald-500/40 text-emerald-200 text-[10px] font-semibold shrink-0">Use</button>`;
+            return `<div class="px-2.5 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex items-center justify-between gap-1.5 text-xs"><button type="button" data-inv-use="${escapeHtml(it.name)}" title="Tap to mix into message bar" class="inv-use-btn text-left truncate text-stone-200 hover:text-amber-200 font-medium flex-1 min-w-0">${escapeHtml(it.name)}</button>${actionPill}<div class="flex items-center gap-1 shrink-0"><button type="button" data-inv-idx="${idx}" data-inv-delta="-1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">-</button><span class="${it.count <= 0 ? 'text-rose-300' : 'text-emerald-300'} font-semibold min-w-[22px] text-center">x${it.count}</span><button type="button" data-inv-idx="${idx}" data-inv-delta="1" class="inv-adj-btn w-5 h-5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-xs leading-none">+</button></div></div>`;
+          }).join('');
+        } else invBox.innerHTML = '<p class="text-[11px] text-stone-400">No items tracked yet.</p>';
       }
       document.getElementById('skills-grid').innerHTML = parsed.skills.map((sk) => `<button type="button" data-skill="${escapeHtml(sk.name)}" data-mod="${sk.mod}" class="skill-btn min-h-[40px] px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(sk.name)}</span><span class="text-amber-400 shrink-0">${sk.mod >= 0 ? `+${sk.mod}` : sk.mod}</span></button>`).join('');
       const savesGrid = document.getElementById('saves-grid');
       if (savesGrid) savesGrid.innerHTML = (parsed.saves || []).map((sv) => `<button type="button" data-save="${escapeHtml(sv.name)}" data-mod="${sv.mod}" class="save-btn min-h-[36px] px-2 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span>${escapeHtml(sv.name)}</span><span class="text-sky-300">${sv.mod >= 0 ? `+${sv.mod}` : sv.mod}</span></button>`).join('');
-      const condHtml = Array.isArray(state.activeConditions) && state.activeConditions.length > 0 ? `<p><span class="text-rose-300 font-semibold">Conditions:</span> <span class="text-rose-200">${escapeHtml(state.activeConditions.join(', '))}</span></p>` : '';
-      document.getElementById('char-details').innerHTML = condHtml + (parsed.details.length > 0 ? parsed.details.map((d) => `<p><span class="text-stone-400">${escapeHtml(d.label)}:</span> <span class="text-stone-200">${escapeHtml(d.value)}</span></p>`).join('') : (!condHtml ? '<p class="text-stone-400">No extra equipment notes parsed.</p>' : ''));
-      renderXpTrackerUI(); renderStatusStripUI(); syncTurnPhaseUI();
+      const detailsEl = document.getElementById('char-details');
+      if (detailsEl) {
+        const condHtml = Array.isArray(state.activeConditions) && state.activeConditions.length > 0 ? `<p><span class="text-rose-300 font-semibold">Conditions:</span> <span class="text-rose-200">${escapeHtml(state.activeConditions.join(', '))}</span></p>` : '';
+        detailsEl.innerHTML = condHtml + (parsed.details.length > 0 ? parsed.details.map((d) => `<p><span class="text-stone-400">${escapeHtml(d.label)}:</span> <span class="text-stone-200">${escapeHtml(d.value)}</span></p>`).join('') : (!condHtml ? '<p class="text-stone-400">No extra equipment notes parsed.</p>' : ''));
+      }
+      renderCharacterExtrasUI(); renderXpTrackerUI(); renderStatusStripUI(); syncTurnPhaseUI();
     }
 
     function scheduleCharacterStatCommit() {
@@ -2273,7 +2581,49 @@ const saves = ABILITY_SAVES.map((ab) => {
     document.getElementById('btn-xp-minus')?.addEventListener('click', () => adjustCharacterXp(-25));
     document.getElementById('btn-xp-plus')?.addEventListener('click', () => adjustCharacterXp(25));
     document.getElementById('resources-box').addEventListener('click', (e) => { const btn = e.target.closest('.res-adj-btn'); if (!btn) return; const res = state.parsedChar.resources?.[Number(btn.dataset.resIdx)]; if (!res) return; const nextCur = Math.max(0, Math.min(res.max, res.cur + Number(btn.dataset.resDelta))); if (nextCur === res.cur) return; res.cur = nextCur; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, nextCur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
+    function equipArmorFromInventory(armorName) {
+      const md = state.files.character.content || '';
+      const dexM = md.match(/\bDEX\b[^\n\d+-]{0,12}\(?([+-]\d+)\)?/i);
+      const dexMod = dexM ? Number(dexM[1]) : 0, n = String(armorName || '').toLowerCase();
+      let baseAc = null;
+      if (/studded\s*leather/.test(n)) baseAc = 12 + dexMod;
+      else if (/padded|leather/.test(n)) baseAc = 11 + dexMod;
+      else if (/hide/.test(n)) baseAc = 12 + Math.min(2, dexMod);
+      else if (/chain\s*shirt/.test(n)) baseAc = 13 + Math.min(2, dexMod);
+      else if (/scale\s*mail|breastplate/.test(n)) baseAc = 14 + Math.min(2, dexMod);
+      else if (/half\s*plate/.test(n)) baseAc = 15 + Math.min(2, dexMod);
+      else if (/ring\s*mail/.test(n)) baseAc = 14;
+      else if (/chain\s*mail/.test(n)) baseAc = 16;
+      else if (/splint/.test(n)) baseAc = 17;
+      else if (/plate/.test(n)) baseAc = 18;
+      if (baseAc === null) return;
+      const nextAc = baseAc + (state.shieldEquipped ? 2 : 0);
+      state.parsedChar.ac = nextAc;
+      if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(nextAc));
+      renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); saveCampaignMemory();
+      appendSystemMessage(`Equipped ${armorName} — AC is now ${nextAc}.`, 'success');
+    }
+
     document.getElementById('inventory-box').addEventListener('click', (e) => {
+      const actBtn = e.target.closest('[data-inv-act]');
+      if (actBtn) {
+        const it = state.parsedChar.inventory?.[Number(actBtn.dataset.invIdx)], act = actBtn.dataset.invAct;
+        if (!it) return;
+        if (act === 'shield') { setPhysicalShieldEquipped(!state.shieldEquipped, true); return; }
+        if (act === 'armor') { equipArmorFromInventory(it.name); return; }
+        if (act === 'weapon') {
+          const low = it.name.toLowerCase(), norm = low.replace(/s$/, '');
+          const match = (state.parsedChar.weapons || []).find((w) => w.name.toLowerCase() === low || w.name.toLowerCase() === norm || w.name.toLowerCase().includes(norm));
+          if (match) setEquippedWeaponProfile({ name: match.name, atkMod: match.atkMod, count: match.count, sides: match.sides, dmgMod: match.dmgMod }, true);
+          else { const cur = getActiveWeaponProfile(); setEquippedWeaponProfile({ ...cur, name: it.name }, true); }
+          return;
+        }
+        if (act === 'use' && state.turnPhase === 'IDLE' && !state.isBusy && it.count > 0) {
+          setOpenDrawer(null);
+          executePlayerActionTurn(`Use ${it.name}`, null);
+        }
+        return;
+      }
       const useBtn = e.target.closest('.inv-use-btn');
       if (useBtn) { const itemName = useBtn.dataset.invUse || '', inp = document.getElementById('action-input'); if (inp && itemName) { const cur = inp.value.trim(); inp.value = cur ? `${cur}, using ${itemName}` : `Use ${itemName}`; } setOpenDrawer(null); inp?.focus(); return; }
       const btn = e.target.closest('.inv-adj-btn'); if (!btn) return; const it = state.parsedChar.inventory?.[Number(btn.dataset.invIdx)]; if (!it) return; const nextCnt = Math.max(0, Math.min(99, it.count + Number(btn.dataset.invDelta))); if (nextCnt === it.count) return; it.count = nextCnt; if (state.files.character.content) state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, it.name, nextCnt); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
@@ -3005,8 +3355,8 @@ const saves = ABILITY_SAVES.map((ab) => {
         if (Array.isArray(step3Delta.companion_updates)) applyCompanionUpdates(step3Delta.companion_updates);
         if (useStep3NonCombatDelta) {
           if (Number(step3Delta.temp_hp) > 0) appliedNotes.push(`+${Math.round(Number(step3Delta.temp_hp))} Temp HP`);
-          if (Array.isArray(step3Delta.remove_conditions)) step3Delta.remove_conditions.forEach((c) => { if (String(c || '').trim()) { removeActiveCondition(String(c).trim()); appliedNotes.push(`Removed ${String(c).trim()}`); } });
-          if (Array.isArray(step3Delta.add_conditions)) step3Delta.add_conditions.forEach((c) => { if (String(c || '').trim()) { addActiveCondition(String(c).trim()); appliedNotes.push(`+${String(c).trim()}`); } });
+          if (Array.isArray(step3Delta.remove_conditions)) step3Delta.remove_conditions.forEach((c) => { const cl = String(c || '').trim(); if (!cl) return; if (/^(?:heroic\s+)?inspir(?:ed|ation)$/i.test(cl)) { state.heroicInspiration = false; appliedNotes.push('Used Inspiration'); } else { removeActiveCondition(cl); appliedNotes.push(`Removed ${cl}`); } });
+          if (Array.isArray(step3Delta.add_conditions)) step3Delta.add_conditions.forEach((c) => { const cl = String(c || '').trim(); if (!cl) return; if (/^(?:heroic\s+)?inspir(?:ed|ation)$/i.test(cl)) { state.heroicInspiration = true; appliedNotes.push('+Inspired'); } else { addActiveCondition(cl); appliedNotes.push(`+${cl}`); } });
         }
         if (Array.isArray(step3Delta.inventory_add)) step3Delta.inventory_add.forEach((itemName) => { const clean = String(itemName || '').trim(); if (clean && adjustInventoryItemCount(clean, 1)) { dirty.add('character'); appliedNotes.push(`+${clean}`); } });
         if (Array.isArray(step3Delta.inventory_remove)) step3Delta.inventory_remove.forEach((itemName) => { const clean = String(itemName || '').trim(); if (clean && adjustInventoryItemCount(clean, -1)) { dirty.add('character'); appliedNotes.push(`-${clean}`); } });
@@ -3095,7 +3445,7 @@ const saves = ABILITY_SAVES.map((ab) => {
 CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 1. SINGLE CONTINUOUS STREAM: Write the entire turn as ONE seamless, chronological \`narrative\` stream—do NOT repeat or recap the opening paragraph. Never write dice numbers/math yourself; whenever \`=== ROLL LINES TO PLACE INLINE ===\` gives tokens like \`[[ROLL_1]]\`, place each token on its own line right where that check, strike, or enemy attack occurs.
 2. NOVEL-STYLE SPOKEN DIALOGUE: Whenever ${activeFirst} speaks with, questions, threatens, or interacts with NPCs/allies (like Darek) or enemies, write **live spoken dialogue in quotation marks** for BOTH ${activeFirst} and the NPCs! Match ${activeFirst}'s personality and speech style from the character sheet—never summarize conversations indirectly when actual back-and-forth dialogue fits.
-3. ENGINE AUTHORITY: Never invent or alter dice numbers, HP math, or kills—treat [ENGINE COMBAT & ROLL LOG] as final fact! Outside combat, use \`state_delta\` for exact \`hp_delta\`, \`gold_delta\`, \`inventory_add\`/\`inventory_remove\`, \`shield_equipped\`, \`equipped_weapon\`, and \`companion_updates\`. NEVER re-award gold or items already listed in \`Current Inventory\` / previous turns!
+3. ENGINE AUTHORITY: Never invent or alter dice numbers, HP math, or kills—treat [ENGINE COMBAT & ROLL LOG] as final fact! Outside combat, use \`state_delta\` for exact \`hp_delta\`, \`gold_delta\`, \`inventory_add\`/\`inventory_remove\`, \`shield_equipped\`, \`equipped_weapon\`, \`add_conditions\`/\`remove_conditions\` (including \`"Inspired"\` for Heroic Inspiration or \`"Hidden"\` for stealth), and \`companion_updates\`. NEVER re-award gold or items already listed in \`Current Inventory\` / previous turns!
 4. COMBAT EVENTS & FACTIONS: If NPCs/traps/spiders damage an enemy in narration, record exact damage in \`combat_events.damage_enemies\`. If enemies are unaware of a Hidden player or fighting other monsters, set \`attitude\` to \`"unaware"\` or \`"fighting_enemies"\`. If enemies surrender, are bound unconscious, or are left behind, update \`combat_events.apply_statuses\` or \`remove_enemies\` and set \`combat.active: false\` when no hostile threats remain.
 5. STRICT CANON & ANTI-HALLUCINATION: Follow \`STORY_ENGINE.md\` and \`CAMPAIGN_STATE.md\` strictly. Never invent unscripted trapdoors, secret tunnels, or hidden rooms, and NEVER relocate canonical NPCs, bosses, or quest objectives to match where ${activeFirst} happens to look. A high skill roll in an ordinary or empty spot reveals realistic terrain, lore, or a subtle pointer toward the true path—never fabricated shortcuts.
 6. PACING BRAKE: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Resolve ONLY ${activeFirst}'s immediate action in the current scene—never fast-forward travel, skip intermediate rooms, or rush toward the ending. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
