@@ -2055,12 +2055,37 @@ RULES:
       const foundSkills = [], seenSkills = new Set();
       const addSkill = (name, mod) => { const cleanName = name.replace(/[*_`]/g, '').trim(), key = cleanName.toLowerCase(); if (cleanName && !seenSkills.has(key) && !Number.isNaN(mod)) { seenSkills.add(key); foundSkills.push({ name: cleanName, mod }); } };
       const skillsSection = md.match(/#{2,3}\s*(?:Quick\s*)?(?:Skills|Proficiencies|Checks|Attributes)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
-      if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)\s*[:(]\s*([+-]?\d+)\s*\)?/); if (m1) { addSkill(m1[1], Number(m1[2])); return; } const m2 = cleaned.match(/^\|\s*([A-Za-z][A-Za-z\s]{1,22}?)\s*\|\s*([+-]?\d+)\s*\|?/); if (m2 && !/^skill|attribute|stat$/i.test(m2[1].trim())) { addSkill(m2[1], Number(m2[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
+      if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)(?:\s*\([^)]*\))?\s*[:(]\s*([+-]?\d+)\s*\)?/);; if (m2 && !/^skill|attribute|stat$/i.test(m2[1].trim())) { addSkill(m2[1], Number(m2[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
       STANDARD_SKILLS.forEach((sk) => { const m = md.match(new RegExp(`\\b(${sk})\\b[^\\n\\d+-]{0,12}([+-]\\d+)`, 'i')); if (m) addSkill(sk, Number(m[2])); });
       const skills = foundSkills.length > 0 ? foundSkills.slice(0, 18) : [...DEFAULT_SKILLS];
-      const saves = ABILITY_SAVES.map((ab) => { const svM = md.match(new RegExp(`\\b${ab}\\s*(?:Save|Saving\\s*Throw)?\\b[^\\n\\d+-]{0,10}([+-]\\d+)`, 'i')); return { name: ab, mod: svM ? Number(svM[1]) : 0 }; });
+      const FULL_SAVES = {
+  STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution',
+  INT: 'Intelligence', WIS: 'Wisdom', CHA: 'Charisma'
+};
+const savesSection = md.match(/#{2,3}\s*[^\n]*Saving\s*Throws?[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+const saveScope = savesSection ? savesSection[1] : md;
+
+const saves = ABILITY_SAVES.map((ab) => {
+  const full = FULL_SAVES[ab];
+  const explicitM = saveScope.match(
+    new RegExp(`\\b(?:${ab}|${full})\\s*(?:Save|Saving\\s*Throw)?\\b[^\\n+-]{0,20}([+-]\\d+)`, 'i')
+  );
+  if (explicitM) return { name: ab, mod: Number(explicitM[1]) };
+  const docM = md.match(
+    new RegExp(`\\b(?:${ab}|${full})\\s+(?:Save|Saving\\s*Throw)\\b[^\\n+-]{0,20}([+-]\\d+)`, 'i')
+  );
+  return { name: ab, mod: docM ? Number(docM[1]) : 0 };
+});
       const details = [];
-      [['Weapon', 'Weapon|Primary\\s*Weapon|Weapons|Attack'], ['Resources', 'Resources|Superiority\\s*Dice|Pact\\s*Slots|Pact\\s*Magic|Spell\\s*Slots|Slots|Mana'], ['Maneuvers', 'Maneuvers'], ['Equipment', 'Equipment|Gear|Inventory'], ['Features', 'Features|Traits|Abilities|Special']].forEach(([dL, pat]) => { const val = extractStatValue(md, pat); if (val) details.push({ label: dL, value: val }); });
+      [['Weapon', 'Weapon|Primary\\s*Weapon|Weapons|Attack'],
+ ['Resources', 'Resources|Superiority\\s*Dice|Pact\\s*Slots|Pact\\s*Magic|Spell\\s*Slots|Slots|Mana'],
+ ['Maneuvers', 'Maneuvers'],
+ ['Feats', 'Feats?|Origin\\s*Feats?'],
+ ['Equipment', 'Equipment|Gear|Inventory'],
+ ['Features', 'Features|Traits|Abilities|Special']].forEach(([dL, pat]) => {
+  const val = extractStatValue(md, pat);
+  if (val) details.push({ label: dL, value: val });
+});
       const portrait = extractStatValue(md, 'Portrait|Avatar|Image|Token') || (md.match(/!\[[^\]]*\]\(([^)]+)\)/)?.[1] || '').trim() || '';
       return { name: rawName, subtitle, hp, maxHp, ac, gold, xp, currencyUnit, resources, inventory, skills, saves, details: details.slice(0, 5), portrait };
     }
