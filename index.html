@@ -2055,7 +2055,7 @@ RULES:
       const foundSkills = [], seenSkills = new Set();
       const addSkill = (name, mod) => { const cleanName = name.replace(/[*_`]/g, '').trim(), key = cleanName.toLowerCase(); if (cleanName && !seenSkills.has(key) && !Number.isNaN(mod)) { seenSkills.add(key); foundSkills.push({ name: cleanName, mod }); } };
       const skillsSection = md.match(/#{2,3}\s*(?:Quick\s*)?(?:Skills|Proficiencies|Checks|Attributes)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
-      if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)(?:\s*\([^)]*\))?\s*[:(]\s*([+-]?\d+)\s*\)?/);; if (m2 && !/^skill|attribute|stat$/i.test(m2[1].trim())) { addSkill(m2[1], Number(m2[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
+      if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)(?:\s*\([^)]*\))?\s*[:(]\s*([+-]?\d+)\s*\)?/);; if (m1 && !/^skill|attribute|stat$/i.test(m1[1].trim())) { addSkill(m2[1], Number(m2[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
       STANDARD_SKILLS.forEach((sk) => { const m = md.match(new RegExp(`\\b(${sk})\\b[^\\n\\d+-]{0,12}([+-]\\d+)`, 'i')); if (m) addSkill(sk, Number(m[2])); });
       const skills = foundSkills.length > 0 ? foundSkills.slice(0, 18) : [...DEFAULT_SKILLS];
       const FULL_SAVES = {
