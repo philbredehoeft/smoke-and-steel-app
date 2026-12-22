@@ -451,7 +451,8 @@
               <p class="text-[11px] text-stone-400">Private notes for this campaign (auto-syncs to <code id="notes-file-label" class="text-stone-300">NOTES.md</code>; never sent to AI).</p>
             </div>
 
-            <textarea id="note-composer-input" rows="2" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 overflow-hidden resize-none"></textarea>
+            <div class="space-y-2">
+              <textarea id="note-composer-input" rows="2" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 overflow-hidden resize-none"></textarea>
               <div class="flex items-center gap-2">
                 <button id="btn-add-note" type="button" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs transition">+ Add Note</button>
                 <button id="btn-clear-all-notes" type="button" title="Delete all notes for this campaign" class="hidden py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 text-xs transition">Clear All</button>
@@ -1219,23 +1220,6 @@
       if (saveBtn) {
         const id = saveBtn.dataset.noteSave, card = saveBtn.closest('[data-note-card]'), nextText = (card?.querySelector('.note-edit-input')?.value || '').trim();
         if (!nextText) { recordDeletedNoteIds([id]); state.notes = (state.notes || []).filter((n) => n.id !== id); }
-        else { const note = (state.notes || []).find((n) => n.id === id); if (note) { note.text = nextText; note.updatedAt = Date.now(); } }
-        saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return;
-      }
-      if (e.target.closest('[data-note-cancel]')) renderNotesUI();
-    });
-      if (delBtn) { state.notes = (state.notes || []).filter((n) => n.id !== delBtn.dataset.noteDel); saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return; }
-      const editBtn = e.target.closest('[data-note-edit]');
-      if (editBtn) {
-        const id = editBtn.dataset.noteEdit, note = (state.notes || []).find((n) => n.id === id), card = editBtn.closest('[data-note-card]'), bodyP = card?.querySelector('.note-body-text');
-        if (!note || !bodyP) return;
-        bodyP.outerHTML = `<div class="space-y-1.5 note-edit-box"><textarea class="note-edit-input w-full p-2 rounded-lg bg-canvas border border-sky-400/60 text-xs text-stone-100" rows="3">${escapeHtml(note.text)}</textarea><div class="flex items-center gap-1.5"><button type="button" data-note-save="${escapeHtml(id)}" class="flex-1 py-1 rounded bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-[11px]">Save</button><button type="button" data-note-cancel="1" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button></div></div>`;
-        card.querySelector('.note-edit-input')?.focus(); return;
-      }
-      const saveBtn = e.target.closest('[data-note-save]');
-      if (saveBtn) {
-        const id = saveBtn.dataset.noteSave, card = saveBtn.closest('[data-note-card]'), nextText = (card?.querySelector('.note-edit-input')?.value || '').trim();
-        if (!nextText) state.notes = (state.notes || []).filter((n) => n.id !== id);
         else { const note = (state.notes || []).find((n) => n.id === id); if (note) { note.text = nextText; note.updatedAt = Date.now(); } }
         saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return;
       }
@@ -4048,7 +4032,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       } catch (_) {}
     }
 
-    function clearPendingRoll() { if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; } state.pendingRoll = null; state.chainedAttack = null; state.isCritDamageOverlay = false; state.armedManeuver = null; state.activeRiders = []; const pill = document.getElementById('pending-roll-pill'), textEl = document.getElementById('pending-roll-text'); if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); } if (textEl) textEl.textContent = ''; }
+    function clearPendingRoll() { if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; } cancelRollTransitionTimer(); state.lastCompletedStep = null; state.justFilledStepKey = ''; state.pendingRoll = null; state.chainedAttack = null; state.isCritDamageOverlay = false; state.armedManeuver = null; state.activeRiders = []; const pill = document.getElementById('pending-roll-pill'), textEl = document.getElementById('pending-roll-text'); if (pill) { pill.classList.add('hidden'); pill.classList.remove('flex'); } if (textEl) textEl.textContent = ''; }
     function setPendingRoll(rollObj) { clearPendingRoll(); state.pendingRoll = rollObj; const pill = document.getElementById('pending-roll-pill'), textEl = document.getElementById('pending-roll-text'); if (pill && textEl) { textEl.textContent = `Ready to send: ${formatRollBadge(rollObj)}`; pill.classList.remove('hidden'); pill.classList.add('flex'); } }
 
     const dieCanvas = document.getElementById('die-canvas');
@@ -4109,7 +4093,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function drawPolyhedronOnCanvas(canvas, sides, valueText, rx, ry, rz = 0, settled = false, scaleFactor = 1, tone = 'normal') {
       if (!canvas) return;
-      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, baseScale = h < 90 ? 52 : Math.min(52, Math.floor(h * 0.36)), cy = h / 2 + (scaleFactor < 0.6 ? 0 : 1), scale = baseScale * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
+      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, baseScale = h < 90 ? 52 : Math.min(52, Math.floor(h * 0.36)), cy = h / 2 + (scaleFactor < 0.6 ? 0 : 1), scale = baseScale * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
    ctx.clearRect(0, 0, w, h);
    if (scaleFactor >= 0.7) {
      const glowColor = tone === 'crit' ? 'rgba(16, 185, 129, 0.34)' : (tone === 'fumble' ? 'rgba(244, 63, 94, 0.32)' : (settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'));
@@ -4676,14 +4660,14 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       updateRollReadout(); triggerDieRoll();
     });
     document.getElementById('btn-close-roll')?.addEventListener('click', () => { if (!isRollingAnim) { closeRollModal(); if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI(); } });
-    document.querySelectorAll('.die-select').forEach((btn) => btn.addEventListener('click', () => { if (!isRollingAnim) { state.dieSides = Number(btn.dataset.die) || 20; state.lastRoll = null; state.rollPool = null; updateRollReadout(); } }));
-    document.querySelectorAll('.mode-select').forEach((btn) => btn.addEventListener('click', () => { if (!isRollingAnim) { state.rollMode = btn.dataset.rollMode || 'normal'; state.rollModeReason = ''; state.lastRoll = null; state.rollPool = null; updateRollReadout(); } }));
-    document.getElementById('btn-count-minus')?.addEventListener('click', () => { if (!isRollingAnim) { state.diceCount = Math.max(1, (Number(state.diceCount) || 1) - 1); state.lastRoll = null; state.rollPool = null; updateRollReadout(); } });
-    document.getElementById('btn-count-plus')?.addEventListener('click', () => { if (!isRollingAnim) { state.diceCount = Math.min(8, (Number(state.diceCount) || 1) + 1); state.lastRoll = null; state.rollPool = null; updateRollReadout(); } });
+    document.querySelectorAll('.die-select').forEach((btn) => btn.addEventListener('click', () => { if (!isRollingAnim) { cancelRollTransitionTimer(); state.dieSides = Number(btn.dataset.die) || 20; state.lastRoll = null; state.rollPool = null; state.lastCompletedStep = null; updateRollReadout(); } }));
+    document.querySelectorAll('.mode-select').forEach((btn) => btn.addEventListener('click', () => { if (!isRollingAnim) { cancelRollTransitionTimer(); state.rollMode = btn.dataset.rollMode || 'normal'; state.rollModeReason = ''; state.lastRoll = null; state.rollPool = null; state.lastCompletedStep = null; updateRollReadout(); } }));
+    document.getElementById('btn-count-minus')?.addEventListener('click', () => { if (!isRollingAnim) { cancelRollTransitionTimer(); state.diceCount = Math.max(1, (Number(state.diceCount) || 1) - 1); state.lastRoll = null; state.rollPool = null; state.lastCompletedStep = null; updateRollReadout(); } });
+    document.getElementById('btn-count-plus')?.addEventListener('click', () => { if (!isRollingAnim) { cancelRollTransitionTimer(); state.diceCount = Math.min(8, (Number(state.diceCount) || 1) + 1); state.lastRoll = null; state.rollPool = null; state.lastCompletedStep = null; updateRollReadout(); } });
     document.getElementById('btn-mod-minus')?.addEventListener('click', () => { state.modifier = (Number(state.modifier) || 0) - 1; updateRollReadout(); });
     document.getElementById('btn-mod-plus')?.addEventListener('click', () => { state.modifier = (Number(state.modifier) || 0) + 1; updateRollReadout(); });
-    document.getElementById('bonus-die-select')?.addEventListener('change', (e) => { state.armedManeuver = null; state.bonusDieSides = Number(e.target.value) || 0; state.bonusRoll = null; syncBonusDieUI(); updateRollReadout(); });
-    document.getElementById('btn-roll-bonus-die')?.addEventListener('click', () => { const sides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0); if (sides <= 0) return; state.bonusRoll = Math.floor(Math.random() * sides) + 1; playDiceSound('roll'); syncBonusDieUI(); updateRollReadout(); scheduleFastRollIfReady(); });
+    document.getElementById('bonus-die-select')?.addEventListener('change', (e) => { if (isRollingAnim) return; cancelRollTransitionTimer(); state.armedManeuver = null; state.bonusDieSides = Number(e.target.value) || 0; state.bonusRoll = null; syncBonusDieUI(); updateRollReadout(); });
+    document.getElementById('btn-roll-bonus-die')?.addEventListener('click', () => { const sides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0); if (sides <= 0 || isRollingAnim) return; cancelRollTransitionTimer(); state.bonusRoll = null; updateRollReadout(); triggerDieRoll(); });
     document.getElementById('chk-fast-roll')?.addEventListener('change', (e) => { state.fastRoll = Boolean(e.target.checked); localStorage.setItem(FAST_ROLL_KEY, state.fastRoll ? '1' : '0'); if (state.fastRoll) scheduleFastRollIfReady(); else if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; } });
     document.getElementById('btn-clear-roll')?.addEventListener('click', clearPendingRoll);
     document.getElementById('btn-open-roll')?.addEventListener('click', () => { if (state.turnPhase !== 'EVALUATING_OPTION' && state.turnPhase !== 'RESOLVING_OUTCOME') openRollModal({ label: 'Free Roll', displayName: 'Free Dice Roll', subtitle: 'Ad-Hoc Roll', mod: 0, dc: 0, sides: 20, diceCount: 1, mode: 'normal' }); });
