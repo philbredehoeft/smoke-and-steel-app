@@ -451,8 +451,7 @@
               <p class="text-[11px] text-stone-400">Private notes for this campaign (auto-syncs to <code id="notes-file-label" class="text-stone-300">NOTES.md</code>; never sent to AI).</p>
             </div>
 
-            <div class="space-y-2">
-              <textarea id="note-composer-input" rows="3" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 resize-y"></textarea>
+            <textarea id="note-composer-input" rows="2" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 overflow-hidden resize-none"></textarea>
               <div class="flex items-center gap-2">
                 <button id="btn-add-note" type="button" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs transition">+ Add Note</button>
                 <button id="btn-clear-all-notes" type="button" title="Delete all notes for this campaign" class="hidden py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 text-xs transition">Clear All</button>
@@ -480,91 +479,104 @@
   </div>
 
   <!-- 3D POLYHEDRAL ROLL OVERLAY MODAL -->
-  <div id="roll-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-sm max-h-[92vh] overflow-y-auto rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 p-4 text-center space-y-2.5 shadow-2xl relative">
-      <button id="btn-toggle-dice-sfx" type="button" title="Toggle dice sound effects" class="absolute top-3 right-3 px-2 py-1 rounded-lg bg-black/35 border border-stone-700/80 text-stone-300 hover:text-amber-200 text-[11px] transition">&#128266;</button>
-      <div class="space-y-0.5 px-6">
-        <h3 id="overlay-label" class="font-display text-lg sm:text-xl tracking-wide text-stone-100">Arcana</h3>
-        <p id="overlay-subtitle" class="text-[11px] tracking-wider uppercase text-amber-300/80 font-medium">Skill Check</p>
-        <div class="flex flex-wrap items-center justify-center gap-1.5 pt-1">
-          <span id="roll-mode-banner" class="hidden px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase"></span>
-          <span id="roll-tool-pill" class="hidden px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 text-[10px] font-semibold"></span>
+  <div id="roll-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
+    <div class="w-full max-w-sm h-[min(610px,92dvh)] flex flex-col overflow-hidden rounded-2xl bg-gradient-to-b from-[#171522] via-[#12111a] to-[#17141d] border border-amber-500/40 text-center shadow-2xl relative">
+      <!-- Pinned Header -->
+      <div class="shrink-0 px-4 pt-3 pb-2 border-b border-amber-500/15 space-y-1 relative">
+        <button id="btn-toggle-dice-sfx" type="button" title="Toggle dice sound effects" class="absolute top-2.5 right-3 px-2 py-1 rounded-lg bg-black/35 border border-stone-700/80 text-stone-300 hover:text-amber-200 text-[11px] transition">&#128266;</button>
+        <div class="px-7 space-y-0.5">
+          <h3 id="overlay-label" class="font-display text-base sm:text-lg tracking-wide text-stone-100 truncate">Arcana</h3>
+          <p id="overlay-subtitle" class="text-[11px] tracking-wider uppercase text-amber-300/80 font-medium truncate">Skill Check</p>
         </div>
-        <p id="overlay-setup-narration" class="hidden font-serif italic text-xs text-stone-300/90 pt-1 leading-snug"></p>
-        <p id="overlay-stakes" class="hidden text-[11px] text-rose-300/90 bg-rose-950/35 border border-rose-500/30 rounded-lg px-2.5 py-1 mt-1 leading-snug"></p>
+        <div class="flex flex-wrap items-center justify-center gap-1">
+          <span id="roll-mode-banner" class="hidden px-2 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase"></span>
+          <span id="roll-tool-pill" class="hidden px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 text-[10px] font-semibold"></span>
+          <span id="roll-chain-banner" class="hidden px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 text-[10px] font-semibold"></span>
+        </div>
+        <div id="overlay-context-scroll" class="hidden max-h-14 overflow-y-auto space-y-1 pt-0.5">
+          <p id="overlay-setup-narration" class="hidden font-serif italic text-[11px] text-stone-300/90 leading-snug"></p>
+          <p id="overlay-stakes" class="hidden text-[10px] text-rose-300/90 bg-rose-950/35 border border-rose-500/30 rounded-lg px-2 py-1 leading-snug"></p>
+        </div>
       </div>
-      <div id="roll-chain-banner" class="hidden px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-400/50 text-emerald-200 text-[11px] font-semibold"></div>
-      <div class="space-y-1.5">
-        <div class="grid grid-cols-6 gap-1">
-          <button type="button" data-die="4" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d4</button>
-          <button type="button" data-die="6" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d6</button>
-          <button type="button" data-die="8" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d8</button>
-          <button type="button" data-die="10" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d10</button>
-          <button type="button" data-die="12" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d12</button>
-          <button type="button" data-die="20" class="die-select py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-semibold">d20</button>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-1">
-          <div class="flex items-center gap-1">
-            <button type="button" data-roll-mode="normal" class="mode-select px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-medium">Norm</button>
-            <button type="button" data-roll-mode="advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Adv</button>
-            <button type="button" data-roll-mode="disadvantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Dis</button>
-            <button type="button" data-roll-mode="super_advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">3d20</button>
+
+      <!-- Middle Stage (scrolls internally only if needed; keeps header & footer pinned) -->
+      <div class="flex-1 min-h-0 overflow-y-auto px-3.5 py-2 space-y-2 flex flex-col justify-between">
+        <div class="space-y-1.5 shrink-0">
+          <div class="grid grid-cols-6 gap-1">
+            <button type="button" data-die="4" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d4</button>
+            <button type="button" data-die="6" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d6</button>
+            <button type="button" data-die="8" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d8</button>
+            <button type="button" data-die="10" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d10</button>
+            <button type="button" data-die="12" class="die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium">d12</button>
+            <button type="button" data-die="20" class="die-select py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-semibold">d20</button>
           </div>
-          <div class="flex items-center gap-1.5">
-            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
-              <button id="btn-count-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
-              <span id="roll-count-value" class="min-w-[18px] text-stone-200 font-semibold">1d</span>
-              <button id="btn-count-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+          <div class="flex flex-wrap items-center justify-between gap-1">
+            <div class="flex items-center gap-1">
+              <button type="button" data-roll-mode="normal" class="mode-select px-1.5 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-medium">Norm</button>
+              <button type="button" data-roll-mode="advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Adv</button>
+              <button type="button" data-roll-mode="disadvantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">Dis</button>
+              <button type="button" data-roll-mode="super_advantage" class="mode-select px-1.5 py-0.5 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px]">3d20</button>
             </div>
-            <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
-              <span class="text-stone-400">Mod</span>
-              <button id="btn-mod-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
-              <span id="roll-mod-value" class="min-w-[20px] text-amber-300 font-semibold">+0</span>
-              <button id="btn-mod-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+            <div class="flex items-center gap-1.5">
+              <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
+                <button id="btn-count-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
+                <span id="roll-count-value" class="min-w-[18px] text-stone-200 font-semibold">1d</span>
+                <button id="btn-count-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+              </div>
+              <div class="flex items-center gap-0.5 bg-black/40 border border-stone-700/80 rounded-md px-1 py-0.5 text-[10px]">
+                <span class="text-stone-400">Mod</span>
+                <button id="btn-mod-minus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">-</button>
+                <span id="roll-mod-value" class="min-w-[20px] text-amber-300 font-semibold">+0</span>
+                <button id="btn-mod-plus" type="button" class="px-1 rounded hover:bg-stone-700 text-stone-200 font-bold">+</button>
+              </div>
             </div>
           </div>
         </div>
-      </div>
 
-      <div class="relative rounded-2xl border border-amber-500/45 bg-gradient-to-b from-[#1e1a2b]/95 via-[#151320]/95 to-[#1b1624]/95 px-4 pt-3 pb-3.5 shadow-inner">
-        <div class="pointer-events-none absolute inset-1.5 rounded-xl border border-amber-400/20"></div>
-        <div id="dc-box" class="relative z-10 pb-2"><div id="dc-kicker" class="text-[9px] tracking-[0.22em] uppercase text-stone-300/90 font-semibold">Difficulty Class</div><div id="dc-value" class="font-display text-3xl font-bold text-stone-100 leading-tight mt-0.5">11</div></div>
-        <div class="relative z-10 flex items-center justify-center my-0.5"><div class="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/60 to-amber-400/80"></div><div class="mx-2 h-2 w-2 rotate-45 border border-amber-400 bg-amber-500/40"></div><div class="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/60 to-amber-400/80"></div></div>
-        <div class="relative z-10 flex flex-col items-center justify-center pt-1">
-          <!-- Floating Final Total above Die -->
-          <div id="roll-floating-total" class="hidden mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide"></div>
-          <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="248" height="150" class="mx-auto block"></canvas></button>
-          <div id="die-sub" class="text-[11px] text-stone-300/90 -mt-1">Tap die to roll</div>
-          <div id="roll-equation-tray" class="w-full flex flex-wrap items-center justify-center gap-1.5 mt-2.5 pt-2 border-t border-amber-500/20"></div>
-          <div id="roll-outcome-banner" class="hidden mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide"></div>
+        <div class="relative rounded-2xl border border-amber-500/45 bg-gradient-to-b from-[#1e1a2b]/95 via-[#151320]/95 to-[#1b1624]/95 px-3 pt-2.5 pb-3 shadow-inner shrink-0">
+          <div class="pointer-events-none absolute inset-1.5 rounded-xl border border-amber-400/20"></div>
+          <div id="dc-box" class="relative z-10 flex items-center justify-center gap-2 pb-1.5 min-h-[26px]">
+            <span id="dc-kicker" class="text-[10px] tracking-[0.18em] uppercase text-stone-300/90 font-semibold">Difficulty Class</span>
+            <span id="dc-value" class="font-display text-xl font-bold text-stone-100 leading-none">11</span>
+          </div>
+          <div class="relative z-10 flex items-center justify-center my-0.5"><div class="h-px flex-1 bg-gradient-to-r from-transparent via-amber-500/60 to-amber-400/80"></div><div class="mx-2 h-2 w-2 rotate-45 border border-amber-400 bg-amber-500/40"></div><div class="h-px flex-1 bg-gradient-to-l from-transparent via-amber-500/60 to-amber-400/80"></div></div>
+          <div class="relative z-10 flex flex-col items-center justify-center pt-1">
+            <div id="roll-floating-total" class="mb-0.5 min-h-[26px] flex items-center justify-center px-3 py-0.5 rounded-full border border-stone-700/80 bg-black/30 font-display text-xs font-bold tracking-wide text-stone-300">Ready to Roll</div>
+            <button id="die-btn" type="button" class="cursor-pointer focus:outline-none group"><canvas id="die-canvas" width="236" height="122" class="mx-auto block"></canvas></button>
+            <div id="die-sub" class="text-[11px] text-stone-300/90 -mt-0.5 min-h-[16px]">Tap die to roll</div>
+            <div id="roll-equation-tray" class="w-full flex flex-wrap items-center justify-center gap-1.5 mt-2 pt-2 border-t border-amber-500/20"></div>
+            <div id="roll-outcome-banner" class="hidden mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide"></div>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-1.5 shrink-0">
+          <div id="roll-bonus-card" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-500/50 shadow-md">
+            <span id="bonus-card-val" class="font-display text-xs font-bold text-amber-300">+0</span><span class="h-3.5 w-px bg-amber-500/30"></span><span id="bonus-card-label" class="text-[10px] text-stone-200 font-medium">Roll Modifier</span>
+          </div>
+          <div id="combat-riders-tray" class="contents"></div>
+          <div id="maneuver-cards-tray" class="contents"></div>
+          <div id="bonus-die-card" class="flex items-center gap-1.5 px-2 py-1.5 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md">
+            <select id="bonus-die-select" class="bg-transparent text-stone-300 font-display text-[11px] font-semibold focus:outline-none cursor-pointer">
+              <option value="0" class="bg-surface text-stone-300">+Other</option><option value="4" class="bg-surface text-amber-200">+1d4</option><option value="6" class="bg-surface text-amber-200">+1d6</option><option value="8" class="bg-surface text-amber-200">+1d8</option><option value="10" class="bg-surface text-amber-200">+1d10</option><option value="12" class="bg-surface text-amber-200">+1d12</option>
+            </select>
+            <button id="btn-roll-bonus-die" type="button" class="hidden px-2 py-0.5 rounded-md bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-semibold">Roll</button>
+            <span id="bonus-die-result" class="hidden text-xs font-bold text-emerald-300"></span>
+          </div>
+          <button id="btn-use-heroic-inspiration" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-gradient-to-b from-amber-500/25 to-amber-950/60 border border-amber-400 text-amber-200 text-[11px] font-bold shadow-md hover:border-amber-200 transition">&#10024; Inspiration Reroll</button>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center justify-center gap-1.5">
-        <div id="roll-bonus-card" class="flex items-center gap-2 px-3 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-amber-500/50 shadow-md">
-          <span id="bonus-card-val" class="font-display text-sm font-bold text-amber-300">+0</span><span class="h-4 w-px bg-amber-500/30"></span><span id="bonus-card-label" class="text-[11px] text-stone-200 font-medium">Roll Modifier</span>
+      <!-- Pinned Footer -->
+      <div class="shrink-0 px-3.5 pb-3 pt-2 border-t border-amber-500/15 bg-[#13111c]/95 space-y-1.5">
+        <label class="inline-flex items-center justify-center gap-2 text-[11px] text-stone-300 cursor-pointer select-none">
+          <input id="chk-fast-roll" type="checkbox" class="rounded bg-canvas border-stone-600 text-amber-500" />
+          <span>Fast Roll (auto-submit when all dice finish)</span>
+        </label>
+        <div class="flex items-center justify-between gap-2">
+          <button id="btn-close-roll" type="button" class="flex-1 py-2.5 rounded-xl bg-surfaceAlt border border-stone-700 text-stone-300 text-xs font-medium cursor-pointer">Close</button>
+          <button id="btn-roll-all" type="button" class="hidden flex-1 py-2.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/60 text-violet-100 text-xs font-bold cursor-pointer">Roll All</button>
+          <button id="btn-use-roll" type="button" disabled class="flex-1 py-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-stone-950 text-xs font-bold cursor-pointer">Use Roll</button>
         </div>
-        <div id="combat-riders-tray" class="contents"></div>
-        <div id="maneuver-cards-tray" class="contents"></div>
-        <div id="bonus-die-card" class="flex items-center gap-1.5 px-2.5 py-2 rounded-xl bg-gradient-to-b from-[#231e31] to-[#161320] border border-stone-600/80 shadow-md">
-          <select id="bonus-die-select" class="bg-transparent text-stone-300 font-display text-[11px] font-semibold focus:outline-none cursor-pointer">
-            <option value="0" class="bg-surface text-stone-300">+Other</option><option value="4" class="bg-surface text-amber-200">+1d4</option><option value="6" class="bg-surface text-amber-200">+1d6</option><option value="8" class="bg-surface text-amber-200">+1d8</option><option value="10" class="bg-surface text-amber-200">+1d10</option><option value="12" class="bg-surface text-amber-200">+1d12</option>
-          </select>
-          <button id="btn-roll-bonus-die" type="button" class="hidden px-2 py-0.5 rounded-md bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/60 text-amber-200 text-[10px] font-semibold">Roll</button>
-          <span id="bonus-die-result" class="hidden text-xs font-bold text-emerald-300"></span>
-        </div>
-        <button id="btn-use-heroic-inspiration" type="button" class="hidden px-2.5 py-2 rounded-xl bg-gradient-to-b from-amber-500/25 to-amber-950/60 border border-amber-400 text-amber-200 text-[11px] font-bold shadow-md hover:border-amber-200 transition">&#10024; Inspiration Reroll</button>
-      </div>
-
-      <label class="inline-flex items-center justify-center gap-2 text-[11px] text-stone-300 cursor-pointer select-none">
-        <input id="chk-fast-roll" type="checkbox" class="rounded bg-canvas border-stone-600 text-amber-500" />
-        <span>Fast Roll (auto-submit when all dice finish)</span>
-      </label>
-
-      <div class="flex items-center justify-between gap-2 pt-0.5">
-        <button id="btn-close-roll" type="button" class="flex-1 py-2.5 rounded-xl bg-surfaceAlt border border-stone-700 text-stone-300 text-xs font-medium cursor-pointer">Close</button>
-        <button id="btn-roll-all" type="button" class="hidden flex-1 py-2.5 rounded-xl bg-violet-500/25 hover:bg-violet-500/40 border border-violet-400/60 text-violet-100 text-xs font-bold cursor-pointer">Roll All</button>
-        <button id="btn-use-roll" type="button" disabled class="flex-1 py-2.5 rounded-xl bg-amber-500 disabled:opacity-35 text-stone-950 text-xs font-bold cursor-pointer">Use Roll</button>
       </div>
     </div>
   </div>
@@ -685,7 +697,7 @@
   <script>
     const STORE_KEY = 'solo_rpg_store_v1', LEGACY_STORAGE_KEY = 'smoke_and_steel_cfg_v1';
     const LOG_STORAGE_PREFIX = 'solo_rpg_log_v1_', HISTORY_STORAGE_PREFIX = 'solo_rpg_history_v1_', META_STORAGE_PREFIX = 'solo_rpg_meta_v1_';
-    const BASELINE_STORAGE_PREFIX = 'solo_rpg_baseline_v1_', CHECKPOINTS_STORAGE_PREFIX = 'solo_rpg_checkpoints_v1_', UNDO_STORAGE_PREFIX = 'solo_rpg_undo_v1_', NOTES_STORAGE_PREFIX = 'solo_rpg_notes_v1_';
+    const BASELINE_STORAGE_PREFIX = 'solo_rpg_baseline_v1_', CHECKPOINTS_STORAGE_PREFIX = 'solo_rpg_checkpoints_v1_', UNDO_STORAGE_PREFIX = 'solo_rpg_undo_v1_', NOTES_STORAGE_PREFIX = 'solo_rpg_notes_v1_', NOTES_DRAFT_STORAGE_PREFIX = 'solo_rpg_note_draft_v1_', NOTES_DELETED_STORAGE_PREFIX = 'solo_rpg_notes_deleted_v1_';
     const FAST_ROLL_KEY = 'solo_rpg_fast_roll_v1', DICE_SFX_KEY = 'solo_rpg_dice_sfx_v1';
     const MAX_LOG_ENTRIES = 40, MAX_REPO_LOG_ENTRIES = 12, MAX_GEMINI_TURNS = 6, MAX_UNDO_SNAPSHOTS = 6, MAX_CHECKPOINTS = 10;
 
@@ -825,6 +837,7 @@
       dieSides: 20, diceCount: 1, modifier: 0, dc: 0, isAttackRoll: false, isCritDamageOverlay: false,
       skillLabel: 'd20 Check', rollDisplayName: 'd20 Roll', rollSubtitle: 'Ability Check', rollMode: 'normal',
       lastRoll: null, rollPool: null, bonusDieSides: 0, bonusRoll: null, pendingRoll: null, fastRollTimer: null,
+      rollStepReveal: null, rollTransitionTimer: null, justFilledStepKey: '', lastCompletedStep: null,
       diceSfxEnabled: localStorage.getItem(DICE_SFX_KEY) !== '0',
       chainedAttack: null, dmgSpec: null, armedManeuver: null, activeRiders: [], vexAdvantage: false,
       movesCollapsed: false, movesMixMode: false, preparedMoves: [],
@@ -855,6 +868,7 @@
       state.desktopRightTab = tabName === 'notes' ? 'notes' : 'adventures';
       syncDesktopRightTabsUI();
       if (window.matchMedia('(min-width: 1024px)').matches) setOpenDrawer(null);
+      if (state.desktopRightTab === 'notes') requestAnimationFrame(() => autoScaleTextarea(document.getElementById('note-composer-input'), 64));
     }
 
     function setOpenDrawer(drawerName) {
@@ -884,6 +898,7 @@
         advPane.classList.toggle('hidden', !showAdv); advPane.classList.toggle('flex', showAdv);
         notesPane.classList.toggle('hidden', !showNotes); notesPane.classList.toggle('flex', showNotes);
         shell.classList.remove('translate-x-full'); shell.classList.add('translate-x-0'); backdrop?.classList.remove('hidden');
+        if (showNotes) requestAnimationFrame(() => autoScaleTextarea(document.getElementById('note-composer-input'), 64));
       }
       if (tabChar) tabChar.className = state.activeDrawer === 'character' ? 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-amber-500 text-stone-950 border border-r-0 border-amber-400 text-[11px] font-display font-bold tracking-wider uppercase shadow-lg transition' : 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-amber-300 shadow-lg hover:bg-surfaceAlt transition';
       if (tabAdv) tabAdv.className = state.activeDrawer === 'adventures' ? 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-amber-500 text-stone-950 border border-r-0 border-amber-400 text-[11px] font-display font-bold tracking-wider uppercase shadow-lg transition' : 'drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-stone-300 shadow-lg hover:bg-surfaceAlt transition';
@@ -1032,10 +1047,53 @@
       return notes;
     }
 
+    function getDeletedNoteIds(profileId = getConfig().profileId) {
+      if (!profileId) return new Set();
+      try {
+        const arr = JSON.parse(localStorage.getItem(NOTES_DELETED_STORAGE_PREFIX + profileId) || '[]');
+        return new Set(Array.isArray(arr) ? arr : []);
+      } catch (_) { return new Set(); }
+    }
+
+    function recordDeletedNoteIds(ids, profileId = getConfig().profileId) {
+      if (!profileId || !Array.isArray(ids) || ids.length === 0) return;
+      try {
+        const cur = Array.from(getDeletedNoteIds(profileId));
+        ids.forEach((id) => { if (id && !cur.includes(id)) cur.push(id); });
+        localStorage.setItem(NOTES_DELETED_STORAGE_PREFIX + profileId, JSON.stringify(cur.slice(-150)));
+      } catch (_) {}
+    }
+
+    function autoScaleTextarea(el, minHeightPx = 64) {
+      if (!el) return;
+      el.style.height = 'auto';
+      if (el.scrollHeight > 0) {
+        el.style.height = `${Math.max(minHeightPx, el.scrollHeight)}px`;
+      } else {
+        const lines = Math.max(2, String(el.value || '').split('\n').length);
+        el.style.height = `${Math.max(minHeightPx, lines * 18 + 20)}px`;
+      }
+    }
+
+    function saveNoteDraftLocal(text, profileId = getConfig().profileId) {
+      if (!profileId) return;
+      try {
+        if (text) localStorage.setItem(NOTES_DRAFT_STORAGE_PREFIX + profileId, String(text));
+        else localStorage.removeItem(NOTES_DRAFT_STORAGE_PREFIX + profileId);
+      } catch (_) {}
+    }
+
+    function loadNoteDraftLocal(profileId = getConfig().profileId) {
+      if (!profileId) return '';
+      try { return localStorage.getItem(NOTES_DRAFT_STORAGE_PREFIX + profileId) || ''; } catch (_) { return ''; }
+    }
+
     function loadCampaignNotesLocal(profileId = getConfig().profileId) {
       if (!profileId) { state.notes = []; return; }
       try { const raw = JSON.parse(localStorage.getItem(NOTES_STORAGE_PREFIX + profileId) || '[]'); state.notes = Array.isArray(raw) ? raw.filter((n) => n && typeof n.text === 'string') : []; }
       catch (_) { state.notes = []; }
+      const inp = document.getElementById('note-composer-input');
+      if (inp) { inp.value = loadNoteDraftLocal(profileId); autoScaleTextarea(inp, 64); }
       renderNotesUI();
     }
 
@@ -1086,9 +1144,14 @@
       const listEl = document.getElementById('notes-list'), clearBtn = document.getElementById('btn-clear-all-notes');
       if (titleEl) titleEl.textContent = `${cfg.campaignName || 'Campaign'} Notes`;
       if (fileEl) fileEl.textContent = state.files.notes.path || getCampaignNotesPath(cfg);
+      autoScaleTextarea(document.getElementById('note-composer-input'), 64);
       if (!listEl) return;
       const list = Array.isArray(state.notes) ? state.notes : [];
-      if (clearBtn) clearBtn.classList.toggle('hidden', list.length === 0);
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', list.length === 0);
+        delete clearBtn.dataset.confirmClear;
+        clearBtn.textContent = 'Clear All';
+      }
       if (list.length === 0) { listEl.innerHTML = '<p class="text-stone-400">No personal notes yet for this campaign.</p>'; return; }
       listEl.innerHTML = list.map((n) => {
         const stamp = new Date(n.updatedAt || n.createdAt || Date.now()).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -1105,18 +1168,62 @@
       }).join('');
     }
 
+    document.getElementById('note-composer-input')?.addEventListener('input', (e) => {
+      autoScaleTextarea(e.target, 64);
+      saveNoteDraftLocal(e.target.value);
+    });
     document.getElementById('btn-add-note')?.addEventListener('click', () => {
       const inp = document.getElementById('note-composer-input'), txt = (inp?.value || '').trim(); if (!txt) return;
       const now = Date.now();
       state.notes = [{ id: `n_${now.toString(36)}_${Math.random().toString(36).slice(2, 5)}`, text: txt, createdAt: now, updatedAt: now }, ...(state.notes || [])];
-      inp.value = ''; saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit();
+      inp.value = ''; saveNoteDraftLocal(''); autoScaleTextarea(inp, 64);
+      saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit();
     });
-    document.getElementById('btn-clear-all-notes')?.addEventListener('click', () => {
+    document.getElementById('btn-clear-all-notes')?.addEventListener('click', (e) => {
+      const btn = e.currentTarget;
       if (!Array.isArray(state.notes) || state.notes.length === 0) return;
+      if (btn.dataset.confirmClear !== '1') {
+        btn.dataset.confirmClear = '1';
+        btn.textContent = 'Confirm Clear?';
+        setTimeout(() => { if (btn.dataset.confirmClear === '1') { delete btn.dataset.confirmClear; btn.textContent = 'Clear All'; } }, 3500);
+        return;
+      }
+      delete btn.dataset.confirmClear;
+      btn.textContent = 'Clear All';
+      recordDeletedNoteIds(state.notes.map((n) => n.id));
       state.notes = []; saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit();
+    });
+    document.getElementById('notes-list')?.addEventListener('input', (e) => {
+      const editBox = e.target.closest('.note-edit-input');
+      if (editBox) autoScaleTextarea(editBox, 64);
     });
     document.getElementById('notes-list')?.addEventListener('click', (e) => {
       const delBtn = e.target.closest('[data-note-del]');
+      if (delBtn) {
+        const delId = delBtn.dataset.noteDel;
+        recordDeletedNoteIds([delId]);
+        state.notes = (state.notes || []).filter((n) => n.id !== delId);
+        saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return;
+      }
+      const editBtn = e.target.closest('[data-note-edit]');
+      if (editBtn) {
+        const id = editBtn.dataset.noteEdit, note = (state.notes || []).find((n) => n.id === id), card = editBtn.closest('[data-note-card]'), bodyP = card?.querySelector('.note-body-text');
+        if (!note || !bodyP) return;
+        bodyP.outerHTML = `<div class="space-y-1.5 note-edit-box"><textarea class="note-edit-input w-full p-2 rounded-lg bg-canvas border border-sky-400/60 text-xs text-stone-100 overflow-hidden resize-none" rows="2">${escapeHtml(note.text)}</textarea><div class="flex items-center gap-1.5"><button type="button" data-note-save="${escapeHtml(id)}" class="flex-1 py-1 rounded bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-[11px]">Save</button><button type="button" data-note-cancel="1" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button></div></div>`;
+        const editEl = card.querySelector('.note-edit-input');
+        autoScaleTextarea(editEl, 64);
+        editEl?.focus();
+        return;
+      }
+      const saveBtn = e.target.closest('[data-note-save]');
+      if (saveBtn) {
+        const id = saveBtn.dataset.noteSave, card = saveBtn.closest('[data-note-card]'), nextText = (card?.querySelector('.note-edit-input')?.value || '').trim();
+        if (!nextText) { recordDeletedNoteIds([id]); state.notes = (state.notes || []).filter((n) => n.id !== id); }
+        else { const note = (state.notes || []).find((n) => n.id === id); if (note) { note.text = nextText; note.updatedAt = Date.now(); } }
+        saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return;
+      }
+      if (e.target.closest('[data-note-cancel]')) renderNotesUI();
+    });
       if (delBtn) { state.notes = (state.notes || []).filter((n) => n.id !== delBtn.dataset.noteDel); saveCampaignNotesLocal(); renderNotesUI(); scheduleNotesCommit(); return; }
       const editBtn = e.target.closest('[data-note-edit]');
       if (editBtn) {
@@ -2806,9 +2913,25 @@ const saves = ABILITY_SAVES.map((ab) => {
 
       const notesPath = getCampaignNotesPath(cfg);
       await Promise.all([['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath], ['character', cfg.charPath], ['sessionLog', cfg.sessionLogPath], ['notes', notesPath]].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha }; }));
-      if (state.files.notes.content && (forcePullNotes || !Array.isArray(state.notes) || state.notes.length === 0)) {
+      if (state.files.notes.content) {
         const remoteNotes = parseNotesMarkdown(state.files.notes.content);
-        if (remoteNotes.length > 0 || forcePullNotes) { state.notes = remoteNotes; saveCampaignNotesLocal(cfg.profileId); }
+        const deletedIds = getDeletedNoteIds(cfg.profileId);
+        const existing = Array.isArray(state.notes) ? [...state.notes] : [];
+        const existingIds = new Set(existing.map((n) => n.id));
+        const existingTexts = new Set(existing.map((n) => String(n.text || '').trim()));
+        let addedRemote = false;
+        remoteNotes.forEach((rn) => {
+          if (deletedIds.has(rn.id) || existingIds.has(rn.id)) return;
+          if (/^note_(?:b|gh)_/.test(rn.id) && existingTexts.has(String(rn.text || '').trim())) return;
+          existing.push(rn);
+          existingIds.add(rn.id);
+          addedRemote = true;
+        });
+        if (addedRemote) { state.notes = existing; saveCampaignNotesLocal(cfg.profileId); }
+        const remoteIds = new Set(remoteNotes.map((r) => r.id));
+        if ((existing.some((n) => !remoteIds.has(n.id)) || remoteNotes.some((r) => deletedIds.has(r.id))) && cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+          scheduleNotesCommit();
+        }
       }
       if (state.files.notes.sha) setNotesSyncBadge('Synced ✓', 'ok'); else setNotesSyncBadge(cfg.ghToken ? 'Ready' : 'Local', 'muted');
       renderNotesUI();
@@ -3986,14 +4109,14 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function drawPolyhedronOnCanvas(canvas, sides, valueText, rx, ry, rz = 0, settled = false, scaleFactor = 1, tone = 'normal') {
       if (!canvas) return;
-      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2 + (scaleFactor < 0.6 ? 0 : 2), scale = 52 * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
-      ctx.clearRect(0, 0, w, h);
-      if (scaleFactor >= 0.7) {
-        const glowColor = tone === 'crit' ? 'rgba(16, 185, 129, 0.34)' : (tone === 'fumble' ? 'rgba(244, 63, 94, 0.32)' : (settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'));
-        const glow = ctx.createRadialGradient(cx, cy + 4, 8, cx, cy + 4, 72); glow.addColorStop(0, glowColor); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy + 4, 72, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.ellipse(cx, cy + 54, 42, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-      }
+      const ctx = canvas.getContext('2d'), w = canvas.width, h = canvas.height, baseScale = h < 90 ? 52 : Math.min(52, Math.floor(h * 0.36)), cy = h / 2 + (scaleFactor < 0.6 ? 0 : 1), scale = baseScale * scaleFactor, { verts, faces } = buildPolyhedronMesh(sides);
+   ctx.clearRect(0, 0, w, h);
+   if (scaleFactor >= 0.7) {
+     const glowColor = tone === 'crit' ? 'rgba(16, 185, 129, 0.34)' : (tone === 'fumble' ? 'rgba(244, 63, 94, 0.32)' : (settled ? 'rgba(251, 191, 36, 0.28)' : 'rgba(139, 92, 246, 0.24)'));
+     const glowR = Math.round(scale * 1.48), glow = ctx.createRadialGradient(cx, cy + 2, 6, cx, cy + 2, glowR); glow.addColorStop(0, glowColor); glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+     ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(cx, cy + 2, glowR, 0, Math.PI * 2); ctx.fill();
+     ctx.fillStyle = 'rgba(0, 0, 0, 0.42)'; ctx.beginPath(); ctx.ellipse(cx, cy + Math.round(scale * 1.05), Math.round(scale * 0.8), 7.5, 0, 0, Math.PI * 2); ctx.fill();
+   }
       const proj = verts.map((v) => { const r = rot3(v, rx, ry, rz), persp = 3.4 / (3.4 - r[2]); return { sx: cx + r[0] * scale * persp, sy: cy - r[1] * scale * persp, z: r[2], raw: r }; });
       const ordered = faces.map((idxArr) => {
         const pts = idxArr.map((i) => proj[i]), avgZ = pts.reduce((s, p) => s + p.z, 0) / pts.length;
@@ -4020,7 +4143,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         ctx.lineWidth = Math.max(0.8, (settled ? 1.45 : 1.1) * scaleFactor); ctx.stroke();
       });
 
-      const badgeR = Math.max(10, 24 * scaleFactor), badgeGrad = ctx.createRadialGradient(cx, cy - 3 * scaleFactor, 2, cx, cy, badgeR);
+      const badgeR = Math.max(10, Math.round(baseScale * 0.46 * scaleFactor)), badgeGrad = ctx.createRadialGradient(cx, cy - 3 * scaleFactor, 2, cx, cy, badgeR);
       badgeGrad.addColorStop(0, 'rgba(24, 20, 38, 0.94)'); badgeGrad.addColorStop(1, 'rgba(13, 11, 22, 0.88)');
       ctx.beginPath(); ctx.arc(cx, cy, badgeR, 0, Math.PI * 2); ctx.fillStyle = badgeGrad; ctx.fill();
       ctx.strokeStyle = tone === 'crit' ? 'rgba(52, 211, 153, 0.95)' : (tone === 'fumble' ? 'rgba(251, 113, 133, 0.95)' : (settled ? 'rgba(251, 191, 36, 0.95)' : 'rgba(245, 158, 11, 0.55)'));
@@ -4034,15 +4157,89 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     function drawPolyhedronDie(sides, valueText, rx, ry, rz = 0, settled = false, tone = 'normal') { drawPolyhedronOnCanvas(dieCanvas, sides, valueText, rx, ry, rz, settled, 1, tone); }
 
     let isRollingAnim = false, dieIdleFrame = null, dieIdleAngle = 0.45;
-    function getRawDieTone() {
-      if (state.lastRoll === null || state.dieSides !== 20 || (Number(state.diceCount) || 1) !== 1) return 'normal';
-      if (Number(state.lastRoll) === 20) return 'crit';
-      if (Number(state.lastRoll) === 1) return 'fumble';
+
+    function cancelRollTransitionTimer() {
+      if (state.rollTransitionTimer) { clearTimeout(state.rollTransitionTimer); state.rollTransitionTimer = null; }
+      state.rollStepReveal = null;
+    }
+
+    function getRiderDieCount(rd) {
+      if (!rd || rd.flat > 0) return 0;
+      return Math.max(1, (Number(rd.count) || 1) * (state.isCritDamageOverlay ? 2 : 1));
+    }
+
+    function syncRiderTotal(rd) {
+      if (!rd) return;
+      if (rd.flat > 0) { rd.total = rd.armed ? Number(rd.flat) : null; return; }
+      const need = getRiderDieCount(rd);
+      if (!Array.isArray(rd.rolls) || rd.rolls.length !== need) rd.rolls = Array(need).fill(null);
+      rd.total = (rd.armed && rd.rolls.every((v) => v !== null)) ? rd.rolls.reduce((a, b) => a + Number(b), 0) : null;
+    }
+
+    function syncMainPoolAggregate() {
+      const isAdv = state.dieSides === 20 && state.rollMode !== 'normal' && state.diceCount === 1;
+      const need = isAdv ? (state.rollMode === 'super_advantage' ? 3 : 2) : Math.max(1, Number(state.diceCount) || 1);
+      if (!Array.isArray(state.rollPool) || state.rollPool.length !== need || state.rollPool.some((v) => v === null || v === undefined)) {
+        state.lastRoll = null; return false;
+      }
+      state.lastRoll = isAdv
+        ? (state.rollMode === 'disadvantage' ? Math.min(...state.rollPool) : Math.max(...state.rollPool))
+        : state.rollPool.reduce((s, n) => s + Number(n), 0);
+      return true;
+    }
+
+    function getRollDieSteps() {
+      const steps = [], isAdv = state.dieSides === 20 && state.rollMode !== 'normal' && state.diceCount === 1;
+      const mainNeed = isAdv ? (state.rollMode === 'super_advantage' ? 3 : 2) : Math.max(1, Number(state.diceCount) || 1);
+      if (!Array.isArray(state.rollPool) || state.rollPool.length !== mainNeed) state.rollPool = Array(mainNeed).fill(null);
+      const shortSkillTag = (state.skillLabel || 'Die').replace(/^\[Roll\s*\d+\/\d+\]\s*/i, '').replace(/\s*(?:Check|Saving\s*Throw|Damage|Attack)$/i, '').trim().slice(0, 12) || `d${state.dieSides}`;
+      for (let i = 0; i < mainNeed; i++) {
+        const stepLbl = mainNeed > 1 ? `${shortSkillTag} d${state.dieSides} (${i + 1}/${mainNeed})` : (state.skillLabel || `d${state.dieSides}`);
+        steps.push({ key: `main_${i}`, kind: 'main', index: i, sides: state.dieSides, label: stepLbl, shortTag: mainNeed > 1 ? `d${state.dieSides} #${i + 1}` : shortSkillTag, value: state.rollPool[i] ?? null });
+      }
+      (state.activeRiders || []).forEach((rd, rIdx) => {
+        syncRiderTotal(rd);
+        if (!rd.armed || rd.flat > 0) return;
+        const need = getRiderDieCount(rd);
+        for (let dIdx = 0; dIdx < need; dIdx++) {
+          steps.push({ key: `rd_${rIdx}_${dIdx}`, kind: 'rider', rIdx, dIdx, sides: Math.max(2, Number(rd.sides) || 6), label: need > 1 ? `${rd.name} d${rd.sides} (${dIdx + 1}/${need})` : `${rd.name} (d${rd.sides})`, shortTag: need > 1 ? `${rd.name} #${dIdx + 1}` : rd.name, value: rd.rolls[dIdx] ?? null });
+        }
+      });
+      const activeBonusSides = state.armedManeuver ? Number(state.armedManeuver.dieSides || 8) : Number(state.bonusDieSides || 0);
+      if (activeBonusSides > 0) {
+        const bName = state.armedManeuver ? state.armedManeuver.name.replace(/\s+(?:Attack|Strike)$/i, '') : 'Bonus';
+        steps.push({ key: 'bonus_0', kind: 'bonus', sides: activeBonusSides, label: `${bName} (d${activeBonusSides})`, shortTag: bName, value: state.bonusRoll ?? null });
+      }
+      return steps;
+    }
+
+    function getNextPendingDieStep() { return getRollDieSteps().find((s) => s.value === null || s.value === undefined) || null; }
+    function areAllDiceRolled() { const s = getRollDieSteps(); return s.length > 0 && s.every((x) => x.value !== null && x.value !== undefined); }
+
+    function getRawDieTone(sides = state.dieSides, val = state.lastRoll) {
+      if (val === null || val === undefined || Number(sides) !== 20) return 'normal';
+      if (Number(val) === 20) return 'crit';
+      if (Number(val) === 1) return 'fumble';
       return 'normal';
     }
+
+    function getCenterCanvasDisplayState() {
+      if (state.rollStepReveal) return { sides: state.rollStepReveal.sides, text: String(state.rollStepReveal.value), settled: true, tone: state.rollStepReveal.tone || 'normal' };
+      const nextStep = getNextPendingDieStep();
+      if (nextStep) return { sides: nextStep.sides, text: `d${nextStep.sides}`, settled: false, tone: 'normal' };
+      if (state.lastCompletedStep) return { sides: state.lastCompletedStep.sides, text: String(state.lastCompletedStep.value), settled: true, tone: state.lastCompletedStep.tone || 'normal' };
+      return { sides: state.dieSides, text: state.lastRoll !== null ? String(state.lastRoll) : `d${state.dieSides}`, settled: state.lastRoll !== null, tone: getRawDieTone() };
+    }
+
     function startDieIdleLoop() {
       if (dieIdleFrame || isRollingAnim) return;
-      const tick = () => { if (isRollingAnim || document.getElementById('roll-overlay').classList.contains('hidden')) { dieIdleFrame = null; return; } dieIdleAngle += 0.012; drawPolyhedronDie(state.dieSides, state.lastRoll !== null ? String(state.lastRoll) : (state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`), 0.36 + Math.sin(dieIdleAngle * 0.7) * 0.14, dieIdleAngle, Math.cos(dieIdleAngle * 0.5) * 0.08, state.lastRoll !== null, getRawDieTone()); dieIdleFrame = requestAnimationFrame(tick); };
+      const tick = () => {
+        if (isRollingAnim || state.rollStepReveal || !getNextPendingDieStep() || document.getElementById('roll-overlay').classList.contains('hidden')) { dieIdleFrame = null; return; }
+        dieIdleAngle += 0.012;
+        const disp = getCenterCanvasDisplayState();
+        drawPolyhedronDie(disp.sides, disp.text, 0.36 + Math.sin(dieIdleAngle * 0.7) * 0.14, dieIdleAngle, Math.cos(dieIdleAngle * 0.5) * 0.08, false, 'normal');
+        dieIdleFrame = requestAnimationFrame(tick);
+      };
       dieIdleFrame = requestAnimationFrame(tick);
     }
     function stopDieIdleLoop() { if (dieIdleFrame) { cancelAnimationFrame(dieIdleFrame); dieIdleFrame = null; } }
@@ -4056,8 +4253,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       return out.slice(0, 4);
     }
     function getSuperiorityResource() { return (state.parsedChar?.resources || []).find((r) => /superiority|maneuver/i.test(r.name)) || null; }
-    function rollSingleRider(rd) { if (rd.flat > 0) return Number(rd.flat); const mult = state.isCritDamageOverlay ? 2 : 1, count = Math.max(1, (Number(rd.count) || 1) * mult), sides = Math.max(2, Number(rd.sides) || 6); let sum = 0; for (let i = 0; i < count; i++) sum += Math.floor(Math.random() * sides) + 1; return sum; }
-    function getNextUnrolledRider() { return (state.activeRiders || []).find((rd) => rd.armed && rd.total === null && !(rd.flat > 0)) || null; }
+    function getNextUnrolledRider() { return (state.activeRiders || []).find((rd) => { syncRiderTotal(rd); return rd.armed && !(rd.flat > 0) && rd.total === null; }) || null; }
 
     function initRidersForRoll(purpose = 'other', actionText = '') {
       const md = state.files.character.content || '', list = [], activeTxt = `${state.concentrationSpell || ''} ${(state.activeConditions || []).join(' ')} ${actionText}`;
@@ -4068,101 +4264,110 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
         const isSpellSaveDmg = !state.chainedAttack && /\b(toll\s*the\s*dead|burning\s*hands|fireball|scorching\s*ray)\b/i.test(`${state.skillLabel} ${actionText}`);
         if (!isSpellSaveDmg) {
           const hexCastThisTurn = /\bhex\b/i.test(actionText || ''), hexConc = /\bhex\b/i.test(state.concentrationSpell || '');
-          if (/\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || hexConc || hexCastThisTurn) list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: hexConc || hexCastThisTurn, total: null });
-          if (sneakDice > 0 && !econ.sneakAttackUsedThisTurn) { const hadAdv = Boolean(state.chainedAttack && (state.chainedAttack.mode === 'advantage' || state.chainedAttack.mode === 'super_advantage')) || targetHasAdvantageCondition() || hasHiddenCondition(); list.push({ id: 'sneak', name: 'Sneak Attack', count: sneakDice, sides: 6, flat: 0, label: `+${sneakDice}d6`, armed: hadAdv, total: null }); }
-          if (/\bhexblade'?s?\s*curse\b/i.test(md) || /\bhexblade'?s?\s*curse\b/i.test(actionText || '')) { const en = getPrimaryEnemyObj(), isCursed = Boolean((en && /\bcursed\b/i.test(en.status || '')) || /\bhexblade'?s?\s*curse\b/i.test(actionText || '')); list.push({ id: 'curse', name: 'Curse', count: 0, sides: 0, flat: prof, label: `+${prof}`, armed: isCursed, total: isCursed ? prof : null }); }
-          if (/\bwrathful\s*smite\b/i.test(md)) list.push({ id: 'smite', name: 'Wrathful Smite', count: 1, sides: 6, flat: 0, label: '+1d6', armed: /\bwrathful\s*smite\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`), total: null });
+          if (/\bhex\b/i.test(md.replace(/\bhexblade/gi, '')) || hexConc || hexCastThisTurn) list.push({ id: 'hex', name: 'Hex', count: 1, sides: 6, flat: 0, label: '+1d6', armed: hexConc || hexCastThisTurn, total: null, rolls: null });
+          if (sneakDice > 0 && !econ.sneakAttackUsedThisTurn) { const hadAdv = Boolean(state.chainedAttack && (state.chainedAttack.mode === 'advantage' || state.chainedAttack.mode === 'super_advantage')) || targetHasAdvantageCondition() || hasHiddenCondition(); list.push({ id: 'sneak', name: 'Sneak Attack', count: sneakDice, sides: 6, flat: 0, label: `+${sneakDice}d6`, armed: hadAdv, total: null, rolls: null }); }
+          if (/\bhexblade'?s?\s*curse\b/i.test(md) || /\bhexblade'?s?\s*curse\b/i.test(actionText || '')) { const en = getPrimaryEnemyObj(), isCursed = Boolean((en && /\bcursed\b/i.test(en.status || '')) || /\bhexblade'?s?\s*curse\b/i.test(actionText || '')); list.push({ id: 'curse', name: 'Curse', count: 0, sides: 0, flat: prof, label: `+${prof}`, armed: isCursed, total: isCursed ? prof : null, rolls: null }); }
+          if (/\bwrathful\s*smite\b/i.test(md)) list.push({ id: 'smite', name: 'Wrathful Smite', count: 1, sides: 6, flat: 0, label: '+1d6', armed: /\bwrathful\s*smite\b/i.test(`${state.chainedAttack?.label || ''} ${actionText}`), total: null, rolls: null });
           const boomingActive = /\bbooming\s*blade\b/i.test(state.chainedAttack?.label || '') || (!econ.boomingBladeUsedThisTurn && /\bbooming\s*blade\b/i.test(actionText || ''));
-          if (lvl >= 5 && boomingActive) { const bbDice = lvl >= 17 ? 3 : lvl >= 11 ? 2 : 1; list.push({ id: 'booming', name: 'Booming Blade', count: bbDice, sides: 8, flat: 0, label: `+${bbDice}d8`, armed: true, total: null }); }
+          if (lvl >= 5 && boomingActive) { const bbDice = lvl >= 17 ? 3 : lvl >= 11 ? 2 : 1; list.push({ id: 'booming', name: 'Booming Blade', count: bbDice, sides: 8, flat: 0, label: `+${bbDice}d8`, armed: true, total: null, rolls: null }); }
         }
       } else {
-        if ((purpose === 'skill' || purpose === 'initiative' || purpose === 'other') && /\bguidance\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'guidance', name: 'Guidance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bguidance\b/i.test(activeTxt), total: null });
-        if ((purpose === 'attack' || purpose === 'save') && /\bbless\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'bless', name: 'Bless', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bbless\b/i.test(activeTxt), total: null });
-        if (purpose === 'save' && /\bresistance\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'resistance', name: 'Resistance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bresistance\b/i.test(activeTxt), total: null });
+        if ((purpose === 'skill' || purpose === 'initiative' || purpose === 'other') && /\bguidance\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'guidance', name: 'Guidance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bguidance\b/i.test(activeTxt), total: null, rolls: null });
+        if ((purpose === 'attack' || purpose === 'save') && /\bbless\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'bless', name: 'Bless', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bbless\b/i.test(activeTxt), total: null, rolls: null });
+        if (purpose === 'save' && /\bresistance\b/i.test(`${md} ${activeTxt}`)) list.push({ id: 'resistance', name: 'Resistance', count: 1, sides: 4, flat: 0, label: '+1d4', armed: /\bresistance\b/i.test(activeTxt), total: null, rolls: null });
       }
+      list.forEach(syncRiderTotal);
       state.activeRiders = list;
     }
 
     function scheduleFastRollIfReady() {
-      if (!state.fastRoll || state.lastRoll === null || getNextUnrolledRider() || (state.bonusDieSides > 0 && state.bonusRoll === null)) return;
-      document.getElementById('die-sub').textContent = `${document.getElementById('die-sub').textContent} · Auto-submitting in 4s...`;
+      if (!state.fastRoll || !areAllDiceRolled() || state.rollStepReveal) return;
+      document.getElementById('die-sub').textContent = `${document.getElementById('die-sub').textContent} · Auto-submitting...`;
       if (state.fastRollTimer) clearTimeout(state.fastRollTimer);
-      state.fastRollTimer = setTimeout(() => { state.fastRollTimer = null; if (!document.getElementById('roll-overlay').classList.contains('hidden') && state.lastRoll !== null && !isRollingAnim && !getNextUnrolledRider()) commitRollResult(); }, 4000);
+      state.fastRollTimer = setTimeout(() => { state.fastRollTimer = null; if (!document.getElementById('roll-overlay').classList.contains('hidden') && areAllDiceRolled() && !isRollingAnim) commitRollResult(); }, 2500);
     }
 
     function renderEquationTray() {
       const tray = document.getElementById('roll-equation-tray'); if (!tray) return;
+      const steps = getRollDieSteps(), nextStep = getNextPendingDieStep(), activeKey = state.rollStepReveal ? '' : (nextStep?.key || ''), popKey = state.justFilledStepKey || '';
       const isAdvDis = state.dieSides === 20 && state.rollMode !== 'normal' && state.diceCount === 1;
-      const armedRiders = (state.activeRiders || []).filter((r) => r.armed), hasOtherDie = state.bonusDieSides > 0;
-      const chunks = [], miniQueue = [], addOp = (sym) => chunks.push(`<span class="text-xs font-bold text-amber-400/80 px-0.5">${sym}</span>`);
+      const mainSteps = steps.filter((s) => s.kind === 'main'), riderSteps = steps.filter((s) => s.kind === 'rider'), bonusSteps = steps.filter((s) => s.kind === 'bonus');
+      const allMainDone = mainSteps.every((s) => s.value !== null), chunks = [], miniQueue = [], addOp = (sym) => chunks.push(`<span class="text-xs font-bold text-amber-400/80 px-0.5">${sym}</span>`);
       const shortSkillTag = (state.skillLabel || 'Die').replace(/^\[Roll\s*\d+\/\d+\]\s*/i, '').replace(/\s*(?:Check|Saving\s*Throw|Damage|Attack)$/i, '').trim().slice(0, 11) || 'Die';
 
+      const makeMiniDieCard = (step, labelText, keptState = 'normal') => {
+        const isActive = step.key === activeKey, isPop = step.key === popKey, cid = `eq_${step.key}`;
+        miniQueue.push({ id: cid, sides: step.sides, text: step.value !== null ? String(step.value) : `d${step.sides}`, settled: step.value !== null });
+        const boxCls = isActive
+          ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse cursor-pointer'
+          : keptState === 'kept'
+            ? 'bg-emerald-950/30 border-emerald-400/80'
+            : keptState === 'drop'
+              ? 'bg-black/35 border-stone-700 opacity-45 line-through'
+              : step.value !== null
+                ? 'bg-black/35 border-amber-400/70'
+                : 'bg-black/35 border-stone-700 opacity-75';
+        const subCls = isActive ? 'text-amber-200' : keptState === 'kept' ? 'text-emerald-300' : keptState === 'drop' ? 'text-stone-400' : 'text-amber-200';
+        const tagAttr = isActive ? 'data-eq-active="1"' : '';
+        return `<div ${tagAttr} class="flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${boxCls} ${isPop ? 'animate-bonus-pop' : ''}"><canvas id="${cid}" width="40" height="40" class="block"></canvas><span class="text-[9px] font-semibold ${subCls}">${escapeHtml(labelText)}</span></div>`;
+      };
+
       if (isAdvDis) {
-        const count = state.rollMode === 'super_advantage' ? 3 : 2, pool = Array.isArray(state.rollPool) ? state.rollPool : Array(count).fill(null); let keptUsed = false;
-        const d20Html = pool.map((val, i) => {
-          const isKept = val !== null && !keptUsed && val === state.lastRoll; if (isKept) keptUsed = true;
-          const cid = `eq_d20_${i}`, dimCls = val !== null && !isKept ? 'opacity-45 line-through border-stone-700' : (val !== null ? 'border-emerald-400/80 bg-emerald-950/25' : 'border-amber-500/40');
-          miniQueue.push({ id: cid, sides: 20, text: val !== null ? String(val) : 'd20', settled: isKept });
-          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${dimCls}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] font-semibold ${isKept ? 'text-emerald-300' : 'text-stone-400'}">${val !== null ? (isKept ? 'Kept' : 'Drop') : `d20 #${i + 1}`}</span></div>`;
+        let keptUsed = false;
+        const cards = mainSteps.map((st, idx) => {
+          const isKept = allMainDone && !keptUsed && st.value === state.lastRoll;
+          if (isKept) keptUsed = true;
+          const lbl = st.value !== null ? (allMainDone ? (isKept ? 'Kept' : 'Drop') : `#${idx + 1}`) : `d20 #${idx + 1}`;
+          return makeMiniDieCard(st, lbl, allMainDone ? (isKept ? 'kept' : 'drop') : 'normal');
         }).join('');
-        chunks.push(`<div class="flex items-center gap-1">${d20Html}</div>`);
-      } else if (state.diceCount > 1 && Array.isArray(state.rollPool) && state.rollPool.length > 1) {
-        const poolHtml = state.rollPool.map((val, i) => {
-          const cid = `eq_pool_${i}`;
-          miniQueue.push({ id: cid, sides: state.dieSides, text: String(val), settled: true });
-          return `<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border border-amber-400/65"><canvas id="${cid}" width="42" height="42" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">d${state.dieSides} #${i + 1}</span></div>`;
-        }).join('<span class="text-[11px] font-bold text-amber-400/70 self-center">+</span>');
-        chunks.push(`<div class="flex flex-wrap items-center justify-center gap-1">${poolHtml}</div>`);
-      } else {
-        const cid = 'eq_main_die';
-        miniQueue.push({ id: cid, sides: state.dieSides, text: state.lastRoll !== null ? String(state.lastRoll) : `${state.diceCount > 1 ? state.diceCount : ''}d${state.dieSides}`, settled: state.lastRoll !== null });
-        chunks.push(`<div class="flex flex-col items-center px-1.5 py-1 rounded-xl bg-black/35 border ${state.lastRoll !== null ? 'border-amber-400/70' : 'border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] text-amber-200 font-semibold">${escapeHtml(shortSkillTag)}</span></div>`);
+        chunks.push(`<div class="flex items-center gap-1">${cards}</div>`);
+      } else if (mainSteps.length > 1) {
+        chunks.push(`<div class="flex flex-wrap items-center justify-center gap-1">${mainSteps.map((st, idx) => makeMiniDieCard(st, `d${st.sides} #${idx + 1}`)).join('<span class="text-[11px] font-bold text-amber-400/70 self-center">+</span>')}</div>`);
+      } else if (mainSteps[0]) {
+        chunks.push(makeMiniDieCard(mainSteps[0], shortSkillTag));
       }
 
-      const showModBox = state.modifier !== 0 || state.dc > 0 || state.isAttackRoll || state.dieSides === 20;
-      if (showModBox) {
+      if (state.modifier !== 0 || state.dc > 0 || state.isAttackRoll || state.dieSides === 20) {
         addOp(state.modifier < 0 ? '-' : '+');
         const modTag = state.isAttackRoll ? 'Atk Mod' : (state.dieSides === 20 ? `${shortSkillTag} Mod` : 'Mod');
-        chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-black/35 border border-stone-700 text-center"><div class="font-display text-sm font-bold text-amber-300">${state.modifier >= 0 ? `+${state.modifier}` : state.modifier}</div><div class="text-[9px] text-stone-400">${escapeHtml(modTag)}</div></div>`);
+        chunks.push(`<div class="px-2 py-1 rounded-xl bg-black/35 border border-stone-700 text-center"><div class="font-display text-xs font-bold text-amber-300">${state.modifier >= 0 ? `+${state.modifier}` : state.modifier}</div><div class="text-[9px] text-stone-400">${escapeHtml(modTag)}</div></div>`);
       }
 
-      armedRiders.forEach((rd, idx) => {
+      (state.activeRiders || []).filter((r) => r.armed && r.flat > 0).forEach((rd) => {
         addOp('+');
-        if (rd.flat > 0) chunks.push(`<div class="px-2 py-1.5 rounded-xl bg-violet-950/35 border border-violet-400/50 text-center"><div class="font-display text-sm font-bold text-violet-200">+${rd.flat}</div><div class="text-[9px] text-violet-300">${escapeHtml(rd.name)}</div></div>`);
-        else { const cid = `eq_rd_${idx}`, needsTap = rd.total === null && state.lastRoll !== null; miniQueue.push({ id: cid, sides: rd.sides, text: rd.total !== null ? String(rd.total) : rd.label, settled: rd.total !== null }); chunks.push(`<button type="button" data-eq-ridx="${idx}" class="eq-rider-btn flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : rd.total !== null ? 'bg-violet-950/35 border-violet-300/70' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] font-semibold ${needsTap ? 'text-amber-200' : 'text-violet-200'}">${escapeHtml(rd.name)}</span></button>`); }
+        chunks.push(`<div class="px-2 py-1 rounded-xl bg-violet-950/35 border border-violet-400/50 text-center"><div class="font-display text-xs font-bold text-violet-200">+${rd.flat}</div><div class="text-[9px] text-violet-300">${escapeHtml(rd.name)}</div></div>`);
       });
 
-      if (hasOtherDie) {
-        addOp('+');
-        const cid = 'eq_other_die', needsTap = state.bonusRoll === null && state.lastRoll !== null;
-        miniQueue.push({ id: cid, sides: state.bonusDieSides, text: state.bonusRoll !== null ? String(state.bonusRoll) : `1d${state.bonusDieSides}`, settled: state.bonusRoll !== null });
-        chunks.push(`<button type="button" id="btn-eq-other-die" class="flex flex-col items-center px-1.5 py-1 rounded-xl border transition ${needsTap ? 'bg-amber-500/20 border-amber-300 ring-1 ring-amber-300 animate-pulse' : 'bg-black/35 border-stone-700'}"><canvas id="${cid}" width="44" height="44" class="block"></canvas><span class="text-[9px] text-emerald-300 font-semibold">${escapeHtml(state.armedManeuver ? state.armedManeuver.name.split(' ')[0] : 'Bonus')}</span></button>`);
-      }
+      riderSteps.forEach((st) => { addOp('+'); chunks.push(makeMiniDieCard(st, st.shortTag)); });
+      bonusSteps.forEach((st) => { addOp('+'); chunks.push(makeMiniDieCard(st, st.shortTag)); });
 
       addOp('=');
-      const totalDisplay = state.lastRoll !== null ? String(computeEffectiveTotal()) : '?';
-      chunks.push(`<div class="px-2.5 py-1.5 rounded-xl ${state.lastRoll !== null ? 'bg-amber-500/20 border-amber-400' : 'bg-black/35 border-stone-700'} border text-center"><div class="font-display text-base font-bold ${state.lastRoll !== null ? 'text-amber-200' : 'text-stone-400'}">${totalDisplay}</div><div class="text-[9px] ${state.lastRoll !== null ? 'text-amber-300' : 'text-stone-500'} font-semibold">Final</div></div>`);
+      const allDone = areAllDiceRolled(), totalDisplay = allDone ? String(computeEffectiveTotal()) : '?';
+      chunks.push(`<div class="px-2.5 py-1 rounded-xl ${allDone ? 'bg-amber-500/20 border-amber-400 animate-bonus-pop' : 'bg-black/35 border-stone-700'} border text-center"><div class="font-display text-sm font-bold ${allDone ? 'text-amber-200' : 'text-stone-400'}">${totalDisplay}</div><div class="text-[9px] ${allDone ? 'text-amber-300' : 'text-stone-500'} font-semibold">Final</div></div>`);
 
       tray.innerHTML = chunks.join(''); tray.classList.remove('hidden');
-      miniQueue.forEach((m) => drawPolyhedronOnCanvas(document.getElementById(m.id), m.sides, m.text, 0.34, 0.48, 0, m.settled, 0.40));
-      tray.querySelectorAll('.eq-rider-btn').forEach((btn) => btn.addEventListener('click', () => {
-        const rd = armedRiders[Number(btn.dataset.eqRidx)]; if (!rd || rd.flat > 0) return;
-        rd.total = rollSingleRider(rd); playDiceSound('roll'); updateRollReadout(); scheduleFastRollIfReady();
-      }));
-      document.getElementById('btn-eq-other-die')?.addEventListener('click', () => document.getElementById('btn-roll-bonus-die')?.click());
+      miniQueue.forEach((m) => drawPolyhedronOnCanvas(document.getElementById(m.id), m.sides, m.text, 0.34, 0.48, 0, m.settled, 0.38));
+      tray.querySelectorAll('[data-eq-active="1"]').forEach((el) => el.addEventListener('click', triggerDieRoll));
+      state.justFilledStepKey = '';
     }
 
     function renderCombatRidersTray() {
       const tray = document.getElementById('combat-riders-tray'); if (!tray) return;
       if (!Array.isArray(state.activeRiders) || state.activeRiders.length === 0) { tray.innerHTML = ''; return; }
       tray.innerHTML = state.activeRiders.map((rd, idx) => {
-        const needsTapRoll = rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null, valNote = rd.armed && rd.total !== null ? ` (${rd.total})` : (needsTapRoll ? ' · Roll!' : '');
-        return `<button type="button" data-rider-idx="${idx}" class="rider-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${needsTapRoll ? 'bg-gradient-to-b from-amber-500/30 to-violet-950/70 border-amber-300 text-amber-100 ring-1 ring-amber-300 animate-pulse' : rd.armed ? 'bg-gradient-to-b from-violet-500/30 to-violet-950/60 border-violet-300 text-violet-100 ring-1 ring-violet-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-stone-600/80 hover:border-violet-400 text-stone-300'}"><span class="font-display text-xs font-bold ${rd.armed ? 'text-violet-200' : 'text-amber-300'}">${escapeHtml(rd.label)}</span><span class="text-[11px] font-medium">${escapeHtml(rd.name)}${escapeHtml(valNote)}</span></button>`;
+        syncRiderTotal(rd);
+        const effDice = getRiderDieCount(rd), lblText = rd.flat > 0 ? rd.label : `+${effDice}d${rd.sides}`;
+        const valNote = rd.armed && rd.total !== null ? ` (${rd.total})` : '';
+        return `<button type="button" data-rider-idx="${idx}" class="rider-card-btn flex items-center gap-1.5 px-2 py-1.5 rounded-xl border shadow-md transition cursor-pointer ${rd.armed ? 'bg-gradient-to-b from-violet-500/30 to-violet-950/60 border-violet-300 text-violet-100 ring-1 ring-violet-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-stone-600/80 hover:border-violet-400 text-stone-300'}"><span class="font-display text-xs font-bold ${rd.armed ? 'text-violet-200' : 'text-amber-300'}">${escapeHtml(lblText)}</span><span class="text-[10px] font-medium">${escapeHtml(rd.name)}${escapeHtml(valNote)}</span></button>`;
       }).join('');
       tray.querySelectorAll('.rider-card-btn').forEach((btn) => btn.addEventListener('click', () => {
+        if (isRollingAnim) return;
         const rd = state.activeRiders[Number(btn.dataset.riderIdx)]; if (!rd) return;
-        if (rd.armed && rd.total === null && !(rd.flat > 0) && state.lastRoll !== null) { rd.total = rollSingleRider(rd); playDiceSound('roll'); updateRollReadout(); scheduleFastRollIfReady(); return; }
-        rd.armed = !rd.armed; if (rd.armed && rd.flat > 0) rd.total = rd.flat; else if (!rd.armed) rd.total = null; updateRollReadout();
+        cancelRollTransitionTimer();
+        rd.armed = !rd.armed;
+        rd.rolls = rd.flat > 0 ? null : Array(getRiderDieCount(rd)).fill(null);
+        syncRiderTotal(rd);
+        updateRollReadout();
       }));
     }
 
@@ -4171,29 +4376,50 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       const isAttackLike = Boolean(state.isAttackRoll) || /\b(attack|strike|slash|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow)\b/i.test(`${state.skillLabel} ${state.rollDisplayName}`), supRes = getSuperiorityResource(), maneuvers = parseManeuverOptionsFromCharMd(state.files.character.content || '');
       if (!isAttackLike || !supRes || Number(supRes.cur) <= 0 || maneuvers.length === 0) { tray.innerHTML = ''; return; }
       const defaultSides = maneuvers[0].dieSides || 8;
-      tray.innerHTML = maneuvers.map((man, idx) => { const sides = man.dieSides || defaultSides, active = state.armedManeuver && state.armedManeuver.name === man.name, shortName = man.name.replace(/\s+(?:Attack|Strike)$/i, ''); return `<button type="button" data-man-idx="${idx}" class="maneuver-card-btn flex items-center gap-1.5 px-2.5 py-2 rounded-xl border shadow-md transition cursor-pointer ${active ? 'bg-gradient-to-b from-amber-500/30 to-amber-950/50 border-amber-300 text-amber-100 ring-1 ring-amber-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-amber-500/40 hover:border-amber-400 text-amber-200'}"><span class="font-display text-xs font-bold text-amber-300">+1d${sides}</span><span class="h-3.5 w-px bg-amber-500/30"></span><span class="text-[11px] font-medium">${escapeHtml(shortName)}</span></button>`; }).join('');
-      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => { const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return; if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; } else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1; playDiceSound('roll'); } syncBonusDieUI(); updateRollReadout(); }));
+      tray.innerHTML = maneuvers.map((man, idx) => { const sides = man.dieSides || defaultSides, active = state.armedManeuver && state.armedManeuver.name === man.name, shortName = man.name.replace(/\s+(?:Attack|Strike)$/i, ''); return `<button type="button" data-man-idx="${idx}" class="maneuver-card-btn flex items-center gap-1.5 px-2 py-1.5 rounded-xl border shadow-md transition cursor-pointer ${active ? 'bg-gradient-to-b from-amber-500/30 to-amber-950/50 border-amber-300 text-amber-100 ring-1 ring-amber-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-amber-500/40 hover:border-amber-400 text-amber-200'}"><span class="font-display text-xs font-bold text-amber-300">+1d${sides}</span><span class="h-3 w-px bg-amber-500/30"></span><span class="text-[10px] font-medium">${escapeHtml(shortName)}</span></button>`; }).join('');
+      tray.querySelectorAll('.maneuver-card-btn').forEach((btn) => btn.addEventListener('click', () => {
+        if (isRollingAnim) return;
+        const man = maneuvers[Number(btn.dataset.manIdx)]; if (!man) return;
+        cancelRollTransitionTimer();
+        if (state.armedManeuver && state.armedManeuver.name === man.name) { state.armedManeuver = null; state.bonusDieSides = 0; state.bonusRoll = null; }
+        else { state.armedManeuver = { ...man, resName: supRes.name }; state.bonusDieSides = man.dieSides || defaultSides; state.bonusRoll = null; }
+        syncBonusDieUI(); updateRollReadout();
+      }));
     }
 
-    function updateDcHeaderUI() { const dcBox = document.getElementById('dc-box'), kickerEl = document.getElementById('dc-kicker'), valEl = document.getElementById('dc-value'); if (!dcBox || !kickerEl || !valEl) return; if (state.dc > 0) { kickerEl.textContent = state.isAttackRoll ? 'Target Armor Class' : 'Difficulty Class'; valEl.textContent = String(state.dc); dcBox.classList.remove('hidden'); } else dcBox.classList.add('hidden'); }
+    function updateDcHeaderUI() {
+      const dcBox = document.getElementById('dc-box'), kickerEl = document.getElementById('dc-kicker'), valEl = document.getElementById('dc-value');
+      if (!dcBox || !kickerEl || !valEl) return;
+      if (state.dc > 0) {
+        kickerEl.textContent = state.isAttackRoll ? 'Target Armor Class' : 'Difficulty Class';
+        valEl.textContent = String(state.dc);
+        valEl.classList.remove('hidden');
+      } else {
+        kickerEl.textContent = state.rollSubtitle || 'Roll Target';
+        valEl.textContent = '';
+        valEl.classList.add('hidden');
+      }
+    }
 
-    function updateFloatingTotalUI(total) {
+    function updateFloatingTotalUI(total, stepStatusText = '') {
       const floatEl = document.getElementById('roll-floating-total');
       if (!floatEl) return;
-      if (total === null || total === undefined) { floatEl.classList.add('hidden'); floatEl.textContent = ''; return; }
+      if (total === null || total === undefined) {
+        floatEl.className = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3 py-0.5 rounded-full border border-stone-700/80 bg-black/30 font-display text-xs font-bold tracking-wide text-stone-300';
+        floatEl.textContent = stepStatusText || 'Ready to Roll';
+        return;
+      }
       const tone = getRawDieTone();
-      let cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-amber-500/20 border-amber-400/75 text-amber-100';
-      let tag = '';
-      if (tone === 'crit') { cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-emerald-500/25 border-emerald-300 text-emerald-100'; tag = ' · NAT 20!'; }
-      else if (tone === 'fumble') { cls = 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-rose-500/25 border-rose-400 text-rose-100'; tag = ' · NAT 1!'; }
+      let cls = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-amber-500/20 border-amber-400/75 text-amber-100', tag = '';
+      if (tone === 'crit') { cls = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/25 border-emerald-300 text-emerald-100'; tag = ' · NAT 20!'; }
+      else if (tone === 'fumble') { cls = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/25 border-rose-400 text-rose-100'; tag = ' · NAT 1!'; }
       else if (state.dc > 0) {
         const success = Number(total) >= Number(state.dc);
-        cls = success ? 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 px-3.5 py-1 rounded-full border shadow-lg font-display text-sm font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
+        cls = success ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
         tag = state.isAttackRoll ? (success ? ' · HIT' : ' · MISS') : (success ? ' · PASS' : ' · FAIL');
       }
       floatEl.className = cls;
       floatEl.textContent = `Final Total: ${total}${tag}`;
-      floatEl.classList.remove('hidden');
     }
 
     function updateRollOutcomeBanner(total) {
@@ -4201,11 +4427,15 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (total === null || total === undefined || state.dc <= 0) { banner.classList.add('hidden'); banner.textContent = ''; return; }
       const success = Number(total) >= Number(state.dc);
       banner.textContent = state.isAttackRoll ? (success ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`) : (success ? `SUCCESS! (${total} vs DC ${state.dc})` : `FAILURE (${total} vs DC ${state.dc})`);
-      banner.className = success ? 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2.5 px-3 py-1.5 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
+      banner.className = success ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
       banner.classList.remove('hidden');
     }
 
-    function computeEffectiveTotal() { if (state.lastRoll === null) return null; const ridersSum = (state.activeRiders || []).reduce((s, rd) => s + (rd.armed && rd.total !== null ? Number(rd.total) : 0), 0); return Number(state.lastRoll) + (Number(state.modifier) || 0) + (state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0) + ridersSum; }
+    function computeEffectiveTotal() {
+      if (!areAllDiceRolled() || state.lastRoll === null) return null;
+      const ridersSum = (state.activeRiders || []).reduce((s, rd) => s + (rd.armed && rd.total !== null ? Number(rd.total) : 0), 0);
+      return Number(state.lastRoll) + (Number(state.modifier) || 0) + (state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0) + ridersSum;
+    }
 
     function syncBonusDieUI() {
       const sel = document.getElementById('bonus-die-select'), rollBtn = document.getElementById('btn-roll-bonus-die'), resEl = document.getElementById('bonus-die-result'); if (!sel || !rollBtn || !resEl) return;
@@ -4223,18 +4453,20 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       if (modeBanner) {
         if (state.dieSides === 20 && state.rollMode !== 'normal') {
           const isDis = state.rollMode === 'disadvantage', rsn = state.rollModeReason ? ` · ${state.rollModeReason}` : '';
-          modeBanner.textContent = isDis ? `▼ DISADVANTAGE${rsn}` : (state.rollMode === 'super_advantage' ? `▲ SUPER ADVANTAGE (3d20)${rsn}` : `▲ ADVANTAGE${rsn}`);
-          modeBanner.className = isDis ? 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-rose-500/20 border-rose-400/60 text-rose-200' : 'px-2.5 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 border-emerald-400/60 text-emerald-200';
+          modeBanner.textContent = isDis ? `▼ DISADVANTAGE${rsn}` : (state.rollMode === 'super_advantage' ? `▲ 3d20 ADV${rsn}` : `▲ ADVANTAGE${rsn}`);
+          modeBanner.className = isDis ? 'px-2 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-rose-500/20 border-rose-400/60 text-rose-200' : 'px-2 py-0.5 rounded-full border text-[10px] font-bold tracking-wider uppercase bg-emerald-500/20 border-emerald-400/60 text-emerald-200';
           modeBanner.classList.remove('hidden');
         } else modeBanner.classList.add('hidden');
       }
       if (toolPill) { if (state.rollToolName) { toolPill.textContent = `🔧 ${state.rollToolName}`; toolPill.classList.remove('hidden'); } else toolPill.classList.add('hidden'); }
       const setupEl = document.getElementById('overlay-setup-narration'), qSetup = String(state.rollQueueState?.setupNarration || '').trim(); if (setupEl) { setupEl.textContent = qSetup; setupEl.classList.toggle('hidden', !qSetup); }
       const stakesEl = document.getElementById('overlay-stakes'), qStakes = state.rollQueueState?.requests?.[state.rollQueueState.currentIndex]?.stakesIfFail || ''; if (stakesEl) { stakesEl.textContent = qStakes ? `If low/failed: ${qStakes}` : ''; stakesEl.classList.toggle('hidden', !qStakes); }
+      document.getElementById('overlay-context-scroll')?.classList.toggle('hidden', !qSetup && !qStakes);
+
       const chainBanner = document.getElementById('roll-chain-banner');
       if (chainBanner) {
-        if (state.chainedAttack) { const caAc = state.chainedAttack.targetAc || state.chainedAttack.dc || getPrimaryEnemyAC(); chainBanner.textContent = `${state.chainedAttack.label}: ${state.chainedAttack.total} vs AC ${caAc} — ${state.chainedAttack.isCrit ? 'CRITICAL HIT!' : 'HIT! Roll Damage'}`; chainBanner.classList.remove('hidden'); }
-        else if (state.rollQueueState && state.rollQueueState.requests.length > 1) { chainBanner.textContent = `Multi-Roll Sequence: Roll ${state.rollQueueState.currentIndex + 1} of ${state.rollQueueState.requests.length}`; chainBanner.classList.remove('hidden'); }
+        if (state.chainedAttack) { const caAc = state.chainedAttack.targetAc || state.chainedAttack.dc || getPrimaryEnemyAC(); chainBanner.textContent = `${state.chainedAttack.label}: ${state.chainedAttack.total} vs AC ${caAc} (${state.chainedAttack.isCrit ? 'CRIT!' : 'HIT'})`; chainBanner.classList.remove('hidden'); }
+        else if (state.rollQueueState && state.rollQueueState.requests.length > 1) { chainBanner.textContent = `Sequence ${state.rollQueueState.currentIndex + 1}/${state.rollQueueState.requests.length}`; chainBanner.classList.remove('hidden'); }
         else { chainBanner.textContent = ''; chainBanner.classList.add('hidden'); }
       }
       document.querySelectorAll('.die-select').forEach((b) => { const a = Number(b.dataset.die) === state.dieSides; b.className = a ? 'die-select py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-semibold' : 'die-select py-1 rounded-md bg-black/35 border border-stone-700/80 text-stone-300 text-[10px] font-medium'; });
@@ -4242,29 +4474,49 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       document.getElementById('roll-count-value').textContent = `${state.diceCount}d`;
       const modStr = state.modifier >= 0 ? `+${state.modifier}` : String(state.modifier); document.getElementById('roll-mod-value').textContent = modStr;
       const bonusCardVal = document.getElementById('bonus-card-val'), bonusCardLabel = document.getElementById('bonus-card-label'); if (bonusCardVal) bonusCardVal.textContent = modStr; if (bonusCardLabel) bonusCardLabel.textContent = state.isAttackRoll ? 'Attack Bonus' : (state.dc > 0 ? `${state.skillLabel} Mod` : 'Roll Modifier');
+
       renderCombatRidersTray(); renderManeuverCardsTray(); syncBonusDieUI(); syncFastRollUI(); updateDcHeaderUI(); renderEquationTray();
+
+      const steps = getRollDieSteps(), nextStep = getNextPendingDieStep(), allDone = areAllDiceRolled(), remainingCount = steps.filter((s) => s.value === null).length;
       const inspBtn = document.getElementById('btn-use-heroic-inspiration');
-      if (inspBtn) inspBtn.classList.toggle('hidden', !(state.heroicInspiration && state.lastRoll !== null));
-      const hasUnrolledExtras = (state.activeRiders || []).some((rd) => rd.armed && !(rd.flat > 0) && rd.total === null) || (state.bonusDieSides > 0 && state.bonusRoll === null);
+      if (inspBtn) inspBtn.classList.toggle('hidden', !(state.heroicInspiration && state.lastRoll !== null && !state.rollStepReveal));
       const rollAllBtn = document.getElementById('btn-roll-all');
-      if (rollAllBtn) { rollAllBtn.classList.toggle('hidden', !hasUnrolledExtras); rollAllBtn.textContent = state.lastRoll === null ? 'Roll All' : 'Roll Riders'; }
+      if (rollAllBtn) { rollAllBtn.classList.toggle('hidden', remainingCount <= 1); rollAllBtn.textContent = remainingCount === steps.length ? 'Roll All' : 'Roll Rest'; }
+
       const sub = document.getElementById('die-sub'), useBtn = document.getElementById('btn-use-roll');
-      if (state.lastRoll === null) {
-        sub.textContent = state.diceCount > 1 ? `Tap die to roll ${state.diceCount}d${state.dieSides}` : (state.rollMode === 'advantage' ? 'Tap die to roll 2d20 (Advantage)' : state.rollMode === 'disadvantage' ? 'Tap die to roll 2d20 (Disadvantage)' : state.rollMode === 'super_advantage' ? 'Tap die to roll 3d20' : `Tap die to roll d${state.dieSides}`);
-        useBtn.disabled = true; updateFloatingTotalUI(null); updateRollOutcomeBanner(null);
-        drawPolyhedronDie(state.dieSides, state.diceCount > 1 ? `${state.diceCount}d${state.dieSides}` : `d${state.dieSides}`, 0.36, dieIdleAngle, 0, false, 'normal'); startDieIdleLoop(); return;
+      if (state.rollStepReveal) {
+        stopDieIdleLoop();
+        useBtn.disabled = true;
+        updateFloatingTotalUI(null, `Rolled ${state.rollStepReveal.value}!`);
+        updateRollOutcomeBanner(null);
+        sub.textContent = `Submitted to equation · Next: ${state.rollStepReveal.nextLabel}`;
+        drawPolyhedronDie(state.rollStepReveal.sides, String(state.rollStepReveal.value), 0.28, 0.42, 0, true, state.rollStepReveal.tone || 'normal');
+        return;
       }
-      stopDieIdleLoop(); const pendingRider = getNextUnrolledRider(); useBtn.disabled = Boolean(pendingRider);
-      const effTotal = computeEffectiveTotal(), tone = getRawDieTone();
-      const rawPoolLabel = (state.diceCount > 1 && Array.isArray(state.rollPool) && state.rollPool.length > 1) ? `Raw [${state.rollPool.join(' + ')}] = ${state.lastRoll}` : `Raw Die: ${state.lastRoll}`;
-      sub.textContent = pendingRider ? `${rawPoolLabel} · Tap die or Roll Riders (${pendingRider.name})` : `${rawPoolLabel} · Final Total: ${effTotal}`;
+      if (nextStep) {
+        useBtn.disabled = true;
+        const stepNum = steps.findIndex((s) => s.key === nextStep.key) + 1;
+        updateFloatingTotalUI(null, steps.length > 1 ? `Die ${stepNum}/${steps.length} · ${nextStep.label}` : `Tap die to roll d${nextStep.sides}`);
+        updateRollOutcomeBanner(null);
+        sub.textContent = `Tap die to roll ${nextStep.label}`;
+        drawPolyhedronDie(nextStep.sides, `d${nextStep.sides}`, 0.36, dieIdleAngle, 0, false, 'normal');
+        startDieIdleLoop();
+        return;
+      }
+      stopDieIdleLoop();
+      useBtn.disabled = !allDone;
+      const effTotal = computeEffectiveTotal(), disp = getCenterCanvasDisplayState();
       updateFloatingTotalUI(effTotal);
       updateRollOutcomeBanner(effTotal);
-      drawPolyhedronDie(state.dieSides, String(state.lastRoll), 0.28, 0.42, 0, true, tone);
+      sub.textContent = steps.length > 1 ? `All ${steps.length} dice rolled · Final Total: ${effTotal}` : `Raw Die: ${state.lastRoll} · Final Total: ${effTotal}`;
+      drawPolyhedronDie(disp.sides, disp.text, 0.28, 0.42, 0, true, disp.tone);
     }
 
     function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skill Check', mod = 0, dc = 0, sides = 20, diceCount = 1, mode = 'normal', modeReason = '', toolName = '', purpose = 'other', isAttack = false, actionText = '', dmgSpec = null, chainedAttack = null, isCritDamage = false } = {}) {
       stopDieIdleLoop();
+      cancelRollTransitionTimer();
+      state.lastCompletedStep = null;
+      state.justFilledStepKey = '';
       const isDmgLabel = !isAttack && (purpose === 'damage' || /\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(label) || Boolean(chainedAttack));
       state.dieSides = sides; state.diceCount = Math.max(1, Math.min(8, Number(diceCount) || 1)); state.modifier = mod; state.dc = isDmgLabel ? 0 : dc;
       state.isAttackRoll = Boolean(isAttack) && !isDmgLabel; state.isCritDamageOverlay = Boolean(isCritDamage);
@@ -4280,6 +4532,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function closeRollModal() {
       stopDieIdleLoop();
+      cancelRollTransitionTimer();
       if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
       document.getElementById('roll-overlay').classList.add('hidden');
       if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI();
@@ -4292,8 +4545,9 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     }
 
     function commitRollResult() {
-      if (state.lastRoll === null || isRollingAnim || getNextUnrolledRider()) return;
+      if (!areAllDiceRolled() || state.lastRoll === null || isRollingAnim) return;
       stopDieIdleLoop();
+      cancelRollTransitionTimer();
       const effTotal = computeEffectiveTotal(), bonusVal = state.bonusDieSides > 0 && state.bonusRoll !== null ? Number(state.bonusRoll) : 0, armedMan = state.armedManeuver ? { ...state.armedManeuver } : null;
       if (armedMan && armedMan.resName) { const res = (state.parsedChar.resources || []).find((r) => r.name.toLowerCase() === armedMan.resName.toLowerCase()); if (res && res.cur > 0) { res.cur = Math.max(0, res.cur - 1); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.cur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); } }
       const armedRiders = (state.activeRiders || []).filter((rd) => rd.armed && rd.total !== null).map((rd) => ({ id: rd.id, name: rd.name, total: Number(rd.total) }));
@@ -4322,16 +4576,23 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       setPendingRoll(rollObj);
     }
 
-    function rollMainDieValues() {
-      const count = Math.max(1, Math.min(8, Number(state.diceCount) || 1));
-      if (state.dieSides === 20 && state.rollMode !== 'normal' && count === 1) {
-        const poolSize = state.rollMode === 'super_advantage' ? 3 : 2, pool = Array.from({ length: poolSize }, () => Math.floor(Math.random() * 20) + 1);
-        state.rollPool = pool; state.lastRoll = state.rollMode === 'disadvantage' ? Math.min(...pool) : Math.max(...pool);
-      } else { const pool = Array.from({ length: count }, () => Math.floor(Math.random() * state.dieSides) + 1); state.rollPool = pool; state.lastRoll = pool.reduce((sum, n) => sum + n, 0); }
+    function applyRolledStepValue(step, val) {
+      if (!step) return;
+      if (step.kind === 'main') {
+        state.rollPool[step.index] = val;
+        syncMainPoolAggregate();
+      } else if (step.kind === 'rider') {
+        const rd = state.activeRiders?.[step.rIdx];
+        if (rd) { rd.rolls[step.dIdx] = val; syncRiderTotal(rd); }
+      } else if (step.kind === 'bonus') {
+        state.bonusRoll = val;
+      }
+      state.justFilledStepKey = step.key;
+      state.lastCompletedStep = { sides: step.sides, value: val, tone: getRawDieTone(step.sides, val) };
     }
 
     function playOutcomeSoundIfDone() {
-      if (getNextUnrolledRider()) return;
+      if (!areAllDiceRolled()) return;
       const tone = getRawDieTone();
       if (tone === 'crit') playDiceSound('crit');
       else if (tone === 'fumble') playDiceSound('fumble');
@@ -4340,35 +4601,58 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function triggerDieRoll() {
       if (isRollingAnim) return;
-      const nextRider = state.lastRoll !== null ? getNextUnrolledRider() : null;
-      if (nextRider) {
-        stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); const rSides = nextRider.sides || 6, start = performance.now(), duration = 420;
-        const stepR = (now) => { const p = Math.min(1, (now - start) / duration); if (p < 1) { drawPolyhedronDie(rSides, String(Math.floor(Math.random() * rSides) + 1), p * 5, p * 7, 0, false, 'normal'); document.getElementById('die-sub').textContent = `Rolling ${nextRider.name}...`; requestAnimationFrame(stepR); return; } nextRider.total = rollSingleRider(nextRider); isRollingAnim = false; updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady(); };
-        requestAnimationFrame(stepR); return;
+      if (state.rollStepReveal) cancelRollTransitionTimer();
+      let step = getNextPendingDieStep();
+      if (!step) {
+        if (state.rollSubtitle === 'Ad-Hoc Roll') {
+          state.rollPool = null; state.lastRoll = null; state.bonusRoll = null; state.lastCompletedStep = null;
+          (state.activeRiders || []).forEach((rd) => { rd.rolls = rd.flat > 0 ? null : Array(getRiderDieCount(rd)).fill(null); syncRiderTotal(rd); });
+          step = getNextPendingDieStep();
+        }
+        if (!step) return;
       }
-      stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); state.lastRoll = null; state.rollPool = null;
-      (state.activeRiders || []).forEach((rd) => { if (!(rd.flat > 0)) rd.total = null; });
-      document.getElementById('btn-use-roll').disabled = true; updateFloatingTotalUI(null); updateRollOutcomeBanner(null);
-      const targetRx = 0.28, targetRy = 0.42, startRx = -1.2 + Math.random() * 2.4, startRy = Math.random() * Math.PI * 2, spinTurnsY = (3 + Math.floor(Math.random() * 2)) * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 560;
-      const step = (now) => {
+      stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll');
+      document.getElementById('btn-use-roll').disabled = true;
+      updateRollOutcomeBanner(null);
+      const targetRx = 0.28, targetRy = 0.42, startRx = -1.2 + Math.random() * 2.4, startRy = Math.random() * Math.PI * 2;
+      const spinTurnsY = (3 + Math.floor(Math.random() * 2)) * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 500;
+      const stepAnim = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3);
-        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal'); document.getElementById('die-sub').textContent = 'Rolling...'; requestAnimationFrame(step); return; }
-        rollMainDieValues(); isRollingAnim = false;
+        if (p < 1) {
+          drawPolyhedronDie(step.sides, String(Math.floor(Math.random() * step.sides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal');
+          document.getElementById('die-sub').textContent = `Rolling ${step.label}...`;
+          requestAnimationFrame(stepAnim); return;
+        }
+        const rolledVal = Math.floor(Math.random() * step.sides) + 1;
+        applyRolledStepValue(step, rolledVal);
+        isRollingAnim = false;
         const dieBtn = document.getElementById('die-btn'); if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
-        updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady();
+        const nextStep = getNextPendingDieStep();
+        if (nextStep) {
+          state.rollStepReveal = { sides: step.sides, value: rolledVal, nextLabel: nextStep.label, tone: getRawDieTone(step.sides, rolledVal) };
+          updateRollReadout();
+          state.rollTransitionTimer = setTimeout(() => { state.rollTransitionTimer = null; state.rollStepReveal = null; updateRollReadout(); }, 550);
+        } else {
+          state.rollStepReveal = null;
+          updateRollReadout();
+          playOutcomeSoundIfDone();
+          scheduleFastRollIfReady();
+        }
       };
-      requestAnimationFrame(step);
+      requestAnimationFrame(stepAnim);
     }
 
     function triggerRollAllDice() {
-      if (isRollingAnim) return; stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); document.getElementById('btn-use-roll').disabled = true;
-      const targetRx = 0.28, targetRy = 0.42, startRx = -1.1 + Math.random() * 2.2, startRy = Math.random() * Math.PI * 2, spinTurnsY = 3 * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 480;
+      if (isRollingAnim) return;
+      cancelRollTransitionTimer();
+      const pending = getRollDieSteps().filter((s) => s.value === null);
+      if (pending.length === 0) return;
+      stopDieIdleLoop(); isRollingAnim = true; playDiceSound('roll'); document.getElementById('btn-use-roll').disabled = true;
+      const firstSides = pending[0].sides, targetRx = 0.28, targetRy = 0.42, startRx = -1.1 + Math.random() * 2.2, startRy = Math.random() * Math.PI * 2, spinTurnsY = 3 * Math.PI * 2, spinTurnsX = 2 * Math.PI, start = performance.now(), duration = 480;
       const stepAll = (now) => {
         const p = Math.min(1, (now - start) / duration), ease = 1 - Math.pow(1 - p, 3);
-        if (p < 1) { drawPolyhedronDie(state.dieSides, String(Math.floor(Math.random() * state.dieSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal'); document.getElementById('die-sub').textContent = 'Rolling all armed dice...'; requestAnimationFrame(stepAll); return; }
-        if (state.lastRoll === null) rollMainDieValues();
-        (state.activeRiders || []).forEach((rd) => { if (rd.armed && rd.total === null && !(rd.flat > 0)) rd.total = rollSingleRider(rd); });
-        if (state.bonusDieSides > 0 && state.bonusRoll === null) state.bonusRoll = Math.floor(Math.random() * state.bonusDieSides) + 1;
+        if (p < 1) { drawPolyhedronDie(firstSides, String(Math.floor(Math.random() * firstSides) + 1), startRx + (targetRx + spinTurnsX - startRx) * ease, startRy + (targetRy + spinTurnsY - startRy) * ease, Math.sin(p * Math.PI * 2) * 0.22 * (1 - p), false, 'normal'); document.getElementById('die-sub').textContent = 'Rolling remaining dice...'; requestAnimationFrame(stepAll); return; }
+        pending.forEach((st) => applyRolledStepValue(st, Math.floor(Math.random() * st.sides) + 1));
         isRollingAnim = false; const dieBtn = document.getElementById('die-btn'); if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
         updateRollReadout(); playOutcomeSoundIfDone(); scheduleFastRollIfReady();
       };
@@ -4385,9 +4669,11 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     document.getElementById('btn-use-roll')?.addEventListener('click', commitRollResult);
     document.getElementById('btn-use-heroic-inspiration')?.addEventListener('click', () => {
       if (!state.heroicInspiration || isRollingAnim) return;
+      cancelRollTransitionTimer();
       state.heroicInspiration = false; renderStatusStripUI(); saveCampaignMemory();
       if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
-      triggerDieRoll();
+      state.rollPool = null; state.lastRoll = null; state.lastCompletedStep = null;
+      updateRollReadout(); triggerDieRoll();
     });
     document.getElementById('btn-close-roll')?.addEventListener('click', () => { if (!isRollingAnim) { closeRollModal(); if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI(); } });
     document.querySelectorAll('.die-select').forEach((btn) => btn.addEventListener('click', () => { if (!isRollingAnim) { state.dieSides = Number(btn.dataset.die) || 20; state.lastRoll = null; state.rollPool = null; updateRollReadout(); } }));
