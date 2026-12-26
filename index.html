@@ -2735,7 +2735,6 @@ const saves = ABILITY_SAVES.map((ab) => {
     }
 
     function adjustCharacterXp(delta) {
-      function adjustCharacterXp(delta) {
       const currentXp = parseXpFromMarkdown(getCombinedCharacterMarkdown()) ?? (Number(state.parsedChar?.xp) || 0), nextXp = Math.max(0, currentXp + (Number(delta) || 0));
       if (nextXp === currentXp) return; if (state.parsedChar) state.parsedChar.xp = nextXp;
       mutateCharFile('state', (md) => upsertXpInMarkdown(md, nextXp));
