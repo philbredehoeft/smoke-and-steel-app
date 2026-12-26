@@ -1387,13 +1387,13 @@
       const res = getSpellSlotResource(level, preferPact);
       if (!res || Number(res.cur) <= 0) return { ok: false, reason: `No Level ${level} spell or Pact slots remaining.` };
       res.cur = Math.max(0, Number(res.cur) - 1);
-      if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.cur, res.max);
+      mutateCharFile('state', (md) => replaceResourceInMarkdown(md, res.name, res.cur, res.max));
       renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
       return { ok: true, resourceName: res.name, current: res.cur, max: res.max };
     }
 
     function characterKnowsShield() {
-      const md = String(state.files?.character?.content || ''); if (!md) return false;
+      const md = getCombinedCharacterMarkdown(); if (!md) return false;
       const spellSec = md.match(/#{2,3}\s*[^\n]*(?:Spells?|Magic|Cantrips?|Prepared\s*Spells?|Known\s*Spells?)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
       if (spellSec && /\bshield\b(?!\s*(?:wall|bash|master|proficiency|\+\s*2))/i.test(spellSec[1])) return true;
       if (/\bshield\s*\(\s*(?:1st|spell|reaction)\b|\bspell[^\n]{0,30}\bshield\b/i.test(md)) return true;
@@ -1408,7 +1408,7 @@
       state.shieldEquipped = next;
       if (state.parsedChar && state.parsedChar.ac !== null) {
         const nextAc = Math.max(10, Number(state.parsedChar.ac) + (next ? 2 : -2)); state.parsedChar.ac = nextAc;
-        if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(nextAc));
+        mutateCharFile('state', (md) => replaceStatInMarkdown(md, 'AC|Armor\\s*Class|Defense', String(nextAc)));
         renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
         if (announce) appendSystemMessage(`Physical Shield ${next ? 'equipped (+2 AC)' : 'stowed (-2 AC)'} — Base AC is now ${nextAc}.`, 'success');
       }
@@ -1499,7 +1499,8 @@
       let charChanged = false; const notes = [];
       if (typeof delta.hpChange === 'number' && delta.hpChange !== 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
         const oldHp = state.parsedChar.hp, nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, oldHp + Math.round(delta.hpChange)));
-        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; charChanged = true; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`); notes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
+        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; charChanged = true; mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`)); notes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
+      }
       }
       if (/\bpotion\b/i.test(actionText) && (Number(delta.hpChange) || 0) > 0 && adjustInventoryItemCount('Potion of Healing', -1)) { charChanged = true; notes.push('Consumed 1 Potion of Healing'); }
       if (typeof delta.tempHp === 'number' && delta.tempHp > 0) notes.push(`Gained ${Math.round(delta.tempHp)} Temp HP`);
@@ -1568,7 +1569,7 @@
         else if (state.vexAdvantage) { rollMode = 'advantage'; modeReason = 'Vex'; }
         else if (targetHasAdvantageCondition()) { rollMode = 'advantage'; modeReason = /faerie/i.test(getPrimaryEnemyObj()?.status || '') ? 'Faerie Fire' : 'Condition'; }
       }
-      const toolInfo = (!isDmg && !isAtk) ? detectToolsAndSynergy(state.files.character.content || '', labelCue, q.actionText) : { toolName: '', synergyAdv: false, reason: '' };
+      const toolInfo = (!isDmg && !isAtk) ? detectToolsAndSynergy(getCombinedCharacterMarkdown(), labelCue, q.actionText) : { toolName: '', synergyAdv: false, reason: '' };
       if (rollMode === 'normal' && toolInfo.synergyAdv) { rollMode = 'advantage'; modeReason = toolInfo.reason; }
       const subtitleText = isAtk ? `Attack Roll${dcNum > 0 ? ` · Target AC ${dcNum}` : ''}` : isInit ? 'Combat Initiative' : isDmg ? (/\bburning\s*hands\b/i.test(`${req.label} ${q.actionText}`) ? `Target DEX Save vs DC ${getSpellSaveDC()} · Damage Roll` : 'Damage Roll') : (dcNum > 0 ? `DC ${dcNum} · ${String(req.purpose || 'check').toUpperCase()}` : `${req.skillOrStat || 'Skill'} Check`);
       syncTurnPhaseUI();
@@ -2498,7 +2499,7 @@ const saves = ABILITY_SAVES.map((ab) => {
 
     function renderXpTrackerUI() {
       const statusEl = document.getElementById('char-xp-status'), barEl = document.getElementById('char-xp-bar'), nextEl = document.getElementById('char-xp-next'); if (!statusEl || !barEl || !nextEl) return;
-      const parsedXp = parseXpFromMarkdown(state.files?.character?.content || ''), xp = typeof parsedXp === 'number' ? parsedXp : Math.max(0, Number(state.parsedChar?.xp) || 0);
+      const parsedXp = parseXpFromMarkdown(getCombinedCharacterMarkdown()), xp = typeof parsedXp === 'number' ? parsedXp : Math.max(0, Number(state.parsedChar?.xp) || 0);
       if (state.parsedChar) state.parsedChar.xp = xp;
       const declaredLvl = getCharacterLevel(), declaredFloor = DND_5E_XP_THRESHOLDS[declaredLvl - 1] || 0, nextTarget = declaredLvl < 20 ? DND_5E_XP_THRESHOLDS[declaredLvl] : declaredFloor;
       statusEl.textContent = `${xp} XP · Lvl ${declaredLvl}`;
@@ -2639,7 +2640,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       const invBodyEl = document.getElementById('inventory-body'), invColBtn = document.getElementById('btn-toggle-inventory-collapse');
       if (invBodyEl) invBodyEl.classList.toggle('hidden', Boolean(state.inventoryCollapsed));
       if (invColBtn) invColBtn.textContent = state.inventoryCollapsed ? 'Open' : 'Hide';
-      state.preparedMoves = parsePreparedMoves(state.files.character.content || '', parsed);
+      state.preparedMoves = parsePreparedMoves(getCombinedCharacterMarkdown(), parsed);
       renderCharacterPreparedMovesUI();
       document.getElementById('char-name').textContent = parsed.name; document.getElementById('char-class').textContent = parsed.subtitle;
       const input = document.getElementById('action-input'); if (input && !state.oocMode) input.placeholder = parsed.name && parsed.name !== 'Active Character' ? `What does ${parsed.name.split(/\s+/)[0]} do next?` : 'What do you do next?';
@@ -3291,7 +3292,7 @@ const saves = ABILITY_SAVES.map((ab) => {
         if (healAmt > 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
           const oldHp = state.parsedChar.hp; state.parsedChar.hp = Math.min(state.parsedChar.maxHp, oldHp + healAmt);
           const actualHeal = state.parsedChar.hp - oldHp; enginePlayerHpDelta += actualHeal;
-          if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${state.parsedChar.hp} / ${state.parsedChar.maxHp}`);
+          mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${state.parsedChar.hp} / ${state.parsedChar.maxHp}`));
           const healMsg = `${playerName} healed +${actualHeal} HP (${oldHp} -> ${state.parsedChar.hp})`; engineRollLines.push(healMsg); engineLog.push(`${healMsg}.`);
         }
         if (/\bpotion\b/i.test(combinedAct) && adjustInventoryItemCount('Potion of Healing', -1)) { potionAutoDeducted = true; engineRollLines.push(`${playerName} consumed 1 Potion of Healing`); engineLog.push(`${playerName} consumed 1 Potion of Healing.`); }
@@ -3438,7 +3439,7 @@ const saves = ABILITY_SAVES.map((ab) => {
         const outcome = resolveIncomingAttack(atk.total, atk.isCrit, atk.isFumble, enemy.dmg_dice || '1d6+2'), acLabel = econ.tempAcBonus > 0 ? `${outcome.effectiveAc} (${econ.tempAcSource || 'Shield'})` : `${outcome.effectiveAc}`;
         if (outcome.hit) {
           const oldHp = state.parsedChar.hp;
-          if (oldHp !== null) { state.parsedChar.hp = Math.max(0, oldHp - outcome.damageDealt); enginePlayerHpDelta -= (oldHp - state.parsedChar.hp); if (state.files.character.content && state.parsedChar.maxHp !== null) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${state.parsedChar.hp} / ${state.parsedChar.maxHp}`); }
+          if (oldHp !== null) { state.parsedChar.hp = Math.max(0, oldHp - outcome.damageDealt); enginePlayerHpDelta -= (oldHp - state.parsedChar.hp); if (state.parsedChar.maxHp !== null) mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${state.parsedChar.hp} / ${state.parsedChar.maxHp}`)); }
           const line = `[R${combat.round}] ${enemy.name} Attack${disadvNote}: d20 (${atk.rolls.join(',')}) + ${atkMod} = ${atk.total} vs AC ${acLabel} — Hit!${outcome.critNote} Damage: ${outcome.damageDealt} (${outcome.dmgRoll.expr})${oldHp !== null ? ` | ${playerName} HP: ${oldHp} -> ${state.parsedChar.hp}` : ''}`;
           engineRollLines.push(line); engineLog.push(line);
         } else {
@@ -4462,7 +4463,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
     function getNextUnrolledRider() { return (state.activeRiders || []).find((rd) => { syncRiderTotal(rd); return rd.armed && !(rd.flat > 0) && rd.total === null; }) || null; }
 
     function initRidersForRoll(purpose = 'other', actionText = '') {
-      const md = state.files.character.content || '', list = [], activeTxt = `${state.concentrationSpell || ''} ${(state.activeConditions || []).join(' ')} ${actionText}`;
+      const md = getCombinedCharacterMarkdown(), list = [], activeTxt = `${state.concentrationSpell || ''} ${(state.activeConditions || []).join(' ')} ${actionText}`;
       if (/\bhealing\b|\bpotion\b|\bsecond\s*wind\b/i.test(`${state.skillLabel} ${actionText}`)) { state.activeRiders = []; return; }
       const econ = ensureCombatEconomy();
       if (purpose === 'damage') {
