@@ -712,20 +712,21 @@
     function escapeHtml(s) { return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
     function escapeRegex(s) { return String(s ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
     function titleCaseName(raw) { return String(raw || '').replace(/[_-]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/\b\w/g, (c) => c.toUpperCase()); }
-    function isCharDocPath(p) { const f = String(p || '').split('/').pop(); return Boolean(f && !/_(?:hist|history|base)\b|^readme\b/i.test(f) && (/\.md$/i.test(f) || !/\.[a-z0-9]{1,8}$/i.test(f))); }
-    function getCharStem(p) { return String(p || '').split('/').pop().replace(/(?:_chr)?(?:\.md)?$/i, '').toLowerCase(); }
-    function formatCharSwitcherLabel(path) { const parts = String(path || '').split('/'), file = parts.pop() || ''; return file.replace(/(?:_chr)?(?:\.md)?$/i, '').replace(/[_-]+/g, ' ').trim() || titleCaseName(parts.pop() || 'Character'); }
-    function inferCampaignDirFromPaths(obj) { if (obj && typeof obj.campaignDir === 'string') return obj.campaignDir.replace(/^\/+|\/+$/g, ''); const probe = String(obj?.campaignPath || obj?.rulesPath || obj?.storyPath || obj?.sessionLogPath || '').trim(), idx = probe.lastIndexOf('/'); return idx >= 0 ? probe.slice(0, idx) : ''; }
+    function isCharDocPath(p) { const f = String(p || '').split('/').pop(); return Boolean(f && !/^\./.test(f) && !/_(?:hist|history|base)\b|^(?:readme|history|state|inventory|notes)\.md$/i.test(f) && (/\.md$/i.test(f) || !/\.[a-z0-9]{1,8}$/i.test(f))); }
+    function getCharStem(p) { const parts = String(p || '').split('/'), file = parts.pop() || ''; if (/^(?:sheet|state|inventory|history|character)\.md$/i.test(file) && parts.length > 0) return parts[parts.length - 1].toLowerCase(); return file.replace(/(?:_chr)?(?:\.md)?$/i, '').toLowerCase(); }
+    function formatCharSwitcherLabel(path) { const parts = String(path || '').split('/'), file = parts.pop() || ''; if (/^(?:sheet|state|inventory|history|character)\.md$/i.test(file) && parts.length > 0) return titleCaseName(parts[parts.length - 1]); return file.replace(/(?:_chr)?(?:\.md)?$/i, '').replace(/[_-]+/g, ' ').trim() || titleCaseName(parts.pop() || 'Character'); }
+    function stripCampaignSubdir(dir) { return String(dir || '').replace(/^\/+|\/+$/g, '').replace(/(?:^|\/)(?:engine|ledger|chronicle)$/i, ''); }
+    function inferCampaignDirFromPaths(obj) { if (obj && typeof obj.campaignDir === 'string') return stripCampaignSubdir(obj.campaignDir); const probe = String(obj?.campaignPath || obj?.rulesPath || obj?.storyPath || obj?.sessionLogPath || '').trim(), idx = probe.lastIndexOf('/'); return idx >= 0 ? stripCampaignSubdir(probe.slice(0, idx)) : ''; }
 
     function findCharactersInTree(tree, prefix = '') {
       const blobs = (Array.isArray(tree) ? tree : []).filter((i) => i.type === 'blob');
       const flatRx = new RegExp(`^${escapeRegex(prefix)}characters?\\/([^/]+)$`, 'i'), subRx = new RegExp(`^${escapeRegex(prefix)}characters?\\/([^/]+)\\/([^/]+)$`, 'i');
       const flatChars = blobs.filter((b) => flatRx.test(b.path) && isCharDocPath(b.path)).map((b) => b.path), bySubfolder = new Map();
-      blobs.forEach((b) => { const m = b.path.match(subRx); if (!m || /^iterations?$/i.test(m[1]) || !isCharDocPath(b.path)) return; const k = m[1].toLowerCase(); if (!bySubfolder.has(k)) bySubfolder.set(k, []); bySubfolder.get(k).push(b.path); });
-      const subChars = []; bySubfolder.forEach((files) => subChars.push(files.find((f) => /_chr(?:\.md)?$/i.test(f)) || files[0]));
+      blobs.forEach((b) => { const m = b.path.match(subRx); if (!m || /^(?:iterations?|companions?)$/i.test(m[1]) || !isCharDocPath(b.path)) return; const k = m[1].toLowerCase(); if (!bySubfolder.has(k)) bySubfolder.set(k, []); bySubfolder.get(k).push(b.path); });
+      const subChars = []; bySubfolder.forEach((files) => subChars.push(files.find((f) => /_chr(?:\.md)?$/i.test(f)) || files.find((f) => /(?:^|\/)sheet\.md$/i.test(f)) || files[0]));
       const combined = [...subChars, ...flatChars];
       if (combined.length > 0) return combined.sort((a, b) => formatCharSwitcherLabel(a).localeCompare(formatCharSwitcherLabel(b)));
-      return blobs.filter((b) => /\.md$/i.test(b.path) && (prefix ? b.path.startsWith(prefix) && !b.path.slice(prefix.length).includes('/') : !b.path.includes('/')) && !/^(?:campaign_state|dm_instructions|story_engine|session_log|notes|readme)\.md$/i.test(b.path.split('/').pop())).map((b) => b.path);
+      return blobs.filter((b) => /\.md$/i.test(b.path) && (prefix ? b.path.startsWith(prefix) && !b.path.slice(prefix.length).includes('/') : !b.path.includes('/')) && !/^(?:campaign_state|dm_instructions|story_engine|session_log|notes|readme|clocks|npcs|threads|trilogy_brief|recaps)\.md$/i.test(b.path.split('/').pop())).map((b) => b.path);
     }
 
     function formatProseHtml(rawText) {
@@ -853,9 +854,30 @@
       parsedChar: { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], saves: [], details: [] },
       charFolderExtras: { dir: '', historyFile: null, historyContent: '', images: [] },
       discoveredCampaigns: [], repoTree: [], repoCharacters: [], repoAssets: [], repoImageFiles: [], assetCache: {}, activePortraitKey: '', activePortraitAsset: null,
-      campaignMeta: { location: '', tagline: '', sceneDesc: '', openingIntro: '' },
-      files: { rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null }, character: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null }, notes: { path: '', content: '', sha: null } }
+      pacingGear: 'NOVEL', pendingWorldPatches: [], companionFiles: [],
+      campaignMeta: { location: '', tagline: '', sceneDesc: '', openingIntro: '', timeWeather: '' },
+      files: {
+        rules: { path: '', content: '', sha: null }, campaign: { path: '', content: '', sha: null }, story: { path: '', content: '', sha: null },
+        character: { path: '', content: '', sha: null }, charState: { path: '', content: '', sha: null, _dirty: false }, charInventory: { path: '', content: '', sha: null, _dirty: false },
+        clocks: { path: '', content: '', sha: null }, npcs: { path: '', content: '', sha: null }, threads: { path: '', content: '', sha: null }, trilogyBrief: { path: '', content: '', sha: null },
+        recaps: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null }, notes: { path: '', content: '', sha: null },
+        assetIndex: { path: '', content: '', sha: null, data: null }
+      }
     };
+
+    function getCombinedCharacterMarkdown() {
+      return [state.files?.character?.content, state.files?.charState?.content, state.files?.charInventory?.content].filter(Boolean).join('\n\n');
+    }
+
+    function mutateCharFile(kind, mutatorFn) {
+      const target = kind === 'inventory' && state.files.charInventory?.path
+        ? state.files.charInventory
+        : (kind === 'state' && state.files.charState?.path ? state.files.charState : state.files.character);
+      if (!target || typeof mutatorFn !== 'function') return false;
+      const before = target.content || '', after = mutatorFn(before);
+      if (typeof after === 'string' && after !== before) { target.content = after; target._dirty = true; return true; }
+      return false;
+    }
 
     /* ================= DRAWERS & DESKTOP RIGHT-COLUMN TABS ================= */
     function syncDesktopRightTabsUI() {
@@ -1329,7 +1351,7 @@
     }
 
     function getCharacterLevel() {
-      const sub = String(state.parsedChar?.subtitle || ''), md = String(state.files?.character?.content || '');
+      const sub = String(state.parsedChar?.subtitle || ''), md = getCombinedCharacterMarkdown();
       const explicit = sub.match(/(?:Level|Lvl)\s*:?\s*(\d+)/i) || md.match(/(?:^|\n|\|)\s*(?:[-*]\s*)?(?:\*\*|__)?(?:Total\s+)?(?:Character\s+)?(?:Level|Lvl)(?:\*\*|__)?\s*[:|]\s*(\d+)/i);
       if (explicit) return Math.max(1, Math.min(20, Number(explicit[1])));
       const classLine = extractStatValue(md, 'Class(?:\\s*&\\s*Level)?|Class\\s*/\\s*Level|Archetype') || sub;
@@ -1346,8 +1368,8 @@
       const rogueM = text.match(/\bRogue\b[^\n\d]{0,16}(\d+)/i); if (rogueM) return Math.max(1, Math.ceil(Number(rogueM[1]) / 2));
       return /\bsneak\s*attack\b/i.test(text) ? 1 : 0;
     }
-    function getSpellSaveDC(md = state.files?.character?.content || '') { const m = String(md || '').match(/(?:Spell\s*Save\s*DC|Save\s*DC)\s*[:(]?\s*(\d+)/i); if (m) return Math.max(8, Math.min(30, Number(m[1]))); const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return 8 + getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
-    function getSpellAttackMod(md = state.files?.character?.content || '') { const m = String(md || '').match(/Spell\s*Attack[^\n\d+-]{0,14}([+-]\d+)/i) || String(md || '').match(/(?:Fire\s*Bolt|Scorching\s*Ray|Toll\s*the\s*Dead|Eldritch\s*Blast)[^\n\d+-]{0,20}([+-]\d+)\s*(?:to\s*hit|atk|attack)?/i); if (m) return Number(m[1]) || 0; const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
+    function getSpellSaveDC(md = getCombinedCharacterMarkdown()) { const m = String(md || '').match(/(?:Spell\s*Save\s*DC|Save\s*DC)\s*[:(]?\s*(\d+)/i); if (m) return Math.max(8, Math.min(30, Number(m[1]))); const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return 8 + getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
+    function getSpellAttackMod(md = getCombinedCharacterMarkdown()) { const m = String(md || '').match(/Spell\s*Attack[^\n\d+-]{0,14}([+-]\d+)/i) || String(md || '').match(/(?:Fire\s*Bolt|Scorching\s*Ray|Toll\s*the\s*Dead|Eldritch\s*Blast)[^\n\d+-]{0,20}([+-]\d+)\s*(?:to\s*hit|atk|attack)?/i); if (m) return Number(m[1]) || 0; const intM = String(md || '').match(/\b(?:INT|WIS|CHA)\b[^\n\d+-]{0,12}([+-]\d+)/i); return getProficiencyBonus() + (intM ? Number(intM[1]) : 3); }
 
     function getSpellSlotResource(level = 1, preferPact = false) {
       const resources = Array.isArray(state.parsedChar?.resources) ? state.parsedChar.resources : [];
@@ -1578,7 +1600,7 @@
     }
 
     async function evaluateOptionWithGemini(cfg, actionText) {
-      const activeChar = state.characterName || 'the player character', charLevel = getCharacterLevel(), initMod = getPlayerInitMod(), spellDc = getSpellSaveDC(state.files.character.content || ''), spellAtk = getSpellAttackMod(state.files.character.content || ''), cantripDice = getCantripDiceCount(charLevel);
+      const combinedChar = getCombinedCharacterMarkdown(), activeChar = state.characterName || 'the player character', charLevel = getCharacterLevel(), initMod = getPlayerInitMod(), spellDc = getSpellSaveDC(combinedChar), spellAtk = getSpellAttackMod(combinedChar), cantripDice = getCantripDiceCount(charLevel);
       const invSummary = (Array.isArray(state.parsedChar?.inventory) && state.parsedChar.inventory.length > 0) ? state.parsedChar.inventory.map((i) => `${i.name}${i.count > 1 ? ` x${i.count}` : ''}`).join(', ') : 'None';
       const resSummary = (Array.isArray(state.parsedChar?.resources) && state.parsedChar.resources.length > 0) ? state.parsedChar.resources.map((r) => `${r.name}: ${r.cur}/${r.max}`).join(', ') : 'None';
       const skillsSummary = (Array.isArray(state.parsedChar?.skills) && state.parsedChar.skills.length > 0) ? state.parsedChar.skills.map((s) => `${s.name} ${s.mod >= 0 ? `+${s.mod}` : s.mod}`).join(', ') : 'None';
@@ -1597,7 +1619,7 @@ RULES:
 - Non-Roll Actions (Shield, equip/stow shield, Hex, Hexblade's Curse, Faerie Fire, Darkness, Dodge, Disengage, Dash, Mage Armor, resting, drinking potion out of peril): \`requiresRolls: false, rolls: []\`.
 === AUTHORITATIVE GAME STATE ===\n${JSON.stringify(authStateSnapshot, null, 2)}
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
-=== CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
+=== CHARACTER SHEET ===\n${trimMarkdownNotes(combinedChar, 6)}`;
 
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
       const step2Order = [cfg.geminiModel || 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODEL_PRESETS];
@@ -1812,12 +1834,20 @@ RULES:
     function buildSessionLogMarkdown(cfg) {
       const recentEntries = state.storyEntries.filter((e) => e.type === 'player' || e.type === 'dm').slice(-MAX_REPO_LOG_ENTRIES), location = document.getElementById('scene-location').textContent.trim(), sceneDesc = state.campaignMeta?.sceneDesc || '';
       const compLines = (state.companions || []).length > 0 ? state.companions.map((c) => `${c.name} (${c.hp}/${c.maxHp} HP, ${c.status || 'Active'}, Items: ${(c.items || []).join(', ') || 'None'})`).join(' | ') : 'None';
-      const lines = [`# Session Log — ${cfg.campaignName}`, '', `- **Current Location:** ${location}`, `- **Active Character:** ${state.characterName || 'Player'}`, `- **Active Conditions:** ${(state.activeConditions || []).join(', ') || 'None'}`, `- **Companions:** ${compLines}`, `- **Last Updated:** ${new Date(state.logUpdatedAt || Date.now()).toISOString()}`, '', '## Recent Turns', ''];
+      const existingMd = String(state.files?.sessionLog?.content || '').trim();
+      const splitIdx = existingMd.search(/(?:^|\n)##\s+Recent\s+Turns\b|<!--\s*SOLO_RPG_STATE_JSON/i);
+      const customPrefix = existingMd && !/^- \*\*Current Location:\*\*/m.test(existingMd)
+        ? (splitIdx >= 0 ? existingMd.slice(0, splitIdx).trim() : existingMd)
+        : '';
+      const headerLines = customPrefix
+        ? [customPrefix, '', '---', '', `- **Current Location:** ${location}`, `- **Pacing Gear:** ${state.pacingGear || 'NOVEL'}`, `- **Active Character:** ${state.characterName || 'Player'}`, `- **Active Conditions:** ${(state.activeConditions || []).join(', ') || 'None'}`, `- **Companions:** ${compLines}`, `- **Last Updated:** ${new Date(state.logUpdatedAt || Date.now()).toISOString()}`, '', '## Recent Turns', '']
+        : [`# Session Log — ${cfg.campaignName}`, '', `- **Current Location:** ${location}`, `- **Active Character:** ${state.characterName || 'Player'}`, `- **Active Conditions:** ${(state.activeConditions || []).join(', ') || 'None'}`, `- **Companions:** ${compLines}`, `- **Last Updated:** ${new Date(state.logUpdatedAt || Date.now()).toISOString()}`, '', '## Recent Turns', ''];
+      const lines = [...headerLines];
       recentEntries.forEach((entry) => {
         if (entry.type === 'player') lines.push(`### ${entry.label || 'Player'}${entry.rollBadge ? ` [${entry.rollBadge}]` : ''}`, entry.text || '', '');
         else if (entry.type === 'dm') { lines.push(`### Dungeon Master${entry.roundNum ? ` (Round ${entry.roundNum})` : ''}`); if (entry.playerBeat) lines.push(entry.playerBeat); if (entry.narrative) lines.push(entry.narrative); lines.push(''); }
       });
-      const embedded = JSON.stringify({ updatedAt: state.logUpdatedAt || Date.now(), location, sceneDesc, lastSceneImagePath: state.lastSceneImagePath || '', combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], heroicInspiration: Boolean(state.heroicInspiration), shieldEquipped: Boolean(state.shieldEquipped), equippedWeapon: state.equippedWeapon, companions: state.companions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, entries: recentEntries, turnHistory: state.turnHistory.slice(-MAX_GEMINI_TURNS) }).replace(/-->/g, '--\\u003e');
+      const embedded = JSON.stringify({ updatedAt: state.logUpdatedAt || Date.now(), location, sceneDesc, pacingGear: state.pacingGear || 'NOVEL', lastSceneImagePath: state.lastSceneImagePath || '', combatState: state.combatState, initiativeBoard: state.initiativeBoard, concentrationSpell: state.concentrationSpell || '', activeConditions: state.activeConditions || [], heroicInspiration: Boolean(state.heroicInspiration), shieldEquipped: Boolean(state.shieldEquipped), equippedWeapon: state.equippedWeapon, companions: state.companions || [], deathSaves: state.deathSaves || { successes: 0, failures: 0 }, entries: recentEntries, turnHistory: state.turnHistory.slice(-MAX_GEMINI_TURNS) }).replace(/-->/g, '--\\u003e');
       lines.push('<!-- SOLO_RPG_STATE_JSON', embedded, '-->', ''); return lines.join('\n');
     }
 
@@ -1978,34 +2008,69 @@ RULES:
     async function ghPutFileBase64(cfg, path, rawBase64, sha, message) { const body = { message, content: String(rawBase64 || '').replace(/\s+/g, ''), branch: cfg.ghBranch || 'main' }; if (sha) body.sha = sha; const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.ghOwner)}/${encodeURIComponent(cfg.ghRepo)}/contents/${encodeRepoPath(path)}`, { method: 'PUT', headers: { 'Authorization': `Bearer ${cfg.ghToken}`, 'Accept': 'application/vnd.github+json', 'Content-Type': 'application/json' }, body: JSON.stringify(body) }); if (!res.ok) { const err = new Error(`GitHub image save failed (${res.status}) for ${path}`); err.status = res.status; throw err; } return (await res.json()).content?.sha || sha; }
     async function ghListRepoTree(owner, repo, branch, token) { const res = await fetch(`https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/git/trees/${encodeURIComponent(branch || 'main')}?recursive=1`, { headers: { 'Authorization': `Bearer ${token}`, 'Accept': 'application/vnd.github+json' } }); if (!res.ok) throw new Error(`Repo scan failed (${res.status}).`); const data = await res.json(); return Array.isArray(data.tree) ? data.tree : []; }
 
-    function discoverCampaignsInTree(tree, repoName = '') {
+     function discoverCampaignsInTree(tree, repoName = '') {
       const blobs = (Array.isArray(tree) ? tree : []).filter((i) => i.type === 'blob'), mdBlobs = blobs.filter((i) => /\.md$/i.test(i.path)), trees = (Array.isArray(tree) ? tree : []).filter((i) => i.type === 'tree');
       const markerRx = /^(?:campaign_state|dm_instructions|story_engine)\.md$/i, dirSet = new Set();
-      mdBlobs.forEach((b) => { const parts = b.path.split('/'), file = parts[parts.length - 1]; if (markerRx.test(file)) dirSet.add(parts.length > 1 ? parts.slice(0, -1).join('/') : ''); });
+      mdBlobs.forEach((b) => {
+        const parts = b.path.split('/'), file = parts[parts.length - 1];
+        if (!markerRx.test(file)) return;
+        const parentParts = parts.slice(0, -1);
+        if (parentParts.length > 0 && /^(?:engine|ledger|chronicle)$/i.test(parentParts[parentParts.length - 1])) parentParts.pop();
+        dirSet.add(parentParts.join('/'));
+      });
       return Array.from(dirSet).sort((a, b) => (a === '' ? -1 : b === '' ? 1 : a.localeCompare(b))).map((dir) => {
         const prefix = dir ? `${dir}/` : '';
         const directFiles = mdBlobs.filter((b) => (dir ? b.path.startsWith(prefix) && !b.path.slice(prefix.length).includes('/') : !b.path.includes('/'))).map((b) => b.path);
-        const pickDirect = (rxList, fb) => { for (const rx of rxList) { const hit = directFiles.find((p) => rx.test(p.split('/').pop())); if (hit) return hit; } return fb ? `${prefix}${fb}` : ''; };
+        const scopedFiles = mdBlobs.filter((b) => {
+          const rel = dir ? (b.path.startsWith(prefix) ? b.path.slice(prefix.length) : null) : b.path;
+          return rel !== null && (!rel.includes('/') || /^(?:engine|ledger|chronicle)\/[^/]+$/i.test(rel));
+        }).map((b) => b.path);
+        const pickScoped = (rxList, fb) => {
+          for (const rx of rxList) { const dHit = directFiles.find((p) => rx.test(p.split('/').pop())); if (dHit) return dHit; }
+          for (const rx of rxList) { const sHit = scopedFiles.find((p) => rx.test(p.split('/').pop())); if (sHit) return sHit; }
+          return fb ? `${prefix}${fb}` : '';
+        };
         const characters = findCharactersInTree(tree, prefix), matchedAssetTree = trees.find((t) => new RegExp(`^${escapeRegex(prefix)}(assets?|images?|art|portraits?|media)$`, 'i').test(t.path));
-        return { dir, displayName: dir ? titleCaseName(dir.split('/').pop()) : (repoName ? `${titleCaseName(repoName)} (Root)` : 'Main Campaign (Root)'), characters, paths: { rulesPath: pickDirect([/^dm_instructions\.md$/i, /rules/i, /instruction/i], 'DM_INSTRUCTIONS.md'), campaignPath: pickDirect([/^campaign_state\.md$/i, /campaign/i, /world/i], 'CAMPAIGN_STATE.md'), storyPath: pickDirect([/^story_engine\.md$/i, /story/i, /arc/i], 'STORY_ENGINE.md'), sessionLogPath: pickDirect([/^session_log\.md$/i, /session/i, /log/i], 'SESSION_LOG.md'), charPath: characters[0] || '', assetsDir: matchedAssetTree ? matchedAssetTree.path : `${prefix}Assets` } };
+        return { dir, displayName: dir ? titleCaseName(dir.split('/').pop()) : (repoName ? `${titleCaseName(repoName)} (Root)` : 'Main Campaign (Root)'), characters, paths: { rulesPath: pickScoped([/^dm_instructions\.md$/i, /rules/i, /instruction/i], 'DM_INSTRUCTIONS.md'), campaignPath: pickScoped([/^campaign_state\.md$/i, /campaign/i, /world/i], 'CAMPAIGN_STATE.md'), storyPath: pickScoped([/^story_engine\.md$/i, /story/i, /arc/i], 'STORY_ENGINE.md'), sessionLogPath: pickScoped([/^session_log\.md$/i, /session/i, /log/i], 'SESSION_LOG.md'), charPath: characters[0] || '', assetsDir: matchedAssetTree ? matchedAssetTree.path : `${prefix}Assets` } };
       });
     }
 
     function syncDiscoveredCampaignsToStore(tree, conn) {
       const discovered = discoverCampaignsInTree(tree, conn.ghRepo); state.discoveredCampaigns = discovered; if (discovered.length === 0) return discovered;
       const store = loadStore(); store.ghOwner = conn.ghOwner; store.ghRepo = conn.ghRepo; store.ghBranch = conn.ghBranch || 'main'; store.ghToken = conn.ghToken;
+      const blobSet = new Set((Array.isArray(tree) ? tree : []).filter((i) => i.type === 'blob').map((i) => i.path));
       const sameRepo = (p) => (!p.ghOwner || p.ghOwner === conn.ghOwner) && (!p.ghRepo || p.ghRepo === conn.ghRepo);
+      const staleSubRx = /(?:^|\/)(?:engine|ledger|chronicle)$/i;
+      const staleRemovedIds = new Set();
+      store.profiles = store.profiles.filter((p) => {
+        if (!sameRepo(p)) return true;
+        const rawDir = String(p.campaignDir || '').replace(/^\/+|\/+$/g, '');
+        if (staleSubRx.test(rawDir) || /^(?:engine|ledger|chronicle)$/i.test(String(p.name || '').trim())) {
+          staleRemovedIds.add(p.id);
+          return false;
+        }
+        return true;
+      });
       discovered.forEach((dc, idx) => {
         let match = store.profiles.find((p) => sameRepo(p) && inferCampaignDirFromPaths(p).toLowerCase() === dc.dir.toLowerCase());
         if (!match && idx === 0 && store.profiles.length === 1 && store.profiles[0].id === 'default' && !store.profiles[0].ghRepo) { match = store.profiles[0]; match.name = dc.displayName; }
         if (match) {
           match.ghOwner = conn.ghOwner; match.ghRepo = conn.ghRepo; match.ghBranch = conn.ghBranch || 'main'; match.ghToken = conn.ghToken; match.campaignDir = dc.dir;
-          if (!match.rulesPath) match.rulesPath = dc.paths.rulesPath; if (!match.campaignPath) match.campaignPath = dc.paths.campaignPath;
-          if (!match.storyPath) match.storyPath = dc.paths.storyPath; if (!match.sessionLogPath) match.sessionLogPath = dc.paths.sessionLogPath; if (!match.assetsDir) match.assetsDir = dc.paths.assetsDir;
+          if (!match.rulesPath || !blobSet.has(match.rulesPath)) match.rulesPath = dc.paths.rulesPath;
+          if (!match.campaignPath || !blobSet.has(match.campaignPath)) match.campaignPath = dc.paths.campaignPath;
+          if (!match.storyPath || !blobSet.has(match.storyPath)) match.storyPath = dc.paths.storyPath;
+          if (!match.sessionLogPath || !blobSet.has(match.sessionLogPath)) match.sessionLogPath = dc.paths.sessionLogPath;
+          if (!match.assetsDir) match.assetsDir = dc.paths.assetsDir;
           const curStem = getCharStem(match.charPath), stemHit = curStem ? dc.characters.find((c) => getCharStem(c) === curStem) : null;
           if (stemHit) match.charPath = stemHit; else if (!match.charPath || (dc.characters.length > 0 && !dc.characters.includes(match.charPath))) match.charPath = dc.paths.charPath;
-        } else store.profiles.push(makeDefaultProfile({ name: dc.displayName, ghOwner: conn.ghOwner, ghRepo: conn.ghRepo, ghBranch: conn.ghBranch || 'main', ghToken: conn.ghToken, campaignDir: dc.dir, ...dc.paths }));
+        } else {
+          const created = makeDefaultProfile({ name: dc.displayName, ghOwner: conn.ghOwner, ghRepo: conn.ghRepo, ghBranch: conn.ghBranch || 'main', ghToken: conn.ghToken, campaignDir: dc.dir, ...dc.paths });
+          store.profiles.push(created);
+          match = created;
+        }
+        if (staleRemovedIds.has(store.activeProfileId) && dc.dir) store.activeProfileId = match.id;
       });
+      if (!store.profiles.some((p) => p.id === store.activeProfileId) && store.profiles[0]) store.activeProfileId = store.profiles[0].id;
       saveStore(store); updateBadge(); return discovered;
     }
 
@@ -2072,8 +2137,9 @@ RULES:
         const line = rawLine.replace(/^\s*[-*•]\s*/, '').replace(/[*_`]/g, '').trim();
         if (!line || /\d+\s*\/\s*\d+/.test(line) || /:\s*$/.test(line) || /^pouch\s+with\b/i.test(line)) return;
         const cleanedLine = line.replace(/\*\([^)]*\)\*/g, '').replace(/\s*\(Goal:[^)]*\)/gi, '').trim();
-        const ammoM = cleanedLine.match(/^(.+?)\s*\+\s*(Bolts|Arrows)\s*\(\s*(\d+)\s*\)$/i);
-        if (ammoM) { addItem(ammoM[1].trim(), 1); addItem(ammoM[2].trim(), Number(ammoM[3])); return; }
+         if (/:\s*(?:none(?:\s+yet)?|unclaimed\s*\/\s*dormant|empty)$/i.test(cleanedLine)) return;
+        const ammoM = cleanedLine.match(/^(.+?)(?:\s*\(\s*(\d+)\s*\))?\s*\+\s*((?:Crossbow\s+)?(?:Bolts|Arrows))\s*\(\s*(\d+)\s*\)$/i);
+        if (ammoM) { addItem(ammoM[1].trim(), ammoM[2] ? Number(ammoM[2]) : 1); addItem(ammoM[3].trim(), Number(ammoM[4])); return; }
         const endColonM = cleanedLine.match(/^(.+?)\s*:\s*x?\s*(\d+)\s*$/i);
         if (endColonM) { addItem(endColonM[1].replace(/\([^)]*\)$/, '').trim(), endColonM[2]); return; }
         const parenCntM = cleanedLine.match(/^([A-Za-z0-9][A-Za-z0-9\s'+-]{1,46}?)\s*\(\s*x?\s*(\d+)\s*\)$/i);
@@ -2094,7 +2160,7 @@ RULES:
     function upsertInventoryItemInMarkdown(md, itemName, nextCount) {
       if (!md || !itemName) return md; const escaped = escapeRegex(itemName.trim());
       const colonRx = new RegExp(`((?:^|\\n)\\s*(?:[-*]\\s*)?(?:\\*\\*|__)?${escaped}(?:\\*\\*|__)?\\s*:\\s*)(\\d+)`, 'im'); if (colonRx.test(md)) return md.replace(colonRx, `$1${nextCount}`);
-      const parenRx = new RegExp(`(${escaped}\\s*\\(\\s*x?)(\\d+)(\\s*\\))`, 'i'); if (parenRx.test(md)) return md.replace(parenRx, `$1${nextCount}$3`);
+      const parenRx = new RegExp(`(${escaped}[*_\\s]*\\(\\s*x?)(\\d+)(\\s*\\))`, 'i'); if (parenRx.test(md)) return md.replace(parenRx, `$1${nextCount}$3`);
       const xRx = new RegExp(`(${escaped}\\s+x)(\\d+)`, 'i'); if (xRx.test(md)) return md.replace(xRx, `$1${nextCount}`);
       const plainRx = new RegExp(`((?:^|\\n)\\s*[-*]\\s*(?:\\*\\*|__)?)${escaped}((?:\\*\\*|__)?\\s*$)`, 'im'); if (plainRx.test(md)) return nextCount <= 0 ? md.replace(plainRx, '') : md.replace(plainRx, `$1${itemName}: ${nextCount}$2`);
       if (nextCount <= 0) return md;
@@ -2104,7 +2170,16 @@ RULES:
 
     function get5eLevelFromXp(xpVal) { const xp = Math.max(0, Number(xpVal) || 0); let lvl = 1; for (let i = 1; i < DND_5E_XP_THRESHOLDS.length; i++) { if (xp >= DND_5E_XP_THRESHOLDS[i]) lvl = i + 1; else break; } const curFloor = DND_5E_XP_THRESHOLDS[lvl - 1] || 0, nextFloor = lvl < 20 ? DND_5E_XP_THRESHOLDS[lvl] : curFloor; return { level: lvl, xp, curFloor, nextFloor, pct: lvl >= 20 ? 100 : Math.max(0, Math.min(100, Math.round(((xp - curFloor) / Math.max(1, nextFloor - curFloor)) * 100))) }; }
     function parseXpFromMarkdown(md) { if (!md) return null; const raw = extractStatValue(md, 'XP|Experience\\s*Points?|Experience'), m = raw ? raw.match(/(-?\d+(?:,\d{3})*)/) : null; return m ? Math.max(0, Number(m[1].replace(/,/g, '')) || 0) : null; }
-    function upsertXpInMarkdown(md, nextXp) { if (!md) return md; if (/(?:^|\n|\|)\s*(?:[-*]\s*)?(?:\*\*|__)?(?:XP|Experience\\s*Points?|Experience)(?:\*\*|__)?\s*[:|]/i.test(md)) { const u = replaceStatInMarkdown(md, 'XP|Experience\\s*Points?|Experience', `${nextXp} XP`); if (u !== md) return u; } return `${md.trim()}\n- XP: ${nextXp} XP\n`; }
+    function upsertXpInMarkdown(md, nextXp) {
+      if (!md) return md;
+      if (/(?:^|\n|\|)\s*(?:[-*]\s*)?(?:\*\*|__)?(?:XP|Experience\s*Points?|Experience)(?:\*\*|__)?\s*[:|]/i.test(md)) {
+        const existing = extractStatValue(md, 'XP|Experience\\s*Points?|Experience') || '';
+        const slashM = existing.match(/\d+\s*\/\s*(\d+)/);
+        const u = replaceStatInMarkdown(md, 'XP|Experience\\s*Points?|Experience', slashM ? `${nextXp} / ${slashM[1]}` : `${nextXp} XP`);
+        if (u !== md) return u;
+      }
+      return `${md.trim()}\n- XP: ${nextXp} XP\n`;
+    }
 
     function parseWeaponsFromMarkdown(md) {
       if (!md) return [];
@@ -2363,7 +2438,7 @@ RULES:
 
     function parseCharacterMarkdown(md) {
       if (!md || !md.trim()) return { name: 'Active Character', subtitle: 'Load repo to sync character', hp: null, maxHp: null, ac: null, gold: 0, xp: 0, currencyUnit: 'gp', resources: [], inventory: [], skills: [...DEFAULT_SKILLS], saves: [], details: [] };
-      const rawName = extractStatValue(md, 'Character\\s*Name|Character|Name') || (md.match(/^#\s+(.+)/m)?.[1] || '').replace(/[*_`]/g, '').trim() || 'Adventurer';
+      const rawName = extractStatValue(md, 'True\\s*Name|Character\\s*Name|Character|Name') || (md.match(/^#\s+(.+)/m)?.[1] || '').replace(/[*_`]/g, '').replace(/\s*[—–-]\s*(?:Character\s*Sheet|Live\s*State|Inventory|History.*).*$/i, '').trim() || 'Adventurer';
       const classVal = extractStatValue(md, 'Class(?:\\s*&\\s*Level)?|Archetype|Class\\s*/\\s*Level|Role|Profession'), levelVal = extractStatValue(md, 'Level|Lvl'), raceVal = extractStatValue(md, 'Race|Species|Ancestry|Lineage');
       const subtitleParts = []; if (raceVal) subtitleParts.push(raceVal); if (classVal) subtitleParts.push(classVal);
       if (levelVal && (!classVal || !/\blevel\b|\blvl\b/i.test(classVal))) subtitleParts.push(/\d+/.test(levelVal) && !/level/i.test(levelVal) ? `Level ${levelVal}` : levelVal);
@@ -2379,8 +2454,14 @@ RULES:
       const foundSkills = [], seenSkills = new Set();
       const addSkill = (name, mod) => { const cleanName = name.replace(/[*_`]/g, '').trim(), key = cleanName.toLowerCase(); if (cleanName && !seenSkills.has(key) && !Number.isNaN(mod)) { seenSkills.add(key); foundSkills.push({ name: cleanName, mod }); } };
       const skillsSection = md.match(/#{2,3}\s*(?:Quick\s*)?(?:Skills|Proficiencies|Checks|Attributes)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
-      if (skillsSection) skillsSection[1].split('\n').forEach((line) => { const cleaned = line.replace(/[*_`]/g, '').trim(); const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)(?:\s*\([^)]*\))?\s*[:(]\s*([+-]?\d+)\s*\)?/); if (m1 && !/^skill|attribute|stat$/i.test(m1[1].trim())) { addSkill(m1[1], Number(m1[2])); return; } const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2])); });
-      STANDARD_SKILLS.forEach((sk) => { const m = md.match(new RegExp(`\\b(${sk})\\b[^\\n\\d+-]{0,12}([+-]\\d+)`, 'i')); if (m) addSkill(sk, Number(m[2])); });
+       if (skillsSection) skillsSection[1].split('\n').forEach((line) => {
+        line.replace(/[*_`]/g, '').split('|').forEach((seg) => {
+          const cleaned = seg.trim(); if (!cleaned) return;
+          const m1 = cleaned.match(/^(?:[-*]\s*)?([A-Za-z][A-Za-z\s]{1,22}?)(?:\s*\([^)]*\))?\s*[:(]\s*([+-]?\d+)\s*\)?/);
+          if (m1 && !/^skill|attribute|stat$/i.test(m1[1].trim())) { addSkill(m1[1], Number(m1[2])); return; }
+          const inlineRx = /([A-Za-z][A-Za-z\s]{1,20}?)\s+([+-]\d+)\b/g; let im; while ((im = inlineRx.exec(cleaned)) !== null) addSkill(im[1], Number(im[2]));
+        });
+      });;
       const skills = foundSkills.length > 0 ? foundSkills.slice(0, 18) : [...DEFAULT_SKILLS];
       const FULL_SAVES = {
   STR: 'Strength', DEX: 'Dexterity', CON: 'Constitution',
@@ -2438,7 +2519,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (!charPath || !Array.isArray(tree) || tree.length === 0) { renderCharacterExtrasUI(); return; }
       const parts = charPath.split('/'), parentDir = parts.slice(0, -1).join('/'), isSubfolder = parts.length >= 2 && !/^characters?$/i.test(parts[parts.length - 2]), blobs = tree.filter((i) => i.type === 'blob');
       let folderImages = [], histFile = null;
-      if (isSubfolder && parentDir) { state.charFolderExtras.dir = parentDir; folderImages = blobs.filter((b) => b.path.startsWith(`${parentDir}/`) && /\.(png|jpe?g|webp|gif|svg)$/i.test(b.path)); histFile = blobs.find((b) => b.path.startsWith(`${parentDir}/`) && /_(?:hist|history)\.md$/i.test(b.path)) || null; }
+      if (isSubfolder && parentDir) { state.charFolderExtras.dir = parentDir; folderImages = blobs.filter((b) => b.path.startsWith(`${parentDir}/`) && /\.(png|jpe?g|webp|gif|svg)$/i.test(b.path)); histFile = blobs.find((b) => b.path.startsWith(`${parentDir}/`) && /^(?:.*_)?hist(?:ory)?\.md$/i.test(b.path.split('/').pop())) || null; }
       else { const stem = getCharStem(charPath); folderImages = blobs.filter((b) => b.path.startsWith(`${parentDir}/`) && /\.(png|jpe?g|webp|gif|svg)$/i.test(b.path) && getCharStem(b.path).includes(stem)); histFile = blobs.find((b) => b.path.startsWith(`${parentDir}/`) && /_(?:hist|history)\.md$/i.test(b.path) && getCharStem(b.path).includes(stem)) || null; }
       state.charFolderExtras.images = folderImages; state.charFolderExtras.historyFile = histFile;
       if (histFile && cfg.ghToken) { try { state.charFolderExtras.historyContent = (await ghGetFile(cfg, histFile.path)).content || ''; } catch (_) {} }
@@ -2492,6 +2573,12 @@ const saves = ABILITY_SAVES.map((ab) => {
       const searchPool = allTreeImgs.length > 0 ? [...imgs, ...allTreeImgs] : imgs;
       if (!match && rawHint && searchPool.length > 0) { const cleanHint = rawHint.replace(/^\.?\//, '').toLowerCase(), hintBase = cleanHint.split('/').pop(); match = searchPool.find((f) => f.path.toLowerCase() === cleanHint) || searchPool.find((f) => f.path.toLowerCase().endsWith('/' + cleanHint)) || searchPool.find((f) => f.path.split('/').pop().toLowerCase() === hintBase); }
       if (!match && folderImgs.length > 0) match = folderImgs.find((f) => /_chr\.[^.]+$/i.test(f.path)) || folderImgs[0];
+      const manifestAssets = Array.isArray(state.files?.assetIndex?.data?.assets) ? state.files.assetIndex.data.assets : [];
+      if (!match && manifestAssets.length > 0 && searchPool.length > 0) {
+        const stem = getCharStem(charPath), firstN = String(parsed?.name || '').split(/\s+/)[0].replace(/[^a-z0-9]/gi, '').toLowerCase();
+        const entry = manifestAssets.find((a) => /portrait/i.test(a.kind || '') && Array.isArray(a.tags) && a.tags.some((t) => { const lt = String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); return lt && (lt === stem || (firstN && lt === firstN)); }));
+        if (entry?.path) match = searchPool.find((f) => f.path.toLowerCase() === entry.path.toLowerCase()) || null;
+      }
       if (!match && charPath && imgs.length > 0) { const norm = (s) => String(s || '').toLowerCase().replace(/[\s_-]+/g, ''), fileStem = norm(getCharStem(charPath)), nameStem = norm(parsed?.name || ''); match = imgs.find((f) => { const imgStem = norm(f.path.split('/').pop().replace(/\.[^.]+$/, '')); return imgStem === fileStem || (nameStem && imgStem === nameStem); }); }
       if (!match) { hidePortrait(); return; }
       try { let b64 = state.assetCache[match.sha]; if (!b64) { b64 = await ghGetBlobBase64(cfg, match.sha); state.assetCache[match.sha] = b64; } state.activePortraitAsset = match; img.src = `data:${getMimeTypeFromPath(match.path)};base64,${b64}`; btn.classList.remove('hidden'); } catch (_) { hidePortrait(); }
@@ -2601,23 +2688,34 @@ const saves = ABILITY_SAVES.map((ab) => {
 
     function scheduleCharacterStatCommit() {
       if (state.charSyncTimer) clearTimeout(state.charSyncTimer);
-      const cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo || !state.files.character.path || !state.files.character.content) return;
+      const cfg = getConfig(); if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo || !state.files.character.path) return;
       state.charSyncTimer = setTimeout(async () => {
-        state.charSyncTimer = null; const latestCfg = getConfig(), fileObj = state.files.character; if (!fileObj.path || !fileObj.content) return;
-        const sHp = state.parsedChar.hp, sMaxHp = state.parsedChar.maxHp, sAc = state.parsedChar.ac, sGold = state.parsedChar.gold, sXp = Number(state.parsedChar.xp) || 0, sUnit = state.parsedChar.currencyUnit || 'gp', sRes = (state.parsedChar.resources || []).map((r) => ({ ...r })), sInv = (state.parsedChar.inventory || []).map((i) => ({ ...i })), sMoves = hasPreparedMovesSection(fileObj.content) ? [...(state.preparedMoves || [])] : null;
-        try { fileObj.sha = await ghPutFile(latestCfg, fileObj.path, fileObj.content, fileObj.sha, `Adjust character stats in ${fileObj.path}`); }
-        catch (err) {
-          if (err.status === 409) {
-            try {
-              const latest = await ghGetFile(latestCfg, fileObj.path); let merged = latest.content;
-              if (sHp !== null && sMaxHp !== null) merged = replaceStatInMarkdown(merged, '(?:Current\\s+)?HP|Hit\\s*Points', `${sHp} / ${sMaxHp}`);
-              if (sAc !== null) merged = replaceStatInMarkdown(merged, 'AC|Armor\\s*Class|Defense', String(sAc));
-              merged = replaceStatInMarkdown(merged, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${sGold} ${sUnit}`); merged = upsertXpInMarkdown(merged, sXp);
-              sRes.forEach((r) => { merged = replaceResourceInMarkdown(merged, r.name, r.cur, r.max); }); sInv.forEach((it) => { merged = upsertInventoryItemInMarkdown(merged, it.name, it.count); });
-              if (sMoves) merged = materializePreparedMovesIntoMarkdown(merged, sMoves);
-              fileObj.content = merged; fileObj.sha = await ghPutFile(latestCfg, fileObj.path, fileObj.content, latest.sha, `Adjust character stats in ${fileObj.path} (merged)`);
-            } catch (err2) { appendSystemMessage(err2.message, 'error'); }
-          } else appendSystemMessage(err.message, 'error');
+        state.charSyncTimer = null; const latestCfg = getConfig();
+        const isSplit = Boolean(state.files.charState?.path || state.files.charInventory?.path);
+        const targets = isSplit
+          ? ['charState', 'charInventory', 'character'].filter((k) => state.files[k]?.path && state.files[k]?.content && state.files[k]._dirty)
+          : (state.files.character.content ? ['character'] : []);
+        if (targets.length === 0 && isSplit && state.files.charState?.path) targets.push('charState');
+        const sHp = state.parsedChar.hp, sMaxHp = state.parsedChar.maxHp, sAc = state.parsedChar.ac, sGold = state.parsedChar.gold, sXp = Number(state.parsedChar.xp) || 0, sUnit = state.parsedChar.currencyUnit || 'gp', sRes = (state.parsedChar.resources || []).map((r) => ({ ...r })), sInv = (state.parsedChar.inventory || []).map((i) => ({ ...i })), sMoves = hasPreparedMovesSection(state.files.character.content) ? [...(state.preparedMoves || [])] : null;
+        for (const key of targets) {
+          const fileObj = state.files[key];
+          try { fileObj.sha = await ghPutFile(latestCfg, fileObj.path, fileObj.content, fileObj.sha, `Adjust character ${key} in ${fileObj.path}`); fileObj._dirty = false; }
+          catch (err) {
+            if (err.status === 409) {
+              try {
+                const latest = await ghGetFile(latestCfg, fileObj.path); let merged = latest.content;
+                if (key === 'charState' || key === 'character') {
+                  if (sHp !== null && sMaxHp !== null) merged = replaceStatInMarkdown(merged, '(?:Current\\s+)?HP|Hit\\s*Points', `${sHp} / ${sMaxHp}`);
+                  if (sAc !== null) merged = replaceStatInMarkdown(merged, 'AC|Armor\\s*Class|Defense', String(sAc));
+                  merged = replaceStatInMarkdown(merged, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${sGold} ${sUnit}`); merged = upsertXpInMarkdown(merged, sXp);
+                  sRes.forEach((r) => { merged = replaceResourceInMarkdown(merged, r.name, r.cur, r.max); });
+                }
+                if (key === 'charInventory' || key === 'character') sInv.forEach((it) => { merged = upsertInventoryItemInMarkdown(merged, it.name, it.count); });
+                if (key === 'character' && sMoves) merged = materializePreparedMovesIntoMarkdown(merged, sMoves);
+                fileObj.content = merged; fileObj.sha = await ghPutFile(latestCfg, fileObj.path, fileObj.content, latest.sha, `Adjust character ${key} in ${fileObj.path} (merged)`); fileObj._dirty = false;
+              } catch (err2) { appendSystemMessage(err2.message, 'error'); }
+            } else appendSystemMessage(err.message, 'error');
+          }
         }
       }, 900);
     }
@@ -2626,14 +2724,22 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (kind === 'hp') {
         if (state.parsedChar.hp === null || state.parsedChar.maxHp === null) return;
         const nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, state.parsedChar.hp + delta)); if (nextHp === state.parsedChar.hp) return;
-        state.parsedChar.hp = nextHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`);
+        state.parsedChar.hp = nextHp; mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`));
         renderCharacterUI(state.parsedChar); renderConcentrationUI(); renderDeathSavesUI(); scheduleCharacterStatCommit();
       } else if (kind === 'gold') {
         const nextGold = Math.max(0, (state.parsedChar.gold || 0) + delta); if (nextGold === state.parsedChar.gold) return;
         const unit = state.parsedChar.currencyUnit || 'gp'; state.parsedChar.gold = nextGold;
-        if (state.files.character.content) { const u = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${unit}`); state.files.character.content = u !== state.files.character.content ? u : `${state.files.character.content.trim()}\n- **Gold:** ${nextGold} ${unit}\n`; }
+        mutateCharFile('state', (md) => { const u = replaceStatInMarkdown(md, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${unit}`); return u !== md ? u : `${md.trim()}\n- **Gold:** ${nextGold} ${unit}\n`; });
         renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
       }
+    }
+
+    function adjustCharacterXp(delta) {
+      const currentXp = parseXpFromMarkdown(getCombinedCharacterMarkdown()) ?? (Number(state.parsedChar?.xp) || 0), nextXp = Math.max(0, currentXp + (Number(delta) || 0));
+      if (nextXp === currentXp) return; if (state.parsedChar) state.parsedChar.xp = nextXp;
+      mutateCharFile('state', (md) => upsertXpInMarkdown(md, nextXp));
+      renderXpTrackerUI(); scheduleCharacterStatCommit();
+    }
     }
 
     function adjustCharacterXp(delta) {
@@ -2671,7 +2777,7 @@ const saves = ABILITY_SAVES.map((ab) => {
 
     document.getElementById('btn-xp-minus')?.addEventListener('click', () => adjustCharacterXp(-25));
     document.getElementById('btn-xp-plus')?.addEventListener('click', () => adjustCharacterXp(25));
-    document.getElementById('resources-box').addEventListener('click', (e) => { const btn = e.target.closest('.res-adj-btn'); if (!btn) return; const res = state.parsedChar.resources?.[Number(btn.dataset.resIdx)]; if (!res) return; const nextCur = Math.max(0, Math.min(res.max, res.cur + Number(btn.dataset.resDelta))); if (nextCur === res.cur) return; res.cur = nextCur; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, nextCur, res.max); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
+    document.getElementById('resources-box').addEventListener('click', (e) => { const btn = e.target.closest('.res-adj-btn'); if (!btn) return; const res = state.parsedChar.resources?.[Number(btn.dataset.resIdx)]; if (!res) return; const nextCur = Math.max(0, Math.min(res.max, res.cur + Number(btn.dataset.resDelta))); if (nextCur === res.cur) return; res.cur = nextCur; mutateCharFile('state', (md) => replaceResourceInMarkdown(md, res.name, nextCur, res.max)); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
     function equipArmorFromInventory(armorName) {
       const md = state.files.character.content || '';
       const dexM = md.match(/\bDEX\b[^\n\d+-]{0,12}\(?([+-]\d+)\)?/i);
@@ -2717,7 +2823,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       }
       const useBtn = e.target.closest('.inv-use-btn');
       if (useBtn) { const itemName = useBtn.dataset.invUse || '', inp = document.getElementById('action-input'); if (inp && itemName) { const cur = inp.value.trim(); inp.value = cur ? `${cur}, using ${itemName}` : `Use ${itemName}`; } setOpenDrawer(null); inp?.focus(); return; }
-      const btn = e.target.closest('.inv-adj-btn'); if (!btn) return; const it = state.parsedChar.inventory?.[Number(btn.dataset.invIdx)]; if (!it) return; const nextCnt = Math.max(0, Math.min(99, it.count + Number(btn.dataset.invDelta))); if (nextCnt === it.count) return; it.count = nextCnt; if (state.files.character.content) state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, it.name, nextCnt); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
+      const btn = e.target.closest('.inv-adj-btn'); if (!btn) return; const it = state.parsedChar.inventory?.[Number(btn.dataset.invIdx)]; if (!it) return; const nextCnt = Math.max(0, Math.min(99, it.count + Number(btn.dataset.invDelta))); if (nextCnt === it.count) return; it.count = nextCnt; mutateCharFile('inventory', (md) => upsertInventoryItemInMarkdown(md, it.name, nextCnt)); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit();
     });
     document.getElementById('btn-drop-concentration').addEventListener('click', () => dropConcentration(`Dropped concentration on ${state.concentrationSpell}.`));
     document.getElementById('btn-reset-death-saves').addEventListener('click', () => { state.deathSaves = { successes: 0, failures: 0 }; renderDeathSavesUI(); saveCampaignMemory(); });
@@ -2808,18 +2914,57 @@ const saves = ABILITY_SAVES.map((ab) => {
       return dirtyKeys;
     }
 
-    function parseCampaignTracker(campaignMd, storyMd) {
-      const combined = [campaignMd, storyMd].filter(Boolean).join('\n\n'); if (!combined.trim()) return { location: null, tagline: '', sceneDesc: '', openingIntro: '', clocks: [], milestones: [] };
-      const location = extractStatValue(combined, 'Current\\s*Location|Location|Current\\s*Scene'), tagline = extractStatValue(combined, 'Campaign\\s*Description|Campaign\\s*Subtitle|Tagline|Adventure\\s*Type|Summary|Premise') || '', sceneDesc = extractStatValue(combined, 'Scene\\s*Description|Current\\s*Scene\\s*Description|Location\\s*Description|Atmosphere|Setting') || '';
+     function updateClockInMarkdown(md, clockMatch, delta = 0, setValue = null) {
+      if (!md || !clockMatch) return md;
+      const q = String(clockMatch).trim().toLowerCase();
+      return md.split('\n').map((line) => {
+        if (!line.toLowerCase().includes(q)) return line;
+        return line.replace(/(\d+)\s*\/\s*(\d+)/, (m, cStr, mStr) => {
+          const max = Number(mStr) || 6, cur = Number(cStr) || 0;
+          const next = setValue !== null && setValue !== undefined ? Math.max(0, Math.min(max, Number(setValue))) : Math.max(0, Math.min(max, cur + (Number(delta) || 0)));
+          return `${next} / ${max}`;
+        });
+      }).join('\n');
+    }
+
+    function upsertNpcRowInMarkdown(md, npc) {
+      if (!npc || !npc.name) return md || '';
+      const base = (md && md.trim()) ? md : '# NPC Ledger\n\n| Name | Role / Faction | Status | Trust | Familiarity | Leverage | Friction | Notes |\n|---|---|---|---|---|---|---|---|\n';
+      const lines = base.split('\n'), target = npc.name.trim().toLowerCase();
+      let updated = false;
+      for (let i = 0; i < lines.length; i++) {
+        if (!lines[i].trim().startsWith('|')) continue;
+        const cols = lines[i].split('|').slice(1, -1).map((c) => c.trim());
+        if (cols.length >= 8 && cols[0].toLowerCase() === target) {
+          cols[1] = npc.role || cols[1]; cols[2] = npc.status || cols[2];
+          cols[3] = npc.trust || cols[3]; cols[4] = npc.familiarity || cols[4];
+          cols[5] = npc.leverage || cols[5]; cols[6] = npc.friction || cols[6];
+          cols[7] = npc.notes || cols[7];
+          lines[i] = `| ${cols.join(' | ')} |`; updated = true; break;
+        }
+      }
+      if (!updated) lines.push(`| ${npc.name} | ${npc.role || 'Unknown'} | ${npc.status || 'Active'} | ${npc.trust || '?'} | ${npc.familiarity || '?'} | ${npc.leverage || '?'} | ${npc.friction || '?'} | ${npc.notes || ''} |`);
+      return lines.join('\n').replace(/\n{3,}/g, '\n\n') + '\n';
+    }
+
+    function parseCampaignTracker(campaignMd, storyMd, clocksMd = '', threadsMd = '') {
+      const combined = [campaignMd, storyMd].filter(Boolean).join('\n\n'), clockSrc = [clocksMd, campaignMd, storyMd].filter(Boolean).join('\n\n'), threadSrc = [threadsMd, campaignMd, storyMd].filter(Boolean).join('\n\n');
+      if (!combined.trim() && !clockSrc.trim() && !threadSrc.trim()) return { location: null, tagline: '', sceneDesc: '', openingIntro: '', clocks: [], milestones: [] };
+      const location = extractStatValue(combined, 'Current\\s*Location|Location|Current\\s*Scene'), tagline = extractStatValue(combined, 'Campaign\\s*Description|Campaign\\s*Subtitle|Tagline|Adventure\\s*Type|Summary|Premise') || '';
+      const timeWeather = extractStatValue(combined, 'Time\\s*\\/\\s*Weather|Weather|Time'), pacingLine = extractStatValue(combined, 'Active\\s*Pacing\\s*Mode|Pacing\\s*Mode');
+      if (pacingLine) state.pacingGear = /tactical/i.test(pacingLine) ? 'TACTICAL' : (/mid|intent/i.test(pacingLine) ? 'MID' : 'NOVEL');
+      const sceneDesc = extractStatValue(combined, 'Scene\\s*Description|Current\\s*Scene\\s*Description|Location\\s*Description|Atmosphere|Setting') || [state.pacingGear ? `Pacing: ${state.pacingGear}` : '', timeWeather].filter(Boolean).join(' · ');
       const introSec = combined.match(/#{2,3}\s*(?:Opening\s*(?:Scene|Intro|Introduction)|Introduction)\s*\n+([\s\S]*?)(?=\n#{1,3}\s|$)/i), openingIntro = extractStatValue(combined, 'Opening\\s*(?:Intro|Introduction|Scene)|Introduction|Intro') || (introSec ? introSec[1].replace(/^\s*[-*]\s*/gm, '').trim() : '');
       const clocks = [], seenClocks = new Set();
       const addClock = (label, cur, max) => { const clean = label.replace(/[*_`]/g, '').replace(/[:\-–]+$/, '').trim(); if (!clean || max < 2 || max > 24 || cur < 0 || cur > max || /^(?:hp|hit points|ac|gold|slots|pact|level|turn|session|xp)$/i.test(clean)) return; const key = clean.toLowerCase(); if (!seenClocks.has(key)) { seenClocks.add(key); clocks.push({ label: clean, cur, max }); } };
-      const clockSection = combined.match(/#{2,3}\s*[^\n]*Clocks?[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
-      (clockSection ? clockSection[1] : combined).split('\n').forEach((rawLine) => { const line = rawLine.replace(/[*_`]/g, '').trim(); if (!line || /https?:\/\//i.test(line)) return; const tblM = line.match(/^\|\s*([^|]+?)\s*\|\s*(\d+)\s*\/\s*(\d+)\s*\|?/); if (tblM) { addClock(tblM[1], Number(tblM[2]), Number(tblM[3])); return; } const kvM = line.match(/^(?:[-*]\s*)?([^:[\]()|]{3,50}?)\s*(?::|\[|\()\s*(\d+)\s*(?:\/|of)\s*(\d+)\s*(?:\]|\))?/i); if (kvM) addClock(kvM[1], Number(kvM[2]), Number(kvM[3])); });
+      const clockSection = clockSrc.match(/#{2,3}\s*[^\n]*Clocks?[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      (clockSection ? clockSection[1] : clockSrc).split('\n').forEach((rawLine) => { const line = rawLine.replace(/[*_`]/g, '').trim(); if (!line || /https?:\/\//i.test(line)) return; const tblM = line.match(/^\|\s*([^|]+?)\s*\|\s*(\d+)\s*\/\s*(\d+)\s*\|?/); if (tblM) { addClock(tblM[1], Number(tblM[2]), Number(tblM[3])); return; } const kvM = line.match(/^(?:[-*]\s*)?([^:[\]()|]{3,50}?)\s*(?::|\[|\()\s*(\d+)\s*(?:\/|of)\s*(\d+)\s*(?:\]|\))?/i); if (kvM) addClock(kvM[1], Number(kvM[2]), Number(kvM[3])); });
       const milestones = [], seenMilestones = new Set(), addMilestone = (status, text) => { const clean = text.replace(/[*_`]/g, '').trim(); if (clean && !seenMilestones.has(clean.toLowerCase())) { seenMilestones.add(clean.toLowerCase()); milestones.push({ status, text: clean }); } };
-      const milestoneSection = combined.match(/#{2,3}\s*[^\n]*(?:Milestone|Quest|Objective|Mission|Goal|Arc)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
-      (milestoneSection ? milestoneSection[1] : combined).split('\n').forEach((rawLine) => { const line = rawLine.trim(); if (!line) return; const tagM = line.match(/^(?:[-*]|\d+\.)?\s*\[(ACTIVE|UPCOMING|COMPLETED|DONE|FAILED|IN PROGRESS)\]\s*(.+)/i); if (tagM) { addMilestone(tagM[1].toUpperCase(), tagM[2]); return; } const chkM = line.match(/^(?:[-*]|\d+\.)?\s*\[([ xX])\]\s*(.+)/); if (chkM) { addMilestone(chkM[1].trim().toLowerCase() === 'x' ? 'COMPLETED' : 'ACTIVE', chkM[2]); return; } if (milestoneSection) { const bM = line.match(/^(?:[-*]|\d+\.)\s+(.+)/); if (bM && !/^\d+\s*\/\s*\d+$/.test(bM[1])) addMilestone('ACTIVE', bM[1]); } });
-      return { location, tagline, sceneDesc, openingIntro, clocks: clocks.slice(0, 6), milestones: milestones.slice(0, 8) };
+      const activeObj = extractStatValue(combined, 'Active\\s*Objective|Current\\s*Objective|Main\\s*Objective');
+      if (activeObj) addMilestone('ACTIVE', activeObj);
+      const milestoneSection = threadSrc.match(/#{2,3}\s*[^\n]*(?:Milestone|Quest|Objective|Mission|Goal|Arc|Threads?)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      (milestoneSection ? milestoneSection[1] : threadSrc).split('\n').forEach((rawLine) => { const line = rawLine.trim(); if (!line) return; const tagM = line.match(/^(?:[-*]|\d+\.)?\s*\[(ACTIVE|UPCOMING|COMPLETED|DONE|FAILED|IN PROGRESS)\]\s*(.+)/i); if (tagM) { addMilestone(tagM[1].toUpperCase(), tagM[2]); return; } const chkM = line.match(/^(?:[-*]|\d+\.)?\s*\[([ xX])\]\s*(.+)/); if (chkM) { addMilestone(chkM[1].trim().toLowerCase() === 'x' ? 'COMPLETED' : 'ACTIVE', chkM[2]); return; } if (milestoneSection) { const bM = line.match(/^(?:[-*]|\d+\.)\s+(.+)/); if (bM && !/^\d+\s*\/\s*\d+$/.test(bM[1])) addMilestone('ACTIVE', bM[1]); } });
+      return { location, tagline, sceneDesc, openingIntro, clocks: clocks.slice(0, 8), milestones: milestones.slice(0, 10) };
     }
 
     function renderCampaignTrackerUI(parsed, preserveLiveHeader = false) {
@@ -2852,26 +2997,45 @@ const saves = ABILITY_SAVES.map((ab) => {
 
     document.getElementById('assets-box').addEventListener('click', (e) => { const btn = e.target.closest('.asset-item'); if (btn && state.repoAssets[Number(btn.dataset.assetIdx)]) openAssetModal(state.repoAssets[Number(btn.dataset.assetIdx)]); });
     document.getElementById('btn-close-asset').addEventListener('click', () => document.getElementById('asset-modal').classList.add('hidden'));
+     function resolveSiblingCharPaths(tree, charPath) {
+      if (!charPath || !Array.isArray(tree)) return { statePath: '', invPath: '' };
+      const pDir = charPath.split('/').slice(0, -1).join('/'), prefix = pDir ? `${pDir}/` : '';
+      const blobs = tree.filter((i) => i.type === 'blob' && i.path.startsWith(prefix) && !i.path.slice(prefix.length).includes('/'));
+      const stateHit = blobs.find((b) => /(?:^|\/)state\.md$/i.test(b.path)), invHit = blobs.find((b) => /(?:^|\/)inventory\.md$/i.test(b.path));
+      return { statePath: stateHit && stateHit.path !== charPath ? stateHit.path : '', invPath: invHit && invHit.path !== charPath ? invHit.path : '' };
+    }
+
     document.getElementById('char-switcher').addEventListener('change', async (e) => {
       const nextPath = e.target.value; if (!nextPath || state.isBusy) return; const store = loadStore(); getActiveProfile(store).charPath = nextPath; saveStore(store); updateBadge();
       await beginBusyState('Switching Character...', `Loading ${nextPath}`, 'story');
       try {
-        const cfg = getConfig(), fileData = await ghGetFile(cfg, nextPath); state.files.character = { path: nextPath, content: fileData.content, sha: fileData.sha };
+        const cfg = getConfig(), sib = resolveSiblingCharPaths(state.repoTree, nextPath);
+        const [fileData, stData, invData] = await Promise.all([ghGetFile(cfg, nextPath), sib.statePath ? ghGetFile(cfg, sib.statePath) : Promise.resolve({ content: '', sha: null }), sib.invPath ? ghGetFile(cfg, sib.invPath) : Promise.resolve({ content: '', sha: null })]);
+        state.files.character = { path: nextPath, content: fileData.content, sha: fileData.sha };
+        state.files.charState = { path: sib.statePath, content: stData.content, sha: stData.sha, _dirty: false };
+        state.files.charInventory = { path: sib.invPath, content: invData.content, sha: invData.sha, _dirty: false };
         ensureCharacterBaseline(cfg.profileId, nextPath, fileData.content); await loadCharacterFolderExtras(cfg, state.repoTree, nextPath);
-        state.equippedWeapon = extractPrimaryWeaponProfile(fileData.content);
-        renderCharacterUI(parseCharacterMarkdown(fileData.content)); renderCharacterSwitcher();
+        const combinedMd = getCombinedCharacterMarkdown();
+        state.equippedWeapon = extractPrimaryWeaponProfile(combinedMd);
+        renderCharacterUI(parseCharacterMarkdown(combinedMd)); renderCharacterSwitcher();
         appendSystemMessage(`Switched active character to ${state.characterName}.`, 'success');
         if (!state.storyEntries.some((x) => x.type === 'dm')) renderStoryLogFromState();
       } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); }
     });
 
     function resetLoadedFilesState() {
-      state.files = { rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null}, character:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null}, notes:{path:'',content:'',sha:null} };
+      state.files = {
+        rules:{path:'',content:'',sha:null}, campaign:{path:'',content:'',sha:null}, story:{path:'',content:'',sha:null},
+        character:{path:'',content:'',sha:null}, charState:{path:'',content:'',sha:null,_dirty:false}, charInventory:{path:'',content:'',sha:null,_dirty:false},
+        clocks:{path:'',content:'',sha:null}, npcs:{path:'',content:'',sha:null}, threads:{path:'',content:'',sha:null}, trilogyBrief:{path:'',content:'',sha:null},
+        recaps:{path:'',content:'',sha:null}, sessionLog:{path:'',content:'',sha:null}, notes:{path:'',content:'',sha:null}, assetIndex:{path:'',content:'',sha:null,data:null}
+      };
+      state.pacingGear = 'NOVEL'; state.pendingWorldPatches = []; state.companionFiles = [];
       state.repoTree = []; state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
       state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }; state.companions = []; state.deathSaves = { successes: 0, failures: 0 };
       state.notes = []; if (state.notesSyncTimer) { clearTimeout(state.notesSyncTimer); state.notesSyncTimer = null; } setNotesSyncBadge('Local', 'muted');
       state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.preparedMoves = []; state.lastSceneImagePath = '';
-      state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
+      state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '', timeWeather: '' };
       document.getElementById('app-subtitle')?.classList.add('hidden'); document.getElementById('scene-description')?.classList.add('hidden'); document.getElementById('scene-location').textContent = 'Opening Scene';
       renderCharacterExtrasUI(); renderCompanionsUI(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); renderNotesUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown('')); renderCharacterSwitcher();
       renderCampaignTrackerUI({ location: null, clocks: [], milestones: [] }, false); renderAssetsUI();
@@ -2883,12 +3047,22 @@ const saves = ABILITY_SAVES.map((ab) => {
       let tree = [];
       try { tree = await ghListRepoTree(cfg.ghOwner, cfg.ghRepo, cfg.ghBranch, cfg.ghToken); state.repoTree = tree; syncDiscoveredCampaignsToStore(tree, cfg); cfg = getConfig(); } catch (_) {}
       const cDir = cfg.campaignDir || inferCampaignDirFromPaths(cfg), prefix = cDir ? `${cDir}/` : '';
+      let extraPaths = { clocksPath: '', npcsPath: '', threadsPath: '', trilogyPath: '', recapsPath: '', assetIndexPath: '', charStatePath: '', charInvPath: '' };
       if (tree.length > 0) {
         const chars = findCharactersInTree(tree, prefix); state.repoCharacters = chars;
         if (chars.length > 0 && (!cfg.charPath || !chars.includes(cfg.charPath))) {
           const curStem = getCharStem(cfg.charPath), stemHit = curStem ? chars.find((c) => getCharStem(c) === curStem) : null;
           const store = loadStore(), activeProf = getActiveProfile(store); activeProf.charPath = stemHit || chars[0]; saveStore(store); cfg = getConfig(); updateBadge();
         }
+        const findInCampaign = (rx) => (tree.find((i) => i.type === 'blob' && (!cDir || i.path.startsWith(prefix)) && rx.test(cDir ? i.path.slice(prefix.length) : i.path))?.path) || '';
+        extraPaths.clocksPath = findInCampaign(/^(?:ledger\/)?clocks\.md$/i);
+        extraPaths.npcsPath = findInCampaign(/^(?:ledger\/)?npcs\.md$/i);
+        extraPaths.threadsPath = findInCampaign(/^(?:ledger\/)?threads\.md$/i);
+        extraPaths.trilogyPath = findInCampaign(/^(?:ledger\/)?trilogy_brief\.md$/i);
+        extraPaths.recapsPath = findInCampaign(/^(?:chronicle\/)?recaps\.md$/i);
+        extraPaths.assetIndexPath = findInCampaign(/^(?:assets\/)?index\.json$/i);
+        const sib = resolveSiblingCharPaths(tree, cfg.charPath);
+        extraPaths.charStatePath = sib.statePath; extraPaths.charInvPath = sib.invPath;
         const assetPrefix = (cfg.assetsDir || `${prefix}Assets`).replace(/^\/+|\/+$/g, '') + '/';
         state.repoAssets = tree.filter((i) => i.type === 'blob' && i.path.startsWith(assetPrefix));
         state.repoImageFiles = tree.filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path) && (!cDir || i.path.startsWith(prefix)));
@@ -2896,7 +3070,13 @@ const saves = ABILITY_SAVES.map((ab) => {
       } else { state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; }
 
       const notesPath = getCampaignNotesPath(cfg);
-      await Promise.all([['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath], ['character', cfg.charPath], ['sessionLog', cfg.sessionLogPath], ['notes', notesPath]].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha }; }));
+      await Promise.all([
+        ['rules', cfg.rulesPath], ['campaign', cfg.campaignPath], ['story', cfg.storyPath],
+        ['character', cfg.charPath], ['charState', extraPaths.charStatePath], ['charInventory', extraPaths.charInvPath],
+        ['clocks', extraPaths.clocksPath], ['npcs', extraPaths.npcsPath], ['threads', extraPaths.threadsPath], ['trilogyBrief', extraPaths.trilogyPath],
+        ['recaps', extraPaths.recapsPath], ['sessionLog', cfg.sessionLogPath], ['notes', notesPath], ['assetIndex', extraPaths.assetIndexPath]
+      ].map(async ([key, path]) => { if (!path) { state.files[key] = { path: '', content: '', sha: null, _dirty: false }; return; } const d = await ghGetFile(cfg, path); state.files[key] = { path, content: d.content, sha: d.sha, _dirty: false }; }));
+      if (state.files.assetIndex.content) { try { state.files.assetIndex.data = JSON.parse(state.files.assetIndex.content); } catch (_) { state.files.assetIndex.data = null; } }
       if (state.files.notes.content) {
         const remoteNotes = parseNotesMarkdown(state.files.notes.content);
         const deletedIds = getDeletedNoteIds(cfg.profileId);
@@ -2921,20 +3101,20 @@ const saves = ABILITY_SAVES.map((ab) => {
       renderNotesUI();
 
       await loadCharacterFolderExtras(cfg, tree, cfg.charPath);
-      const parsedChar = parseCharacterMarkdown(state.files.character.content);
-      if (!state.equippedWeapon?.name) state.equippedWeapon = extractPrimaryWeaponProfile(state.files.character.content);
-      if (hasPending && snap && state.files.character.content) {
-        if (snap.hp !== null && snap.maxHp !== null) { state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${snap.hp} / ${snap.maxHp}`); parsedChar.hp = snap.hp; parsedChar.maxHp = snap.maxHp; }
-        if (snap.ac !== null) { state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(snap.ac)); parsedChar.ac = snap.ac; }
-        state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${snap.gold} ${snap.currencyUnit}`); parsedChar.gold = snap.gold; parsedChar.currencyUnit = snap.currencyUnit;
-        state.files.character.content = upsertXpInMarkdown(state.files.character.content, snap.xp); parsedChar.xp = snap.xp;
-        (snap.resources || []).forEach((lr) => { state.files.character.content = replaceResourceInMarkdown(state.files.character.content, lr.name, lr.cur, lr.max); const m = (parsedChar.resources || []).find((r) => r.name.toLowerCase() === lr.name.toLowerCase()); if (m) m.cur = lr.cur; });
-        (snap.inventory || []).forEach((li) => { state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, li.name, li.count); const m = (parsedChar.inventory || []).find((i) => i.name.toLowerCase() === li.name.toLowerCase()); if (m) m.count = li.count; });
+      if (hasPending && snap && getCombinedCharacterMarkdown()) {
+        if (snap.hp !== null && snap.maxHp !== null) mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${snap.hp} / ${snap.maxHp}`));
+        if (snap.ac !== null) mutateCharFile('state', (md) => replaceStatInMarkdown(md, 'AC|Armor\\s*Class|Defense', String(snap.ac)));
+        mutateCharFile('state', (md) => replaceStatInMarkdown(md, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${snap.gold} ${snap.currencyUnit}`));
+        mutateCharFile('state', (md) => upsertXpInMarkdown(md, snap.xp));
+        (snap.resources || []).forEach((lr) => mutateCharFile('state', (md) => replaceResourceInMarkdown(md, lr.name, lr.cur, lr.max)));
+        (snap.inventory || []).forEach((li) => mutateCharFile('inventory', (md) => upsertInventoryItemInMarkdown(md, li.name, li.count)));
       }
+      const combinedCharMd = getCombinedCharacterMarkdown(), parsedChar = parseCharacterMarkdown(combinedCharMd);
+      if (!state.equippedWeapon?.name) state.equippedWeapon = extractPrimaryWeaponProfile(combinedCharMd);
       ensureCharacterBaseline(cfg.profileId, state.files.character.path, state.files.character.content);
       renderCharacterUI(parsedChar); renderCharacterSwitcher();
       const hydrated = hydrateFromSessionLogMarkdown(state.files.sessionLog.content);
-      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), hydrated || Boolean(state.campaignMeta.location));
+      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), hydrated || Boolean(state.campaignMeta.location));
       renderAssetsUI();
       if (!hydrated && state.storyEntries.length === 0 && !state.logClearedAt) buildRecapFromMarkdownFiles();
     }
@@ -3098,7 +3278,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (!match && delta > 0) { match = { name: String(nameQuery).trim(), count: 0 }; list.push(match); state.parsedChar.inventory = list; }
       if (!match) return false;
       const nextCnt = Math.max(0, Math.min(99, (Number(match.count) || 0) + Number(delta))); if (nextCnt === match.count) return false;
-      match.count = nextCnt; if (state.files.character.content) state.files.character.content = upsertInventoryItemInMarkdown(state.files.character.content, match.name, nextCnt); return true;
+      match.count = nextCnt; mutateCharFile('inventory', (md) => upsertInventoryItemInMarkdown(md, match.name, nextCnt)); return true;
     }
 
     async function prepareEngineCombatTurn(actionText, rollObj, allQueueResults = []) {
@@ -3448,13 +3628,45 @@ const saves = ABILITY_SAVES.map((ab) => {
         else if (curLoc && !/cleared|defeated/i.test(curLoc) && curLoc === (state.campaignMeta?.location || curLoc)) nextLoc = `${curLoc} — Cleared`;
         if (!nextDesc) nextDesc = 'The final enemy is out of the fight. The path ahead lies open.';
       }
-      if (Array.isArray(dmResult.milestone_updates) && dmResult.milestone_updates.length > 0) { updateMilestonesInMarkdown(dmResult.milestone_updates, true).forEach((k) => dirty.add(k)); saveSectionCheckpoint(`Milestone: ${nextLoc || 'Progress'}`); }
+      if (dmResult.pacing_gear) { state.pacingGear = dmResult.pacing_gear; if (state.files.campaign.content) { const u = replaceStatInMarkdown(state.files.campaign.content, 'Active\\s*Pacing\\s*Mode|Pacing\\s*Mode', dmResult.pacing_gear); if (u !== state.files.campaign.content) { state.files.campaign.content = u; dirty.add('campaign'); } } }
+      if (dmResult.time_weather && state.files.campaign.content) { const u = replaceStatInMarkdown(state.files.campaign.content, 'Time\\s*\\/\\s*Weather|Weather|Time', dmResult.time_weather); if (u !== state.files.campaign.content) { state.files.campaign.content = u; dirty.add('campaign'); } }
+      if (Array.isArray(dmResult.clock_updates) && dmResult.clock_updates.length > 0) {
+        const clockTargetKey = state.files.clocks?.path ? 'clocks' : 'campaign';
+        dmResult.clock_updates.forEach((cu) => {
+          const before = state.files[clockTargetKey].content || '', after = updateClockInMarkdown(before, cu.clock_match, cu.delta, cu.set_value);
+          if (after !== before) { state.files[clockTargetKey].content = after; dirty.add(clockTargetKey); appliedNotes.push(`Clock: ${cu.clock_match} (${cu.delta >= 0 ? `+${cu.delta}` : cu.delta})`); }
+        });
+      }
+      if (Array.isArray(dmResult.milestone_updates) && dmResult.milestone_updates.length > 0) {
+        if (state.files.threads?.path) {
+          let tMd = state.files.threads.content || '# Active Threads\n';
+          dmResult.milestone_updates.forEach((mu) => {
+            if (mu.text && !tMd.toLowerCase().includes((mu.title_match || mu.text).toLowerCase())) tMd = `${tMd.trim()}\n- [${mu.status || 'ACTIVE'}] ${mu.text}\n`;
+            else tMd = tMd.replace(new RegExp(`(\\[(?:ACTIVE|UPCOMING|COMPLETED|DONE|FAILED)\\]\\s*[^\\n]*${escapeRegex(mu.title_match || '')}[^\\n]*)`, 'i'), (ln) => ln.replace(/^\[[^\]]+\]/, `[${mu.status || 'COMPLETED'}]`));
+          });
+          if (tMd !== state.files.threads.content) { state.files.threads.content = tMd; dirty.add('threads'); }
+        } else { updateMilestonesInMarkdown(dmResult.milestone_updates, true).forEach((k) => dirty.add(k)); }
+        saveSectionCheckpoint(`Milestone: ${nextLoc || 'Progress'}`);
+      }
+      if (dmResult.recap_note && state.files.recaps?.path) {
+        const baseRecap = state.files.recaps.content?.trim() ? state.files.recaps.content.trim() : '# Campaign Recaps';
+        state.files.recaps.content = `${baseRecap}\n- ${dmResult.recap_note.trim()}\n`; dirty.add('recaps');
+      }
+      if (dmResult.review_required && ((dmResult.review_required.npc_axes || []).length > 0 || (dmResult.review_required.subplots || []).length > 0 || (dmResult.review_required.retcons || []).length > 0)) {
+        const rr = dmResult.review_required;
+        const summary = [...(rr.npc_axes || []).map((n) => `NPC ${n.name}: Trust=${n.trust || '?'}, Friction=${n.friction || '?'}`), ...(rr.subplots || []), ...(rr.retcons || [])].join(' · ');
+        if (summary) appendSystemMessage(`World Patch Proposal (Review): ${summary}`, 'info');
+        if (state.files.npcs?.path && Array.isArray(rr.npc_axes) && rr.npc_axes.length > 0) {
+          rr.npc_axes.forEach((npc) => { state.files.npcs.content = upsertNpcRowInMarkdown(state.files.npcs.content, npc); });
+          dirty.add('npcs');
+        }
+      }
       syncSceneHeaderUI(nextLoc || undefined, nextDesc || undefined);
       if (updateCampaignLocationAndDescInMarkdown(nextLoc, nextDesc)) dirty.add('campaign');
       const step3Delta = (dmResult.state_delta && typeof dmResult.state_delta === 'object') ? dmResult.state_delta : null, rawStep3Hp = Number(step3Delta?.hp_delta) || 0, rawLegacyHp = Number(dmResult.hp_delta) || 0, nonCombatHpDelta = (!inCombatNow && !meta.wasInCombat) ? (rawStep3Hp !== 0 ? rawStep3Hp : rawLegacyHp) : 0;
       if (nonCombatHpDelta !== 0 && state.parsedChar.hp !== null && state.parsedChar.maxHp !== null) {
         const oldHp = state.parsedChar.hp, nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, oldHp + nonCombatHpDelta));
-        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; dirty.add('character'); if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`); appliedNotes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
+        if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`)); dirty.add(state.files.charState?.path ? 'charState' : 'character'); appliedNotes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
       }
       if (step3Delta) {
         if (typeof step3Delta.shield_equipped === 'boolean' && setPhysicalShieldEquipped(step3Delta.shield_equipped, false)) { dirty.add('character'); appliedNotes.push(step3Delta.shield_equipped ? 'Shield Equipped (+2 AC)' : 'Shield Stowed'); }
@@ -3473,18 +3685,21 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (meta.potionAutoDeducted || meta.enginePlayerHpDelta !== 0 || meta.usedSpellSlot) dirty.add('character');
       const goldDelta = Number(dmResult.gold_delta) || 0;
       if (goldDelta !== 0) {
-        const nextGold = Math.max(0, (state.parsedChar.gold || 0) + goldDelta); state.parsedChar.gold = nextGold; dirty.add('character');
+        const nextGold = Math.max(0, (state.parsedChar.gold || 0) + goldDelta); state.parsedChar.gold = nextGold;
+        mutateCharFile('state', (md) => { const u = replaceStatInMarkdown(md, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${state.parsedChar.currencyUnit || 'gp'}`); return u !== md ? u : `${md.trim()}\n- **Gold:** ${nextGold} ${state.parsedChar.currencyUnit || 'gp'}\n`; });
         appliedNotes.push(`${goldDelta > 0 ? `+${goldDelta}` : goldDelta} ${state.parsedChar.currencyUnit || 'gp'}`);
-        if (state.files.character.content) { const u = replaceStatInMarkdown(state.files.character.content, 'Gold|Currency|Wealth|Coins?|Purse|Credits|Money', `${nextGold} ${state.parsedChar.currencyUnit || 'gp'}`); state.files.character.content = u !== state.files.character.content ? u : `${state.files.character.content.trim()}\n- **Gold:** ${nextGold} ${state.parsedChar.currencyUnit || 'gp'}\n`; }
       }
       const xpDelta = (Number(dmResult.xp_delta) || 0) + (Number(meta.engineKillXp) || 0);
-      if (xpDelta > 0) { const curXp = parseXpFromMarkdown(state.files.character.content || '') ?? (Number(state.parsedChar.xp) || 0), nextXp = curXp + xpDelta; state.parsedChar.xp = nextXp; dirty.add('character'); if (state.files.character.content) state.files.character.content = upsertXpInMarkdown(state.files.character.content, nextXp); }
-      if (applyRestAndConditionRules(actionText, dmResult.narrative || '')) dirty.add('character');
+      if (xpDelta > 0) { const curXp = parseXpFromMarkdown(getCombinedCharacterMarkdown()) ?? (Number(state.parsedChar.xp) || 0), nextXp = curXp + xpDelta; state.parsedChar.xp = nextXp; mutateCharFile('state', (md) => upsertXpInMarkdown(md, nextXp)); }
+      if (applyRestAndConditionRules(actionText, dmResult.narrative || '')) dirty.add(state.files.charState?.path ? 'charState' : 'character');
+      if (state.files.charState?._dirty) dirty.add('charState');
+      if (state.files.charInventory?._dirty) dirty.add('charInventory');
+      if (state.files.character?._dirty) dirty.add('character');
       renderCharacterUI(state.parsedChar); if (meta && appliedNotes.length > 0) meta._stateBadges = appliedNotes;
       if (state.files.campaign.path && dmResult.campaign_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Turn Update: ${dmResult.campaign_note.trim()}\n`; dirty.add('campaign'); }
       if (state.files.campaign.path && dmResult.story_note) { state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Arc Note: ${dmResult.story_note.trim()}\n`; dirty.add('campaign'); }
-      if (state.files.character.path && dmResult.character_note) { state.files.character.content = `${state.files.character.content.trim()}\n- Session Note: ${dmResult.character_note.trim()}\n`; dirty.add('character'); }
-      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
+      if (state.files.character.path && dmResult.character_note && !state.files.charState?.path) { state.files.character.content = `${state.files.character.content.trim()}\n- Session Note: ${dmResult.character_note.trim()}\n`; dirty.add('character'); }
+      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
       return dirty;
     }
 
@@ -3521,7 +3736,9 @@ const saves = ABILITY_SAVES.map((ab) => {
         });
       } else if (rollObj) rollLines.push(`${rollObj.label} = ${rollObj.total} (raw: ${rollObj.raw}, mod: ${rollObj.mod >= 0 ? `+${rollObj.mod}` : rollObj.mod}, mode: ${rollObj.mode || 'normal'})`);
       const rollBlock = rollLines.length > 0 ? rollLines.join('\n') : 'No dice rolled this turn.', engineBlock = Array.isArray(engineLogs) && engineLogs.length > 0 ? `\n=== [ENGINE COMBAT & ROLL LOG — AUTHORITATIVE FACTS] ===\n${engineLogs.join('\n')}` : '';
-      const assetArt = getSceneArtCandidates(), histExcerpt = (!inCombat && state.charFolderExtras?.historyContent) ? `\n=== CHARACTER HISTORY EXCERPT ===\n${state.charFolderExtras.historyContent.slice(0, 800)}` : '';
+      const assetArt = getSceneArtCandidates(), histExcerpt = (!inCombat && state.charFolderExtras?.historyContent) ? `\n=== CHARACTER HISTORY EXCERPT ===\n${state.charFolderExtras.historyContent.slice(0, 700)}` : '';
+      const manifestTags = Array.isArray(state.files?.assetIndex?.data?.assets) ? state.files.assetIndex.data.assets.map((a) => `${a.id} (${a.kind}: ${(a.tags || []).join(', ')})`).join('; ') : '';
+      const charMd = getCombinedCharacterMarkdown();
       return {
         recentTurns,
         compactUserTurn: `Location: ${document.getElementById('scene-location').textContent.trim()}\nPlayer Action: ${actionText || 'Act on the roll.'}\nDice: ${rollBlock}`,
@@ -3529,16 +3746,21 @@ const saves = ABILITY_SAVES.map((ab) => {
           `Active Character: ${state.characterName || 'Player'} (Level ${getCharacterLevel()}) | Weapon: ${getActiveWeaponProfile().name}`,
           `Effective AC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, Physical Shield: ${state.shieldEquipped ? 'Equipped' : 'Stowed'}) | Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'} | Current Inventory: ${invSummary}`,
           `Companions / Allies: ${compSummary}`,
-          `Spell Save DC: ${getSpellSaveDC()} | Spell Attack: +${getSpellAttackMod()} | Concentration: ${state.concentrationSpell || 'None'} | Conditions: ${(state.activeConditions || []).join(', ') || 'None'}`,
-          `Current Location: ${document.getElementById('scene-location').textContent.trim()}`,
+          `Spell Save DC: ${getSpellSaveDC(charMd)} | Spell Attack: +${getSpellAttackMod(charMd)} | Concentration: ${state.concentrationSpell || 'None'} | Conditions: ${(state.activeConditions || []).join(', ') || 'None'}`,
+          `Current Location: ${document.getElementById('scene-location').textContent.trim()} | Pacing Gear: ${state.pacingGear || 'NOVEL'}`,
           assetArt.length > 0 ? `Available Scene Art Files: ${assetArt.map((p) => p.split('/').pop()).join(', ')}` : '',
+          manifestTags ? `Existing Asset Manifest (do not duplicate): ${manifestTags}` : '',
           `Combat State: ${inCombat ? `ACTIVE (Round ${combat.round || 1}, Turn: ${combat.current_turn || 'Player'})` : 'INACTIVE (Exploration/Social)'}`, `Turn Economy: ${econSummary}`, `Active Enemies: ${enemySummary}`,
-          state.enemyCardsMarkdown ? `\n=== ENEMY / MONSTER CARDS ===\n${state.enemyCardsMarkdown}` : '',
+          (inCombat && state.enemyCardsMarkdown) ? `\n=== ENEMY / MONSTER CARDS ===\n${state.enemyCardsMarkdown}` : '',
           `\n=== PLAYER ACTION ===\n${actionText || 'Act on the roll.'}`, setupBeat ? `\n=== ACTION BUILDUP ===\n${setupBeat}` : '', `\n=== DICE ROLL RESULT ===\n${rollBlock}`, Array.isArray(preDmRollLines) && preDmRollLines.length > 0 ? `\n=== ROLL LINES TO PLACE INLINE (PLACE TOKEN ONLY) ===\n${preDmRollLines.map((l, i) => `[[ROLL_${i + 1}]] ${l}`).join('\n')}` : '', engineBlock,
           state.files.rules.content ? `\n=== RULES / DM INSTRUCTIONS (${state.files.rules.path}) ===\n${trimMarkdownNotes(state.files.rules.content, maxNotes)}` : '',
           state.files.campaign.content ? `\n=== CAMPAIGN STATE (${state.files.campaign.path}) ===\n${trimMarkdownNotes(state.files.campaign.content, maxNotes)}` : '',
+          state.files.clocks.content ? `\n=== CLOCKS & DORMANT SEEDS (${state.files.clocks.path}) ===\n${state.files.clocks.content}` : '',
+          (!inCombat && state.files.npcs.content) ? `\n=== NPC LEDGER (${state.files.npcs.path}) ===\n${state.files.npcs.content}` : '',
+          (!inCombat && state.files.threads.content) ? `\n=== THREADS (${state.files.threads.path}) ===\n${state.files.threads.content}` : '',
+          (!inCombat && state.files.trilogyBrief.content && recentTurns.length <= 1) ? `\n=== TRILOGY BRIEF ===\n${state.files.trilogyBrief.content.slice(0, 1200)}` : '',
           state.files.story.content ? `\n=== STORY ENGINE (${state.files.story.path}) ===\n${trimMarkdownNotes(state.files.story.content, maxNotes)}` : '',
-          state.files.character.content ? `\n=== ACTIVE CHARACTER (${state.files.character.path}) ===\n${trimMarkdownNotes(state.files.character.content, maxNotes)}` : '',
+          charMd ? `\n=== ACTIVE CHARACTER ===\n${trimMarkdownNotes(charMd, maxNotes)}` : '',
           histExcerpt
         ].filter(Boolean).join('\n')
       };
@@ -3557,7 +3779,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 5. STRICT CANON & ANTI-HALLUCINATION: Follow \`STORY_ENGINE.md\` and \`CAMPAIGN_STATE.md\` strictly. Never invent unscripted trapdoors, secret tunnels, or hidden rooms, and NEVER relocate canonical NPCs, bosses, or quest objectives to match where ${activeFirst} happens to look. A high skill roll in an ordinary or empty spot reveals realistic terrain, lore, or a subtle pointer toward the true path—never fabricated shortcuts.
 6. PACING BRAKE: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Resolve ONLY ${activeFirst}'s immediate action in the current scene—never fast-forward travel, skip intermediate rooms, or rush toward the ending. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
 7. Provide 3-4 diverse \`suggested_options\` in natural story language (never include dice formulas, DCs, or ACs).`;
-      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, shield_equipped: { type: 'BOOLEAN' }, equipped_weapon: { type: 'OBJECT', properties: { name: { type: 'STRING' }, atkMod: { type: 'INTEGER' }, count: { type: 'INTEGER' }, sides: { type: 'INTEGER' }, dmgMod: { type: 'INTEGER' } } }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, companion_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, ac: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, status: { type: 'STRING' }, add_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove: { type: 'BOOLEAN' } }, required: ['name'] } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
+      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, pacing_gear: { type: 'STRING', enum: ['NOVEL', 'MID', 'TACTICAL'] }, time_weather: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, clock_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { clock_match: { type: 'STRING' }, delta: { type: 'INTEGER' }, set_value: { type: 'INTEGER' }, reason: { type: 'STRING' } }, required: ['clock_match', 'delta'] } }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] }, text: { type: 'STRING' } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, shield_equipped: { type: 'BOOLEAN' }, equipped_weapon: { type: 'OBJECT', properties: { name: { type: 'STRING' }, atkMod: { type: 'INTEGER' }, count: { type: 'INTEGER' }, sides: { type: 'INTEGER' }, dmgMod: { type: 'INTEGER' } } }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, companion_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, ac: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, status: { type: 'STRING' }, add_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove: { type: 'BOOLEAN' } }, required: ['name'] } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, recap_note: { type: 'STRING' }, review_required: { type: 'OBJECT', properties: { subplots: { type: 'ARRAY', items: { type: 'STRING' } }, npc_axes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, role: { type: 'STRING' }, status: { type: 'STRING' }, trust: { type: 'STRING' }, familiarity: { type: 'STRING' }, leverage: { type: 'STRING' }, friction: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['name'] } }, retcons: { type: 'ARRAY', items: { type: 'STRING' } } } }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
       const { recentTurns, compactUserTurn, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed.]` : prompt }] });
