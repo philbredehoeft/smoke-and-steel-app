@@ -1501,7 +1501,6 @@
         const oldHp = state.parsedChar.hp, nextHp = Math.max(0, Math.min(state.parsedChar.maxHp, oldHp + Math.round(delta.hpChange)));
         if (nextHp !== oldHp) { state.parsedChar.hp = nextHp; charChanged = true; mutateCharFile('state', (md) => replaceStatInMarkdown(md, '(?:Current\\s+)?HP|Hit\\s*Points', `${nextHp} / ${state.parsedChar.maxHp}`)); notes.push(`HP ${nextHp - oldHp > 0 ? `+${nextHp - oldHp}` : nextHp - oldHp} (${oldHp} -> ${nextHp})`); }
       }
-      }
       if (/\bpotion\b/i.test(actionText) && (Number(delta.hpChange) || 0) > 0 && adjustInventoryItemCount('Potion of Healing', -1)) { charChanged = true; notes.push('Consumed 1 Potion of Healing'); }
       if (typeof delta.tempHp === 'number' && delta.tempHp > 0) notes.push(`Gained ${Math.round(delta.tempHp)} Temp HP`);
       if (delta.addCondition && String(delta.addCondition).trim()) { const cond = String(delta.addCondition).trim(); addActiveCondition(cond); if (/dodge/i.test(cond) && state.combatState?.active) ensureCombatEconomy().dodging = true; if (/disengage/i.test(cond) && state.combatState?.active) ensureCombatEconomy().disengaged = true; notes.push(`Condition: +${cond}`); }
@@ -2736,17 +2735,10 @@ const saves = ABILITY_SAVES.map((ab) => {
     }
 
     function adjustCharacterXp(delta) {
+      function adjustCharacterXp(delta) {
       const currentXp = parseXpFromMarkdown(getCombinedCharacterMarkdown()) ?? (Number(state.parsedChar?.xp) || 0), nextXp = Math.max(0, currentXp + (Number(delta) || 0));
       if (nextXp === currentXp) return; if (state.parsedChar) state.parsedChar.xp = nextXp;
       mutateCharFile('state', (md) => upsertXpInMarkdown(md, nextXp));
-      renderXpTrackerUI(); scheduleCharacterStatCommit();
-    }
-    }
-
-    function adjustCharacterXp(delta) {
-      const currentXp = parseXpFromMarkdown(state.files?.character?.content || '') ?? (Number(state.parsedChar?.xp) || 0), nextXp = Math.max(0, currentXp + (Number(delta) || 0));
-      if (nextXp === currentXp) return; if (state.parsedChar) state.parsedChar.xp = nextXp;
-      if (state.files?.character?.content) state.files.character.content = upsertXpInMarkdown(state.files.character.content, nextXp);
       renderXpTrackerUI(); scheduleCharacterStatCommit();
     }
 
@@ -2780,7 +2772,7 @@ const saves = ABILITY_SAVES.map((ab) => {
     document.getElementById('btn-xp-plus')?.addEventListener('click', () => adjustCharacterXp(25));
     document.getElementById('resources-box').addEventListener('click', (e) => { const btn = e.target.closest('.res-adj-btn'); if (!btn) return; const res = state.parsedChar.resources?.[Number(btn.dataset.resIdx)]; if (!res) return; const nextCur = Math.max(0, Math.min(res.max, res.cur + Number(btn.dataset.resDelta))); if (nextCur === res.cur) return; res.cur = nextCur; mutateCharFile('state', (md) => replaceResourceInMarkdown(md, res.name, nextCur, res.max)); renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); });
     function equipArmorFromInventory(armorName) {
-      const md = state.files.character.content || '';
+      const md = getCombinedCharacterMarkdown();
       const dexM = md.match(/\bDEX\b[^\n\d+-]{0,12}\(?([+-]\d+)\)?/i);
       const dexMod = dexM ? Number(dexM[1]) : 0, n = String(armorName || '').toLowerCase();
       let baseAc = null;
@@ -2797,7 +2789,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (baseAc === null) return;
       const nextAc = baseAc + (state.shieldEquipped ? 2 : 0);
       state.parsedChar.ac = nextAc;
-      if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(nextAc));
+      mutateCharFile('state', (m) => replaceStatInMarkdown(m, 'AC|Armor\\s*Class|Defense', String(nextAc)));
       renderCharacterUI(state.parsedChar); scheduleCharacterStatCommit(); saveCampaignMemory();
       appendSystemMessage(`Equipped ${armorName} — AC is now ${nextAc}.`, 'success');
     }
@@ -3709,13 +3701,13 @@ const saves = ABILITY_SAVES.map((ab) => {
       for (const key of dirtySet) {
         const fileObj = state.files[key]; if (!fileObj || !fileObj.path || !fileObj.content) continue;
         const msg = key === 'sessionLog' ? `Update session log (${cfg.campaignName})` : `Update ${fileObj.path}${rollObj ? ` (${rollObj.label}: ${rollObj.total})` : ''}`;
-        try { fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, fileObj.sha, msg); committed.push(fileObj.path); }
+        try { fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, fileObj.sha, msg); fileObj._dirty = false; committed.push(fileObj.path); }
         catch (err) {
           if (err.status === 409) {
             const latest = await ghGetFile(cfg, fileObj.path);
             if (key === 'sessionLog') fileObj.content = buildSessionLogMarkdown(cfg);
             else if (fileObj.content && latest.content && !latest.content.includes(fileObj.content.trim().split('\n').pop())) fileObj.content = `${latest.content.trim()}\n${fileObj.content.trim().split('\n').slice(-2).join('\n')}\n`;
-            fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, latest.sha, `${msg} (merged)`); committed.push(fileObj.path);
+            fileObj.sha = await ghPutFile(cfg, fileObj.path, fileObj.content, latest.sha, `${msg} (merged)`); fileObj._dirty = false; committed.push(fileObj.path);
           } else throw err;
         }
       }
