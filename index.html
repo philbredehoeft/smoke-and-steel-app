@@ -2962,9 +2962,47 @@ const saves = ABILITY_SAVES.map((ab) => {
       return { location, tagline, sceneDesc, openingIntro, clocks: clocks.slice(0, 8), milestones: milestones.slice(0, 10) };
     }
 
-    document.getElementById('milestones-box').innerHTML = parsed.milestones.length > 0 ? `<p class="font-semibold text-stone-300">Milestones &amp; Quests</p>` + parsed.milestones.map((m, idx) => `<p class="${(m.status === 'COMPLETED' || m.status === 'DONE') ? 'text-emerald-400/80 line-through' : (m.status === 'ACTIVE' || m.status === 'IN PROGRESS') ? 'text-amber-300' : 'text-stone-400'}">${idx + 1}. [${escapeHtml(m.status)}] ${escapeHtml(m.text)}</p>`).join('') : '<p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">No milestones found.</p>';
-      renderWorldPatchReviewUI();
+    function renderWorldPatchReviewUI() {
+      const box = document.getElementById('world-patch-review-box'); if (!box) return;
+      const list = Array.isArray(state.pendingWorldPatches) ? state.pendingWorldPatches : [];
+      if (list.length === 0) { box.classList.add('hidden'); box.innerHTML = ''; return; }
+      box.classList.remove('hidden');
+      box.innerHTML = `<p class="font-semibold text-amber-300">Pending World Patches (${list.length})</p>` + list.map((p, idx) => {
+        const desc = p.kind === 'npc' ? `NPC ${p.data.name}: Trust=${p.data.trust || '?'}, Fam=${p.data.familiarity || '?'}, Lev=${p.data.leverage || '?'}, Fric=${p.data.friction || '?'}` : p.kind === 'asset' ? `Art Request (${p.data.kind || 'scene'}): ${p.data.prompt}` : `${p.kind.toUpperCase()}: ${p.data}`;
+        const actLbl = p.kind === 'asset' ? 'Draw Art' : 'Approve';
+        return `<div class="p-2.5 rounded-xl bg-amber-950/25 border border-amber-500/40 space-y-1.5"><p class="text-[11px] text-stone-200 leading-snug">${escapeHtml(desc)}</p><div class="flex items-center gap-1.5"><button type="button" data-wp-act="approve" data-wp-idx="${idx}" class="flex-1 py-1 rounded bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/50 text-emerald-200 font-semibold text-[11px]">${actLbl}</button><button type="button" data-wp-act="dismiss" data-wp-idx="${idx}" class="px-2.5 py-1 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[11px]">Dismiss</button></div></div>`;
+      }).join('');
     }
+
+    document.getElementById('world-patch-review-box')?.addEventListener('click', async (e) => {
+      const btn = e.target.closest('[data-wp-act]'); if (!btn) return;
+      const idx = Number(btn.dataset.wpIdx), item = state.pendingWorldPatches?.[idx]; if (!item) return;
+      state.pendingWorldPatches.splice(idx, 1); renderWorldPatchReviewUI();
+      if (btn.dataset.wpAct === 'dismiss') return;
+      if (item.kind === 'asset') { setOocMode(true); state.oocArtMode = true; syncOocModeUI(); await handleOocArtPrompt(item.data.prompt || item.data.id || 'Dungeon scene', 'raster'); return; }
+      const dirty = new Set();
+      if (item.kind === 'npc') {
+        const k = state.files.npcs?.path ? 'npcs' : 'campaign';
+        if (k === 'npcs') state.files.npcs.content = upsertNpcRowInMarkdown(state.files.npcs.content, item.data);
+        else state.files.campaign.content = `${state.files.campaign.content.trim()}\n- NPC (${item.data.name}): Trust ${item.data.trust || '?'}, Friction ${item.data.friction || '?'}\n`;
+        dirty.add(k);
+      } else if (item.kind === 'subplot') {
+        const k = state.files.threads?.path ? 'threads' : 'campaign';
+        state.files[k].content = `${(state.files[k].content || '# Active Threads').trim()}\n- [ACTIVE] ${item.data}\n`;
+        dirty.add(k);
+      } else if (item.kind === 'retcon' && state.files.campaign?.path) {
+        state.files.campaign.content = `${state.files.campaign.content.trim()}\n- Canon Update: ${item.data}\n`;
+        dirty.add('campaign');
+      }
+      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
+      const cfg = getConfig();
+      if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo && dirty.size > 0) {
+        try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Approved world patch & synced to GitHub.', 'success'); }
+        catch (err) { appendSystemMessage(`Approved locally; GitHub sync warning: ${err.message}`, 'warn'); }
+      }
+    });
+
+    function renderCampaignTrackerUI(parsed, preserveLiveHeader = false) {
       state.campaignMeta.tagline = parsed.tagline || state.campaignMeta.tagline || ''; state.campaignMeta.openingIntro = parsed.openingIntro || state.campaignMeta.openingIntro || '';
       const subEl = document.getElementById('app-subtitle'); if (subEl) { subEl.textContent = state.campaignMeta.tagline; subEl.classList.toggle('hidden', !state.campaignMeta.tagline); }
       const nextLoc = (preserveLiveHeader && state.campaignMeta.location) ? state.campaignMeta.location : (parsed.location || state.campaignMeta.location), nextDesc = (preserveLiveHeader && state.campaignMeta.sceneDesc) ? state.campaignMeta.sceneDesc : (parsed.sceneDesc || state.campaignMeta.sceneDesc);
@@ -2972,12 +3010,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       if (state.storyEntries.length === 0) renderStoryLogFromState();
       document.getElementById('clocks-box').innerHTML = parsed.clocks.length > 0 ? parsed.clocks.map((c) => `<div class="p-3 rounded-xl bg-surfaceAlt border border-stone-800"><div class="flex justify-between gap-2 mb-1.5"><span class="font-medium text-stone-200 truncate">${escapeHtml(c.label)}</span><span class="text-amber-400 font-semibold shrink-0">${c.cur} / ${c.max}</span></div><div class="h-2 rounded-full bg-canvas overflow-hidden"><div class="h-full bg-amber-500 rounded-full transition-all" style="width: ${Math.max(0, Math.min(100, Math.round((c.cur / c.max) * 100)))}%"></div></div></div>`).join('') : '<p class="text-stone-400">No clocks found in campaign files.</p>';
       document.getElementById('milestones-box').innerHTML = parsed.milestones.length > 0 ? `<p class="font-semibold text-stone-300">Milestones &amp; Quests</p>` + parsed.milestones.map((m, idx) => `<p class="${(m.status === 'COMPLETED' || m.status === 'DONE') ? 'text-emerald-400/80 line-through' : (m.status === 'ACTIVE' || m.status === 'IN PROGRESS') ? 'text-amber-300' : 'text-stone-400'}">${idx + 1}. [${escapeHtml(m.status)}] ${escapeHtml(m.text)}</p>`).join('') : '<p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">No milestones found.</p>';
-    }
-
-    function renderAssetsUI() {
-      const assetsBox = document.getElementById('assets-box');
-      if (!Array.isArray(state.repoAssets) || state.repoAssets.length === 0) { assetsBox.innerHTML = '<p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets found in configured folder.</p>'; return; }
-      assetsBox.innerHTML = `<p class="font-semibold text-stone-300">Campaign Assets (${state.repoAssets.length})</p><div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">${state.repoAssets.slice(0, 16).map((item, idx) => { const n = item.path.split('/').pop(); return `<button type="button" data-asset-idx="${idx}" class="asset-item w-full text-left px-3 py-2 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-800 flex items-center justify-between gap-2 transition"><span class="truncate text-stone-200">${escapeHtml(n)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold shrink-0">${/\.(png|jpe?g|webp|gif|svg)$/i.test(n) ? 'IMG' : 'DOC'}</span></button>`; }).join('')}</div>`;
+      renderWorldPatchReviewUI();
     }
 
     async function openAssetModal(assetItem) {
