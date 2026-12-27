@@ -3648,9 +3648,13 @@ function renderAssetsUI() {
         if (totalHealed > 0) {
           state.parsedChar.hp = curHp; mutateCharFile('state', (m) => replaceStatInMarkdown(m, '(?:Current\\s+)?HP|Hit\\s*Points', `${curHp} / ${maxHpRest}`));
           if (hitDieRes) { hitDieRes.cur = Math.max(0, hitDieRes.cur - diceSpent); mutateCharFile('state', (m) => replaceResourceInMarkdown(m, hitDieRes.name, hitDieRes.cur, hitDieRes.max)); }
-          appendSystemMessage(`Short Rest: spent ${diceSpent}d${hdSides} Hit Die and recovered +${totalHealed} HP (${curHp}/${maxHpRest}).`, 'success'); changed = true;
+          appendSystemMessage(
+            `Short Rest: spent ${diceSpent}d${hdSides} Hit Die and recovered +${totalHealed} HP (${curHp}/${maxHpRest}).`,
+            'success'
+          );
+          changed = true;
         }
-      }}
+      }
       (state.parsedChar.resources || parsed.resources || []).forEach((res) => {
         const nameLower = String(res.name || '').toLowerCase(), resLine = rawLines.find((l) => l.toLowerCase().includes(nameLower)) || '';
         const markedShortRest = /\bshort\s*rest\b/i.test(resLine), markedLongRest = /\blong\s*rest\b/i.test(resLine) || (/\b(1st|2nd|3rd|4th|5th|6th|7th|8th|9th)\b/i.test(nameLower) && !/\bpact\b/i.test(nameLower));
