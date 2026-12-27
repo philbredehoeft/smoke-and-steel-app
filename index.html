@@ -31,8 +31,8 @@
     /* Mobile & combat HUD polish */
     @media (max-width: 420px) {
       header .flex.items-center.gap-1\.5, header .flex.items-center.gap-2 { min-width: 0; }
-      #campaign-select { max-width: 7.5rem; min-width: 0; font-size: 0.75rem; }
-      #model-cycle-btn { padding-left: 0.375rem; padding-right: 0.375rem; }
+      #header-campaign-select { max-width: 7.5rem; min-width: 0; font-size: 0.75rem; }
+      #btn-cycle-model { padding-left: 0.375rem; padding-right: 0.375rem; }
     }
     #combat-status-pill {
       backdrop-filter: blur(8px);
@@ -56,7 +56,7 @@
         </div>
       </div>
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="btn-cycle-model" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700 text-amber-200 text-xs font-medium min-h-[36px] max-w-[132px] sm:max-w-[220px] truncate">gemini-3.8-flash</button>
+        <button id="btn-cycle-model" type="button" class="px-2 sm:px-3 py-1.5 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700 text-amber-200 text-xs font-medium min-h-[36px] max-w-[132px] sm:max-w-[220px] truncate">gemini-2.5-flash</button>
         <button id="btn-pull-repo" type="button" title="Pull latest files from GitHub" class="px-2.5 py-1.5 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700 text-stone-200 text-xs font-semibold min-h-[36px]">&#8635;</button>
         <button id="btn-open-roll" type="button" title="Free Dice Roll" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 text-xs font-medium min-h-[36px]">&#127922;<span class="hidden sm:inline ml-1">Roll</span></button>
         <button id="btn-open-settings" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700 text-stone-200 text-xs font-medium min-h-[36px]">Settings</button>
@@ -426,6 +426,7 @@
               <div id="companions-box" class="space-y-2"><p class="text-stone-400">No active companions tracked.</p></div>
             </div>
 
+            <div id="world-patch-review-box" class="hidden space-y-2 pt-2 border-t border-stone-800/80 text-xs"></div>
             <div id="clocks-box" class="space-y-2.5 pt-2 border-t border-stone-800/80 text-xs"><p class="text-stone-400">No active clocks loaded yet.</p></div>
             <div id="milestones-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">Load a campaign repo to track objectives.</p></div>
             <div id="checkpoints-panel" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs">
@@ -702,7 +703,7 @@
     const FAST_ROLL_KEY = 'solo_rpg_fast_roll_v1', DICE_SFX_KEY = 'solo_rpg_dice_sfx_v1';
     const MAX_LOG_ENTRIES = 40, MAX_REPO_LOG_ENTRIES = 12, MAX_GEMINI_TURNS = 6, MAX_UNDO_SNAPSHOTS = 6, MAX_CHECKPOINTS = 10;
 
-    const MODEL_PRESETS = ['gemini-2.5-flash', 'gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
+    const MODEL_PRESETS = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemma-4-31b-it'];
     const OPENROUTER_PRESETS = ['google/gemma-4-31b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'openrouter/free'];
     const DEFAULT_SKILLS = [{ name: 'Persuasion', mod: 0 }, { name: 'Stealth', mod: 0 }, { name: 'Perception', mod: 0 }, { name: 'Arcana', mod: 0 }];
     const STANDARD_SKILLS = ['Acrobatics', 'Animal Handling', 'Arcana', 'Athletics', 'Deception', 'History', 'Insight', 'Intimidation', 'Investigation', 'Medicine', 'Nature', 'Perception', 'Performance', 'Persuasion', 'Religion', 'Sleight of Hand', 'Stealth', 'Survival', 'Initiative'];
@@ -830,7 +831,7 @@
     }
 
     function loadBaselineSnapshot(profileId) { if (!profileId) return null; try { const r = localStorage.getItem(BASELINE_STORAGE_PREFIX + profileId); return r ? JSON.parse(r) : null; } catch (_) { return null; } }
-    function saveBaselineSnapshot(profileId, filesObj) { if (!profileId || !filesObj) return; try { const prev = loadBaselineSnapshot(profileId) || {}, chars = { ...(prev.characters || {}) }; if (filesObj.character?.path && filesObj.character?.content) chars[filesObj.character.path] = filesObj.character.content; localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify({ savedAt: Date.now(), campaign: filesObj.campaign?.content || '', story: filesObj.story?.content || '', characterPath: filesObj.character?.path || '', characters: chars })); } catch (_) {} }
+    function saveBaselineSnapshot(profileId, filesObj) { if (!profileId || !filesObj) return; try { const prev = loadBaselineSnapshot(profileId) || {}, chars = { ...(prev.characters || {}) }; if (filesObj.character?.path && filesObj.character?.content) chars[filesObj.character.path] = filesObj.character.content; localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify({ savedAt: Date.now(), campaign: filesObj.campaign?.content || '', story: filesObj.story?.content || '', charState: filesObj.charState?.content || '', charInventory: filesObj.charInventory?.content || '', clocks: filesObj.clocks?.content || '', threads: filesObj.threads?.content || '', npcs: filesObj.npcs?.content || '', recaps: filesObj.recaps?.content || '', characterPath: filesObj.character?.path || '', characters: chars })); } catch (_) {} }
     function ensureCharacterBaseline(profileId, charPath, charContent) { if (!profileId || !charPath || !charContent) return; try { const prev = loadBaselineSnapshot(profileId); if (!prev) return; const chars = { ...(prev.characters || {}) }; if (!chars[charPath]) { chars[charPath] = charContent; prev.characters = chars; localStorage.setItem(BASELINE_STORAGE_PREFIX + profileId, JSON.stringify(prev)); } } catch (_) {} }
 
     const state = {
@@ -1261,10 +1262,14 @@
         heroicInspiration: Boolean(state.heroicInspiration), shieldEquipped: Boolean(state.shieldEquipped),
         equippedWeapon: { ...(state.equippedWeapon || {}) }, companions: JSON.parse(JSON.stringify(state.companions || [])),
         deathSaves: { ...(state.deathSaves || { successes: 0, failures: 0 }) },
-        files: { campaign: state.files.campaign?.content || '', story: state.files.story?.content || '', character: state.files.character?.content || '' }
+        pacingGear: state.pacingGear || 'NOVEL',
+        files: {
+          campaign: state.files.campaign?.content || '', story: state.files.story?.content || '', character: state.files.character?.content || '',
+          charState: state.files.charState?.content || '', charInventory: state.files.charInventory?.content || '',
+          clocks: state.files.clocks?.content || '', threads: state.files.threads?.content || '', npcs: state.files.npcs?.content || '', recaps: state.files.recaps?.content || ''
+        }
       };
     }
-
     function saveUndoAndCheckpointsStorage(pid = getConfig().profileId) {
       if (!pid) return;
       try { localStorage.setItem(UNDO_STORAGE_PREFIX + pid, JSON.stringify((state.undoStack || []).slice(-MAX_UNDO_SNAPSHOTS))); localStorage.setItem(CHECKPOINTS_STORAGE_PREFIX + pid, JSON.stringify((state.checkpoints || []).slice(-MAX_CHECKPOINTS))); } catch (_) {}
@@ -1296,20 +1301,23 @@
       if (snap.equippedWeapon) state.equippedWeapon = { ...snap.equippedWeapon };
       state.companions = JSON.parse(JSON.stringify(snap.companions || [])); state.deathSaves = { ...(snap.deathSaves || { successes: 0, failures: 0 }) };
       state.lastSceneImagePath = String(snap.lastSceneImagePath || ''); state.turnPhase = 'IDLE'; state.rollQueueState = null; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.logUpdatedAt = Date.now();
+      if (snap.pacingGear) state.pacingGear = snap.pacingGear;
       if (snap.files) {
-        if (state.files.campaign.path && snap.files.campaign) state.files.campaign.content = snap.files.campaign;
-        if (state.files.character.path && snap.files.character) state.files.character.content = snap.files.character;
+        ['campaign', 'character', 'charState', 'charInventory', 'clocks', 'threads', 'npcs', 'recaps'].forEach((k) => {
+          if (state.files[k]?.path && typeof snap.files[k] === 'string' && snap.files[k]) state.files[k].content = snap.files[k];
+        });
       }
       syncSceneHeaderUI(snap.location || undefined, snap.sceneDesc !== undefined ? snap.sceneDesc : undefined);
-      renderCharacterUI(parseCharacterMarkdown(state.files.character.content || ''));
-      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), true);
+      renderCharacterUI(parseCharacterMarkdown(getCombinedCharacterMarkdown()));
+      renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
       renderCompanionsUI(); renderCombatTrackerUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI();
       saveCampaignMemory(); renderStoryLogFromState();
       const cfg = getConfig();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
         const dirty = new Set();
-        if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign');
-        if (state.files.character.path && state.files.character.content) dirty.add('character');
+        ['campaign', 'character', 'charState', 'charInventory', 'clocks', 'threads', 'npcs', 'recaps'].forEach((k) => {
+          if (state.files[k]?.path && state.files[k]?.content) dirty.add(k);
+        });
         if (state.files.sessionLog.path) { state.files.sessionLog.content = buildSessionLogMarkdown(cfg); dirty.add('sessionLog'); }
         if (dirty.size > 0) {
           await beginBusyState('Restoring to GitHub...', snap.label || sourceLabel, 'story');
@@ -1541,12 +1549,12 @@
       const isSave = !isDmg && !isInit && !isAtk && (req.purpose === 'save' || /\bsave\b|\bsaving\s*throw\b/i.test(`${req.label} ${req.skillOrStat}`));
       const rollPurpose = isDmg ? 'damage' : isInit ? 'initiative' : isAtk ? 'attack' : isSave ? 'save' : 'skill';
       const dcNum = (isDmg || isInit) ? 0 : (Number(req.dcOrAc) || 0);
-      const dmgSpec = isAtk ? extractWeaponDamageForAction(state.files.character.content || '', req.label || req.skillOrStat, q.actionText) : null;
+      const dmgSpec = isAtk ? extractWeaponDamageForAction(getCombinedCharacterMarkdown(), req.label || req.skillOrStat, q.actionText) : null;
       const stepLabel = q.requests.length > 1 ? `[Roll ${q.currentIndex + 1}/${q.requests.length}] ${req.label}` : req.label;
       let finalDiceCount = parsedFormula.diceCount, finalSides = parsedFormula.sides, finalMod = parsedFormula.mod;
       if (isAtk && finalMod === 0) {
         const isSpell = /\b(fire\s*bolt|scorching\s*ray|eldritch\s*blast|ray\s*of\s*frost|shocking\s*grasp|chill\s*touch|spell)\b/i.test(`${req.label} ${req.skillOrStat}`);
-        finalMod = isSpell ? getSpellAttackMod(state.files.character.content || '') : getActiveWeaponProfile().atkMod;
+        finalMod = isSpell ? getSpellAttackMod(getCombinedCharacterMarkdown()) : getActiveWeaponProfile().atkMod;
       }
       if (isDmg && /\bfire\s*bolt\b/i.test(`${req.label} ${req.skillOrStat} ${q.actionText}`)) { finalDiceCount = getCantripDiceCount(getCharacterLevel()); finalSides = 10; finalMod = 0; }
       else if (isDmg && /\bburning\s*hands\b/i.test(`${req.label} ${req.skillOrStat} ${q.actionText}`)) { finalDiceCount = 3; finalSides = 6; finalMod = 0; }
@@ -1619,7 +1627,7 @@ RULES:
 - Non-Roll Actions (Shield, equip/stow shield, Hex, Hexblade's Curse, Faerie Fire, Darkness, Dodge, Disengage, Dash, Mage Armor, resting, drinking potion out of peril): \`requiresRolls: false, rolls: []\`.
 === AUTHORITATIVE GAME STATE ===\n${JSON.stringify(authStateSnapshot, null, 2)}
 === RECENT SCENE CONTEXT ===\n${recentDm || state.campaignMeta?.openingIntro || 'Opening scene.'}
-=== CHARACTER SHEET ===\n${trimMarkdownNotes(combinedChar, 6)}`;
+=== WEAPONS, FEATURES & SPELLS ===\n${trimMarkdownNotes(state.files?.character?.content || '', 4).slice(0, 1800)}`;
 
       const step2Schema = { type: 'OBJECT', properties: { requiresRolls: { type: 'BOOLEAN' }, setupNarration: { type: 'STRING' }, rolls: { type: 'ARRAY', items: { type: 'OBJECT', properties: { id: { type: 'STRING' }, label: { type: 'STRING' }, skillOrStat: { type: 'STRING' }, formula: { type: 'STRING' }, dcOrAc: { type: 'INTEGER' }, purpose: { type: 'STRING', enum: ['initiative', 'attack', 'damage', 'save', 'skill', 'contested'] }, stakesIfFail: { type: 'STRING' } }, required: ['id', 'label', 'skillOrStat', 'formula', 'dcOrAc', 'purpose', 'stakesIfFail'] } }, immediateStateDelta: { type: 'OBJECT', properties: { hpChange: { type: 'INTEGER' }, tempHp: { type: 'INTEGER' }, addCondition: { type: 'STRING' }, removeCondition: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['hpChange', 'tempHp', 'addCondition', 'removeCondition', 'notes'] } }, required: ['requiresRolls', 'setupNarration', 'rolls', 'immediateStateDelta'] };
       const step2Order = [cfg.geminiModel || 'gemini-2.5-flash', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', ...MODEL_PRESETS];
@@ -2258,7 +2266,7 @@ RULES:
       return { name: 'Weapon', atkMod: 3, count: 1, sides: 8, dmgMod: 0 };
     }
 
-    function getActiveWeaponProfile() { const base = extractPrimaryWeaponProfile(state.files.character.content || ''); return (state.equippedWeapon && state.equippedWeapon.name) ? { ...base, ...state.equippedWeapon } : base; }
+    function getActiveWeaponProfile() { const base = extractPrimaryWeaponProfile(getCombinedCharacterMarkdown()); return (state.equippedWeapon && state.equippedWeapon.name) ? { ...base, ...state.equippedWeapon } : base; }
 
     function setEquippedWeaponProfile(nextWep, announce = true) {
       if (!nextWep || !nextWep.name) return false;
@@ -2678,11 +2686,6 @@ const saves = ABILITY_SAVES.map((ab) => {
       document.getElementById('skills-grid').innerHTML = parsed.skills.map((sk) => `<button type="button" data-skill="${escapeHtml(sk.name)}" data-mod="${sk.mod}" class="skill-btn min-h-[40px] px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(sk.name)}</span><span class="text-amber-400 shrink-0">${sk.mod >= 0 ? `+${sk.mod}` : sk.mod}</span></button>`).join('');
       const savesGrid = document.getElementById('saves-grid');
       if (savesGrid) savesGrid.innerHTML = (parsed.saves || []).map((sv) => `<button type="button" data-save="${escapeHtml(sv.name)}" data-mod="${sv.mod}" class="save-btn min-h-[36px] px-2 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span>${escapeHtml(sv.name)}</span><span class="text-sky-300">${sv.mod >= 0 ? `+${sv.mod}` : sv.mod}</span></button>`).join('');
-      const detailsEl = document.getElementById('char-details');
-      if (detailsEl) {
-        const condHtml = Array.isArray(state.activeConditions) && state.activeConditions.length > 0 ? `<p><span class="text-rose-300 font-semibold">Conditions:</span> <span class="text-rose-200">${escapeHtml(state.activeConditions.join(', '))}</span></p>` : '';
-        detailsEl.innerHTML = condHtml + (parsed.details.length > 0 ? parsed.details.map((d) => `<p><span class="text-stone-400">${escapeHtml(d.label)}:</span> <span class="text-stone-200">${escapeHtml(d.value)}</span></p>`).join('') : (!condHtml ? '<p class="text-stone-400">No extra equipment notes parsed.</p>' : ''));
-      }
       renderCharacterExtrasUI(); renderXpTrackerUI(); renderStatusStripUI(); syncTurnPhaseUI();
     }
 
@@ -2959,7 +2962,9 @@ const saves = ABILITY_SAVES.map((ab) => {
       return { location, tagline, sceneDesc, openingIntro, clocks: clocks.slice(0, 8), milestones: milestones.slice(0, 10) };
     }
 
-    function renderCampaignTrackerUI(parsed, preserveLiveHeader = false) {
+    document.getElementById('milestones-box').innerHTML = parsed.milestones.length > 0 ? `<p class="font-semibold text-stone-300">Milestones &amp; Quests</p>` + parsed.milestones.map((m, idx) => `<p class="${(m.status === 'COMPLETED' || m.status === 'DONE') ? 'text-emerald-400/80 line-through' : (m.status === 'ACTIVE' || m.status === 'IN PROGRESS') ? 'text-amber-300' : 'text-stone-400'}">${idx + 1}. [${escapeHtml(m.status)}] ${escapeHtml(m.text)}</p>`).join('') : '<p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">No milestones found.</p>';
+      renderWorldPatchReviewUI();
+    }
       state.campaignMeta.tagline = parsed.tagline || state.campaignMeta.tagline || ''; state.campaignMeta.openingIntro = parsed.openingIntro || state.campaignMeta.openingIntro || '';
       const subEl = document.getElementById('app-subtitle'); if (subEl) { subEl.textContent = state.campaignMeta.tagline; subEl.classList.toggle('hidden', !state.campaignMeta.tagline); }
       const nextLoc = (preserveLiveHeader && state.campaignMeta.location) ? state.campaignMeta.location : (parsed.location || state.campaignMeta.location), nextDesc = (preserveLiveHeader && state.campaignMeta.sceneDesc) ? state.campaignMeta.sceneDesc : (parsed.sceneDesc || state.campaignMeta.sceneDesc);
@@ -3176,10 +3181,19 @@ const saves = ABILITY_SAVES.map((ab) => {
       }
       const savedCharMd = baseCharMd || (charPath ? (baseline?.characters?.[charPath] || (baseline?.characterPath === charPath ? baseline.character : '')) : '');
       if (charPath && savedCharMd) state.files.character.content = savedCharMd; else if (state.files.character.content) state.files.character.content = cleanFallbackMarkdownReset(state.files.character.content, 'character');
-      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = extractPrimaryWeaponProfile(state.files.character.content || ''); state.companions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '' };
-      renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown(state.files.character.content)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content), false); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
+      if (state.files.charState?.path) state.files.charState.content = baseline?.charState || cleanFallbackMarkdownReset(state.files.charState.content, 'character');
+      if (state.files.charInventory?.path && baseline?.charInventory) state.files.charInventory.content = baseline.charInventory;
+      if (state.files.clocks?.path) state.files.clocks.content = baseline?.clocks || cleanFallbackMarkdownReset(state.files.clocks.content, 'campaign');
+      if (state.files.threads?.path && typeof baseline?.threads === 'string') state.files.threads.content = baseline.threads;
+      if (state.files.npcs?.path && baseline?.npcs) state.files.npcs.content = baseline.npcs;
+      if (state.files.recaps?.path && typeof baseline?.recaps === 'string') state.files.recaps.content = baseline.recaps;
+      state.pendingWorldPatches = []; state.pacingGear = 'NOVEL';
+      const resetCharMd = getCombinedCharacterMarkdown();
+      state.storyEntries = []; state.turnHistory = []; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = extractPrimaryWeaponProfile(resetCharMd); state.companions = []; state.deathSaves = { successes: 0, failures: 0 }; state.oocMode = false; state.oocArtMode = false; state.oocHistory = []; syncOocModeUI(); state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0; state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '', timeWeather: '' };
+      renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI(); renderCharacterUI(parseCharacterMarkdown(resetCharMd)); renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), false); saveCampaignMemory(cfg.profileId); renderStoryLogFromState();
       if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
-        const dirty = new Set(); if (state.files.campaign.path && state.files.campaign.content) dirty.add('campaign'); if (state.files.character.path && state.files.character.content) dirty.add('character');
+        const dirty = new Set();
+        ['campaign', 'character', 'charState', 'charInventory', 'clocks', 'threads', 'npcs', 'recaps'].forEach((k) => { if (state.files[k]?.path && state.files[k]?.content) dirty.add(k); });
         if (state.files.sessionLog.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n\n_Campaign restarted from start checkpoint._\n`; dirty.add('sessionLog'); }
         if (dirty.size > 0) { await beginBusyState('Restarting Campaign...', 'Resetting save files (STORY_ENGINE stays untouched)', 'story'); try { await persistMarkdownToGitHub(cfg, dirty, null); appendSystemMessage('Campaign restarted from Start Checkpoint! (Core story file untouched)', 'success'); } catch (err) { appendSystemMessage(err.message, 'error'); } finally { await endBusyState(); } }
       }
@@ -3492,7 +3506,7 @@ const saves = ABILITY_SAVES.map((ab) => {
       let changed = false; const act = String(actionText || ''), nar = String(dmNarrative || '');
       if (/\bmage\s+armor\b/i.test(act) && state.parsedChar?.ac !== null) {
         const mageAc = 13 + getPlayerInitMod() + (state.shieldEquipped ? 2 : 0);
-        if (mageAc > Number(state.parsedChar.ac)) { state.parsedChar.ac = mageAc; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, 'AC|Armor\\s*Class|Defense', String(mageAc)); appendSystemMessage(`Mage Armor active — AC increased to ${mageAc}.`, 'success'); changed = true; }
+        if (mageAc > Number(state.parsedChar.ac)) { state.parsedChar.ac = mageAc; mutateCharFile('state', (m) => replaceStatInMarkdown(m, 'AC|Armor\\s*Class|Defense', String(mageAc))); appendSystemMessage(`Mage Armor active — AC increased to ${mageAc}.`, 'success'); changed = true; }
       }
       if (/\b(?:have|equip|strap|ready|draw|use)\s+(?:his|my|the)?\s*shield\b|\bshield\s+out\b/i.test(act) && !/\bcast\s+shield\b/i.test(act)) { if (setPhysicalShieldEquipped(true, true)) changed = true; }
       else if (/\b(?:stow|drop|sheathe|remove|unequip)\s+(?:his|my|the)?\s*shield\b/i.test(act)) { if (setPhysicalShieldEquipped(false, true)) changed = true; }
@@ -3501,19 +3515,19 @@ const saves = ABILITY_SAVES.map((ab) => {
       const isLongRest = /\blong\s+rest\b|\bfull\s+night'?s?\s+sleep\b|\bsleep\s+(?:for\s+the\s+night|until\s+(?:morning|dawn))\b|\bcamp\s+for\s+the\s+night\b|\brestore\s+all\s+spell\s+slots\b/i.test(act) || /\b(?:completes?|finishes?|after)\s+(?:a\s+|an\s+)?(?:long\s+rest|full\s+night'?s?\s+sleep)\b/i.test(nar);
       const isShortRest = !isLongRest && (/\bshort\s+rest\b|\btake\s+a\s+breather\b|\brest\s+for\s+(?:an\s+)?hour\b/i.test(act) || /\b(?:completes?|finishes?|after)\s+(?:a\s+)?short\s+rest\b/i.test(nar));
       if (!isLongRest && !isShortRest) return changed;
-      const parsed = state.files.character.content ? parseCharacterMarkdown(state.files.character.content) : state.parsedChar, rawLines = String(state.files.character.content || '').split('\n');
+      const combChar = getCombinedCharacterMarkdown(), parsed = combChar ? parseCharacterMarkdown(combChar) : state.parsedChar, rawLines = combChar.split('\n');
       if (isLongRest && parsed.maxHp !== null && parsed.hp !== parsed.maxHp) {
-        state.parsedChar.hp = parsed.maxHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`);
+        state.parsedChar.hp = parsed.maxHp; mutateCharFile('state', (m) => replaceStatInMarkdown(m, '(?:Current\\s+)?HP|Hit\\s*Points', `${parsed.maxHp} / ${parsed.maxHp}`));
         appendSystemMessage(`Long Rest complete: HP restored to ${parsed.maxHp}/${parsed.maxHp} and all resources recharged.`, 'success'); changed = true;
       } else if (isShortRest && parsed.maxHp !== null && parsed.hp !== null && parsed.hp < parsed.maxHp) {
-        const hitDieRes = (state.parsedChar.resources || []).find((r) => /\bhit\s*di(?:e|ce)\b/i.test(r.name) && r.cur > 0), hdMatch = String(state.files.character.content || '').match(/Hit\s*Dice[^\n]*?\b1?d(6|8|10|12)\b/i);
+        const hitDieRes = (state.parsedChar.resources || []).find((r) => /\bhit\s*di(?:e|ce)\b/i.test(r.name) && r.cur > 0), hdMatch = combChar.match(/Hit\s*Dice[^\n]*?\b1?d(6|8|10|12)\b/i);
         const hdSides = hdMatch ? Number(hdMatch[1]) : (/wizard|sorcerer/i.test(parsed.subtitle || '') ? 6 : /fighter|paladin|ranger/i.test(parsed.subtitle || '') ? 10 : 8);
-        const conMatch = String(state.files.character.content || '').match(/\bCON\b[^\n\d+-]{0,10}([+-]\d+)/i), conMod = conMatch ? Number(conMatch[1]) : 1;
+        const conMatch = combChar.match(/\bCON\b[^\n\d+-]{0,10}([+-]\d+)/i), conMod = conMatch ? Number(conMatch[1]) : 1;
         let curHp = parsed.hp, diceSpent = 0, totalHealed = 0, maxSpend = hitDieRes ? hitDieRes.cur : 1;
         while (curHp < parsed.maxHp && diceSpent < maxSpend) { const heal = Math.max(1, Math.floor(Math.random() * hdSides) + 1 + conMod), before = curHp; curHp = Math.min(parsed.maxHp, curHp + heal); totalHealed += (curHp - before); diceSpent++; }
         if (totalHealed > 0) {
-          state.parsedChar.hp = curHp; if (state.files.character.content) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `${curHp} / ${parsed.maxHp}`);
-          if (hitDieRes) { hitDieRes.cur = Math.max(0, hitDieRes.cur - diceSpent); if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, hitDieRes.name, hitDieRes.cur, hitDieRes.max); }
+          state.parsedChar.hp = curHp; mutateCharFile('state', (m) => replaceStatInMarkdown(m, '(?:Current\\s+)?HP|Hit\\s*Points', `${curHp} / ${parsed.maxHp}`));
+          if (hitDieRes) { hitDieRes.cur = Math.max(0, hitDieRes.cur - diceSpent); mutateCharFile('state', (m) => replaceResourceInMarkdown(m, hitDieRes.name, hitDieRes.cur, hitDieRes.max)); }
           appendSystemMessage(`Short Rest: spent ${diceSpent}d${hdSides} Hit Die and recovered +${totalHealed} HP (${curHp}/${parsed.maxHp}).`, 'success'); changed = true;
         }
       }
@@ -3521,7 +3535,7 @@ const saves = ABILITY_SAVES.map((ab) => {
         const nameLower = String(res.name || '').toLowerCase(), resLine = rawLines.find((l) => l.toLowerCase().includes(nameLower)) || '';
         const markedShortRest = /\bshort\s*rest\b/i.test(resLine), markedLongRest = /\blong\s*rest\b/i.test(resLine) || (/\b(1st|2nd|3rd|4th|5th|6th|7th|8th|9th)\b/i.test(nameLower) && !/\bpact\b/i.test(nameLower));
         const isShortRestPool = !markedLongRest && (markedShortRest || /\b(superiority|pact|ki|focus|channel\s*divinity|second\s*wind|arcane\s*recovery|bardic\s*inspiration|wild\s*shape|war\s*priest|bladesong|action\s*surge|hexblade'?s?\s*curse)\b/i.test(nameLower));
-        if ((isLongRest || isShortRestPool) && res.cur < res.max) { res.cur = res.max; if (state.files.character.content) state.files.character.content = replaceResourceInMarkdown(state.files.character.content, res.name, res.max, res.max); changed = true; }
+        if ((isLongRest || isShortRestPool) && res.cur < res.max) { res.cur = res.max; mutateCharFile('state', (m) => replaceResourceInMarkdown(m, res.name, res.max, res.max)); changed = true; }
       });
       if (state.combatState?.economy) Object.assign(state.combatState.economy, { dodging: false, disengaged: false, actionsRemaining: 1, actionUsed: false, actionSurgeUsed: false, bonusActionUsed: false, reactionUsed: false, sneakAttackUsedThisTurn: false, boomingBladeUsedThisTurn: false, tempAcBonus: 0, tempAcExpiresAtTurnStart: false, tempAcSource: '', movementUsed: false });
       return changed;
@@ -3554,7 +3568,7 @@ const saves = ABILITY_SAVES.map((ab) => {
         if (hpDelta < 0 || lostHpViaDiff > 0) state.deathSaves.failures = Math.min(3, state.deathSaves.failures + ((Boolean(rollObj?.isCrit) || /\bcritical\s+hit\b/i.test(narrative)) ? 2 : 1));
         if (/\bdeath\s*(?:save|saving\s*throw)\b/i.test(String(rollObj?.label || '').toLowerCase()) && rollObj) {
           const isSingleD20 = Number(rollObj.sides) === 20 && (Number(rollObj.diceCount) || 1) === 1;
-          if (isSingleD20 && Number(rollObj.raw) === 20) { state.deathSaves = { successes: 0, failures: 0 }; state.parsedChar.hp = 1; if (state.files.character.content && state.parsedChar.maxHp !== null) state.files.character.content = replaceStatInMarkdown(state.files.character.content, '(?:Current\\s+)?HP|Hit\\s*Points', `1 / ${state.parsedChar.maxHp}`); appendSystemMessage(`Natural 20 on Death Save! ${state.characterName || 'Player'} regains 1 HP!`, 'success'); }
+          if (isSingleD20 && Number(rollObj.raw) === 20) { state.deathSaves = { successes: 0, failures: 0 }; state.parsedChar.hp = 1; if (state.parsedChar.maxHp !== null) mutateCharFile('state', (m) => replaceStatInMarkdown(m, '(?:Current\\s+)?HP|Hit\\s*Points', `1 / ${state.parsedChar.maxHp}`)); appendSystemMessage(`Natural 20 on Death Save! ${state.characterName || 'Player'} regains 1 HP!`, 'success'); }
           else if (isSingleD20 && Number(rollObj.raw) === 1) state.deathSaves.failures = Math.min(3, state.deathSaves.failures + 2);
           else if (Number(rollObj.total) >= 10) state.deathSaves.successes = Math.min(3, state.deathSaves.successes + 1);
           else state.deathSaves.failures = Math.min(3, state.deathSaves.failures + 1);
@@ -3644,15 +3658,17 @@ const saves = ABILITY_SAVES.map((ab) => {
         const baseRecap = state.files.recaps.content?.trim() ? state.files.recaps.content.trim() : '# Campaign Recaps';
         state.files.recaps.content = `${baseRecap}\n- ${dmResult.recap_note.trim()}\n`; dirty.add('recaps');
       }
-      if (dmResult.review_required && ((dmResult.review_required.npc_axes || []).length > 0 || (dmResult.review_required.subplots || []).length > 0 || (dmResult.review_required.retcons || []).length > 0)) {
+      if (dmResult.review_required) {
         const rr = dmResult.review_required;
-        const summary = [...(rr.npc_axes || []).map((n) => `NPC ${n.name}: Trust=${n.trust || '?'}, Friction=${n.friction || '?'}`), ...(rr.subplots || []), ...(rr.retcons || [])].join(' · ');
-        if (summary) appendSystemMessage(`World Patch Proposal (Review): ${summary}`, 'info');
-        if (state.files.npcs?.path && Array.isArray(rr.npc_axes) && rr.npc_axes.length > 0) {
-          rr.npc_axes.forEach((npc) => { state.files.npcs.content = upsertNpcRowInMarkdown(state.files.npcs.content, npc); });
-          dirty.add('npcs');
-        }
+        (rr.npc_axes || []).forEach((npc) => { if (npc?.name) state.pendingWorldPatches.push({ kind: 'npc', data: npc }); });
+        (rr.subplots || []).forEach((sp) => { if (String(sp || '').trim()) state.pendingWorldPatches.push({ kind: 'subplot', data: String(sp).trim() }); });
+        (rr.retcons || []).forEach((rc) => { if (String(rc || '').trim()) state.pendingWorldPatches.push({ kind: 'retcon', data: String(rc).trim() }); });
       }
+      if (Array.isArray(dmResult.asset_requests) && dmResult.asset_requests.length > 0) {
+        const existingIds = new Set((state.files?.assetIndex?.data?.assets || []).map((a) => String(a.id || '').toLowerCase()));
+        dmResult.asset_requests.forEach((ar) => { if (ar?.prompt && !existingIds.has(String(ar.id || '').toLowerCase())) state.pendingWorldPatches.push({ kind: 'asset', data: ar }); });
+      }
+      if (state.pendingWorldPatches.length > 0) { renderWorldPatchReviewUI(); appendSystemMessage(`World Patch waiting in Quest panel (${state.pendingWorldPatches.length} item${state.pendingWorldPatches.length > 1 ? 's' : ''} to Approve/Dismiss).`, 'info'); }
       syncSceneHeaderUI(nextLoc || undefined, nextDesc || undefined);
       if (updateCampaignLocationAndDescInMarkdown(nextLoc, nextDesc)) dirty.add('campaign');
       const step3Delta = (dmResult.state_delta && typeof dmResult.state_delta === 'object') ? dmResult.state_delta : null, rawStep3Hp = Number(step3Delta?.hp_delta) || 0, rawLegacyHp = Number(dmResult.hp_delta) || 0, nonCombatHpDelta = (!inCombatNow && !meta.wasInCombat) ? (rawStep3Hp !== 0 ? rawStep3Hp : rawLegacyHp) : 0;
@@ -3771,7 +3787,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 5. STRICT CANON & ANTI-HALLUCINATION: Follow \`STORY_ENGINE.md\` and \`CAMPAIGN_STATE.md\` strictly. Never invent unscripted trapdoors, secret tunnels, or hidden rooms, and NEVER relocate canonical NPCs, bosses, or quest objectives to match where ${activeFirst} happens to look. A high skill roll in an ordinary or empty spot reveals realistic terrain, lore, or a subtle pointer toward the true path—never fabricated shortcuts.
 6. PACING BRAKE: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Resolve ONLY ${activeFirst}'s immediate action in the current scene—never fast-forward travel, skip intermediate rooms, or rush toward the ending. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
 7. Provide 3-4 diverse \`suggested_options\` in natural story language (never include dice formulas, DCs, or ACs).`;
-      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, pacing_gear: { type: 'STRING', enum: ['NOVEL', 'MID', 'TACTICAL'] }, time_weather: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, clock_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { clock_match: { type: 'STRING' }, delta: { type: 'INTEGER' }, set_value: { type: 'INTEGER' }, reason: { type: 'STRING' } }, required: ['clock_match', 'delta'] } }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] }, text: { type: 'STRING' } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, shield_equipped: { type: 'BOOLEAN' }, equipped_weapon: { type: 'OBJECT', properties: { name: { type: 'STRING' }, atkMod: { type: 'INTEGER' }, count: { type: 'INTEGER' }, sides: { type: 'INTEGER' }, dmgMod: { type: 'INTEGER' } } }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, companion_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, ac: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, status: { type: 'STRING' }, add_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove: { type: 'BOOLEAN' } }, required: ['name'] } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, recap_note: { type: 'STRING' }, review_required: { type: 'OBJECT', properties: { subplots: { type: 'ARRAY', items: { type: 'STRING' } }, npc_axes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, role: { type: 'STRING' }, status: { type: 'STRING' }, trust: { type: 'STRING' }, familiarity: { type: 'STRING' }, leverage: { type: 'STRING' }, friction: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['name'] } }, retcons: { type: 'ARRAY', items: { type: 'STRING' } } } }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
+      const responseSchema = { type: 'OBJECT', properties: { location: { type: 'STRING' }, scene_summary: { type: 'STRING' }, scene_image: { type: 'STRING' }, pacing_gear: { type: 'STRING', enum: ['NOVEL', 'MID', 'TACTICAL'] }, time_weather: { type: 'STRING' }, auto_rolls: { type: 'ARRAY', items: { type: 'STRING' } }, narrative: { type: 'STRING' }, hp_delta: { type: 'INTEGER' }, gold_delta: { type: 'INTEGER' }, xp_delta: { type: 'INTEGER' }, clock_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { clock_match: { type: 'STRING' }, delta: { type: 'INTEGER' }, set_value: { type: 'INTEGER' }, reason: { type: 'STRING' } }, required: ['clock_match', 'delta'] } }, milestone_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { title_match: { type: 'STRING' }, status: { type: 'STRING', enum: ['ACTIVE', 'COMPLETED', 'UPCOMING', 'FAILED'] }, text: { type: 'STRING' } }, required: ['title_match', 'status'] } }, state_delta: { type: 'OBJECT', properties: { hp_delta: { type: 'INTEGER' }, temp_hp: { type: 'INTEGER' }, shield_equipped: { type: 'BOOLEAN' }, equipped_weapon: { type: 'OBJECT', properties: { name: { type: 'STRING' }, atkMod: { type: 'INTEGER' }, count: { type: 'INTEGER' }, sides: { type: 'INTEGER' }, dmgMod: { type: 'INTEGER' } } }, add_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, remove_conditions: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_add: { type: 'ARRAY', items: { type: 'STRING' } }, inventory_remove: { type: 'ARRAY', items: { type: 'STRING' } }, companion_updates: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, ac: { type: 'INTEGER' }, hp_delta: { type: 'INTEGER' }, status: { type: 'STRING' }, add_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove_items: { type: 'ARRAY', items: { type: 'STRING' } }, remove: { type: 'BOOLEAN' } }, required: ['name'] } }, notes: { type: 'STRING' } }, required: ['hp_delta', 'temp_hp', 'add_conditions', 'remove_conditions', 'notes'] }, campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, recap_note: { type: 'STRING' }, review_required: { type: 'OBJECT', properties: { subplots: { type: 'ARRAY', items: { type: 'STRING' } }, npc_axes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, role: { type: 'STRING' }, status: { type: 'STRING' }, trust: { type: 'STRING' }, familiarity: { type: 'STRING' }, leverage: { type: 'STRING' }, friction: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['name'] } }, retcons: { type: 'ARRAY', items: { type: 'STRING' } } } }, asset_requests: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, id: { type: 'STRING' }, tags: { type: 'ARRAY', items: { type: 'STRING' } }, prompt: { type: 'STRING' } } } }, combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] }, combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } }, suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } } }, required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options'] };
       const { recentTurns, compactUserTurn, prompt } = buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults, engineLogs, setupBeat, preDmRollLines), contents = [];
       recentTurns.forEach((t) => { if (t.user) contents.push({ role: 'user', parts: [{ text: t.user }] }); if (t.model) contents.push({ role: 'model', parts: [{ text: t.model }] }); });
       contents.push({ role: 'user', parts: [{ text: isMultiRollSequence ? `${prompt}\n\n[MULTI-ROLL SEQUENCE RESOLVED: ${allQueueResults.length} rolls completed.]` : prompt }] });
@@ -3818,7 +3834,7 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 Character: ${activeChar} (${state.parsedChar?.subtitle || 'Unknown'}) | HP: ${state.parsedChar?.hp ?? '?'}/${state.parsedChar?.maxHp ?? '?'} · Effective AC: ${getEffectiveAc()} (Shield: ${state.shieldEquipped ? 'ON' : 'OFF'}) · Weapon: ${getActiveWeaponProfile().name} · Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'}
 Conditions: ${(state.activeConditions || []).join(', ') || 'None'} | Conc: ${state.concentrationSpell || 'None'} | Companions: ${compSummary}
 Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, ${e.status})`).join('; ') : 'None'}
-=== RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(state.files.character.content, 6)}`;
+=== RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(getCombinedCharacterMarkdown(), 6)}`;
       const contents = []; (state.oocHistory || []).slice(-4).forEach((h) => { if (h.q) contents.push({ role: 'user', parts: [{ text: h.q }] }); if (h.a) contents.push({ role: 'model', parts: [{ text: h.a }] }); }); contents.push({ role: 'user', parts: [{ text: questionText }] });
       const startingModel = cfg.geminiModel || 'gemini-2.5-flash', candidateModels = cfg.geminiKey ? [startingModel, ...MODEL_PRESETS.filter((m) => m !== startingModel)] : [], failures = [];
       for (let i = 0; i < candidateModels.length; i++) {
@@ -4571,7 +4587,7 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
 
     function renderManeuverCardsTray() {
       const tray = document.getElementById('maneuver-cards-tray'); if (!tray) return;
-      const isAttackLike = Boolean(state.isAttackRoll) || /\b(attack|strike|slash|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow)\b/i.test(`${state.skillLabel} ${state.rollDisplayName}`), supRes = getSuperiorityResource(), maneuvers = parseManeuverOptionsFromCharMd(state.files.character.content || '');
+      const isAttackLike = Boolean(state.isAttackRoll) || /\b(attack|strike|slash|javelin|longsword|shortsword|greatsword|dagger|rapier|axe|mace|bow|crossbow)\b/i.test(`${state.skillLabel} ${state.rollDisplayName}`), supRes = getSuperiorityResource(), maneuvers = parseManeuverOptionsFromCharMd(getCombinedCharacterMarkdown());
       if (!isAttackLike || !supRes || Number(supRes.cur) <= 0 || maneuvers.length === 0) { tray.innerHTML = ''; return; }
       const defaultSides = maneuvers[0].dieSides || 8;
       tray.innerHTML = maneuvers.map((man, idx) => { const sides = man.dieSides || defaultSides, active = state.armedManeuver && state.armedManeuver.name === man.name, shortName = man.name.replace(/\s+(?:Attack|Strike)$/i, ''); return `<button type="button" data-man-idx="${idx}" class="maneuver-card-btn flex items-center gap-1.5 px-2 py-1.5 rounded-xl border shadow-md transition cursor-pointer ${active ? 'bg-gradient-to-b from-amber-500/30 to-amber-950/50 border-amber-300 text-amber-100 ring-1 ring-amber-300/70' : 'bg-gradient-to-b from-[#231e31] to-[#161320] border-amber-500/40 hover:border-amber-400 text-amber-200'}"><span class="font-display text-xs font-bold text-amber-300">+1d${sides}</span><span class="h-3 w-px bg-amber-500/30"></span><span class="text-[10px] font-medium">${escapeHtml(shortName)}</span></button>`; }).join('');
