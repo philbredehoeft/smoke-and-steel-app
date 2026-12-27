@@ -3012,7 +3012,11 @@ const saves = ABILITY_SAVES.map((ab) => {
       document.getElementById('milestones-box').innerHTML = parsed.milestones.length > 0 ? `<p class="font-semibold text-stone-300">Milestones &amp; Quests</p>` + parsed.milestones.map((m, idx) => `<p class="${(m.status === 'COMPLETED' || m.status === 'DONE') ? 'text-emerald-400/80 line-through' : (m.status === 'ACTIVE' || m.status === 'IN PROGRESS') ? 'text-amber-300' : 'text-stone-400'}">${idx + 1}. [${escapeHtml(m.status)}] ${escapeHtml(m.text)}</p>`).join('') : '<p class="font-semibold text-stone-300">Milestones &amp; Quests</p><p class="text-stone-400">No milestones found.</p>';
       renderWorldPatchReviewUI();
     }
-
+function renderAssetsUI() {
+      const assetsBox = document.getElementById('assets-box');
+      if (!Array.isArray(state.repoAssets) || state.repoAssets.length === 0) { assetsBox.innerHTML = '<p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets found in configured folder.</p>'; return; }
+      assetsBox.innerHTML = `<p class="font-semibold text-stone-300">Campaign Assets (${state.repoAssets.length})</p><div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">${state.repoAssets.slice(0, 16).map((item, idx) => { const n = item.path.split('/').pop(); return `<button type="button" data-asset-idx="${idx}" class="asset-item w-full text-left px-3 py-2 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-800 flex items-center justify-between gap-2 transition"><span class="truncate text-stone-200">${escapeHtml(n)}</span><span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 font-semibold shrink-0">${/\.(png|jpe?g|webp|gif|svg)$/i.test(n) ? 'IMG' : 'DOC'}</span></button>`; }).join('')}</div>`;
+    }
     async function openAssetModal(assetItem) {
       const modal = document.getElementById('asset-modal'), bodyEl = document.getElementById('asset-modal-body');
       document.getElementById('asset-modal-title').textContent = assetItem.path; bodyEl.innerHTML = '<p class="text-xs text-amber-300">Loading asset from repository...</p>'; modal.classList.remove('hidden');
