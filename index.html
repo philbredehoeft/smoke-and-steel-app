@@ -168,8 +168,8 @@
             <span id="pending-roll-text"></span><button id="btn-clear-roll" type="button" class="text-amber-300 hover:text-white ml-2">Clear</button>
           </div>
 
-          <div class="flex items-center gap-1.5 sm:gap-2">
-            <input id="action-input" type="text" placeholder="What do you do next?" class="flex-1 min-w-0 min-h-[44px] px-3.5 rounded-xl bg-canvas border border-stone-700 focus:border-amber-500 focus:outline-none disabled:opacity-50 text-sm text-stone-100 placeholder:text-stone-500" />
+          <div class="flex items-end gap-1.5 sm:gap-2">
+            <textarea id="action-input" rows="1" placeholder="What do you do next?" class="flex-1 min-w-0 min-h-[44px] max-h-36 py-2.5 px-3.5 rounded-xl bg-canvas border border-stone-700 focus:border-amber-500 focus:outline-none disabled:opacity-50 text-sm text-stone-100 placeholder:text-stone-500 resize-none overflow-y-auto leading-snug"></textarea>
             <button id="btn-toggle-ooc" type="button" class="px-2.5 min-h-[44px] rounded-xl bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 text-xs font-semibold shrink-0 transition">OOC</button>
             <button id="btn-send-turn" type="submit" class="px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition">Send</button>
           </div>
@@ -1927,7 +1927,7 @@ RULES:
       } else if (entry.type === 'ooc') {
         el.className = 'p-4 rounded-xl bg-sky-950/25 border border-sky-400/40 space-y-2.5';
         const artBtnsHtml = entry.offerFreeSvg ? `<div class="flex flex-wrap gap-2 mt-1"><button type="button" data-art-mode="free_raster" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-semibold transition">&#128444; Free AI Painting (No Key)</button><button type="button" data-art-mode="svg" data-svg-prompt="${escapeHtml(entry.question || '')}" class="ooc-svg-fallback-btn px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/35 border border-violet-400/60 text-violet-200 text-xs font-semibold transition">&#127912; Fast Free SVG Art</button></div>` : '';
-        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">${entry.durationStr ? `${escapeHtml(entry.durationStr)} · ` : ''}No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${artBtnsHtml}`;
+        el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-sky-300 font-bold">OOC · Dungeon Master</p><span class="text-[10px] px-2 py-0.5 rounded bg-sky-500/15 border border-sky-400/30 text-sky-200">${entry.durationStr ? `${escapeHtml(entry.durationStr)} · ` : ''}No State Change</span></div><p class="text-xs text-sky-200/90 bg-black/25 px-3 py-2 rounded-lg border border-sky-500/20 break-words whitespace-pre-wrap"><strong>You asked:</strong> ${escapeHtml(entry.question || '')}</p><div class="font-sans text-xs sm:text-sm leading-relaxed text-stone-200 space-y-2">${formatProseHtml(entry.answer || '')}</div>${artBtnsHtml}`;
       } else if (entry.type === 'system') {
         el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-xs space-y-2';
         const toneClass = entry.tone === 'error' ? 'text-rose-300' : entry.tone === 'success' ? 'text-emerald-300' : entry.tone === 'warn' ? 'text-amber-300' : 'text-amber-200';
@@ -4955,7 +4955,17 @@ Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | 
       executePlayerActionTurn(`Make a ${ab} Saving Throw`, { label: `${ab} Saving Throw`, subtitle: `${ab} Save`, mod, dc: 0, sides: 20, diceCount: 1, mode: 'normal' });
     });
 
-    document.getElementById('action-form')?.addEventListener('submit', (e) => { e.preventDefault(); const inp = document.getElementById('action-input'); if (inp) executePlayerActionTurn(inp.value, null); });
+    const actionInputEl = document.getElementById('action-input');
+    function syncActionInputHeight() {
+      if (!actionInputEl) return;
+      actionInputEl.style.height = 'auto';
+      actionInputEl.style.height = `${Math.min(144, Math.max(44, actionInputEl.scrollHeight || 44))}px`;
+    }
+    actionInputEl?.addEventListener('input', syncActionInputHeight);
+    actionInputEl?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.getElementById('action-form')?.requestSubmit(); }
+    });
+    document.getElementById('action-form')?.addEventListener('submit', (e) => { e.preventDefault(); const inp = document.getElementById('action-input'); if (inp) { executePlayerActionTurn(inp.value, null); requestAnimationFrame(syncActionInputHeight); } });
     document.getElementById('btn-toggle-ooc')?.addEventListener('click', () => setOocMode(!state.oocMode));
     document.getElementById('btn-exit-ooc')?.addEventListener('click', () => setOocMode(false));
     document.getElementById('btn-ooc-art-toggle')?.addEventListener('click', () => { if (!state.oocMode) setOocMode(true); state.oocArtMode = !state.oocArtMode; syncOocModeUI(); });
