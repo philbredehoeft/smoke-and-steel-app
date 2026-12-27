@@ -3296,7 +3296,8 @@ function renderAssetsUI() {
         if (/\bshortsword\b|\bvex\b/i.test(caLabel)) state.vexAdvantage = true;
         econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return;
       }
-      if (/\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(labelLower) && !/\battack\b/.test(labelLower)) { if (!isBonusActionText(labelLower) && econ.actionsRemaining > 0) spendOneAction(econ); econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return; }
+      if (/\bdamage\b|\bdmg\b|\bburning\s*hands\b|\btoll\s*the\s*dead\b/i.test(labelLower) && !/\battack\b/.test(labelLower)) { 
+        if (!isBonusActionText(labelLower) && econ.actionsRemaining > 0) spendOneAction(econ); econ.lastRollType = 'damage'; econ.lastRollHit = null; econ.lastRollCrit = false; econ.phase = 'player_turn'; return; }
       if (/\bhealing\b|\bsecond\s*wind\b|\bhit\s*die\b|\bpotion\b/.test(labelLower)) {
         econ.lastRollType = 'healing';
         econ.lastRollHit = null;
