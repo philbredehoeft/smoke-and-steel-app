@@ -90,14 +90,56 @@ function syncInitiativeCollapseUI() {
 function syncRestButtonsUI() { const inCombat = Boolean(state.combatState?.active), sr = document.getElementById('btn-short-rest'), lr = document.getElementById('btn-long-rest'); if (sr) sr.disabled = inCombat; if (lr) lr.disabled = inCombat; }
 
 function syncOocModeUI() {
-  const on = Boolean(state.oocMode), artOn = on && Boolean(state.oocArtMode), btn = document.getElementById('btn-toggle-ooc'), banner = document.getElementById('ooc-mode-banner'), artBtn = document.getElementById('btn-ooc-art-toggle'), labelEl = document.getElementById('ooc-mode-label'), input = document.getElementById('action-input'), sendBtn = document.getElementById('btn-send-turn');
-  if (btn) { btn.textContent = on ? 'OOC: ON' : 'OOC'; btn.className = on ? 'px-2.5 min-h-[44px] rounded-xl bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/60 text-xs font-semibold shrink-0 transition' : 'px-2.5 min-h-[44px] rounded-xl bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 text-xs font-semibold shrink-0 transition'; }
-  if (banner) { banner.classList.toggle('hidden', !on); banner.classList.toggle('flex', on); }
-  if (artBtn) { artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF'; artBtn.className = artOn ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition' : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition'; }
-  if (labelEl) labelEl.innerHTML = artOn ? '<strong>OOC Art Mode</strong> — Draw scene art to preview.' : '<strong>OOC Mode</strong> — Rules, rewind, or art.';
-  if (input) { const fn = (state.characterName && state.characterName !== 'Active Character') ? state.characterName.trim().split(' ')[0] : ''; input.placeholder = artOn ? 'Describe scene art...' : (on ? 'Ask rules, or type "undo", "retry", "save <name>"...' : (fn ? `What does ${fn} do next?` : 'What do you do next?')); }
-  if (sendBtn) { sendBtn.textContent = artOn ? 'Draw Art' : (on ? 'Ask DM' : 'Send'); sendBtn.className = artOn ? 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : (on ? 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition' : 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition')); }
-  const oUndo = document.getElementById('btn-ooc-undo'), oRetry = document.getElementById('btn-ooc-retry');
+  const on = Boolean(state.oocMode);
+  const artOn = on && Boolean(state.oocArtMode);
+  const btn = document.getElementById('btn-toggle-ooc');
+  const banner = document.getElementById('ooc-mode-banner');
+  const artBtn = document.getElementById('btn-ooc-art-toggle');
+  const labelEl = document.getElementById('ooc-mode-label');
+  const input = document.getElementById('action-input');
+  const sendBtn = document.getElementById('btn-send-turn');
+
+  if (btn) {
+    btn.textContent = on ? 'OOC: ON' : 'OOC';
+    btn.className = on
+      ? 'px-2.5 min-h-[44px] rounded-xl bg-sky-500/25 hover:bg-sky-500/35 text-sky-200 border border-sky-400/60 text-xs font-semibold shrink-0 transition'
+      : 'px-2.5 min-h-[44px] rounded-xl bg-surfaceAlt hover:bg-stone-700 text-sky-300 border border-stone-700 text-xs font-semibold shrink-0 transition';
+  }
+  if (banner) {
+    banner.classList.toggle('hidden', !on);
+    banner.classList.toggle('flex', on);
+  }
+  if (artBtn) {
+    artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF';
+    artBtn.className = artOn
+      ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition'
+      : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition';
+  }
+  if (labelEl) {
+    labelEl.innerHTML = artOn
+      ? '<strong>OOC Art Mode</strong> — Draw scene art to preview.'
+      : '<strong>OOC Mode</strong> — Rules, rewind, or art.';
+  }
+  if (input) {
+    const fn = (state.characterName && state.characterName !== 'Active Character') ? state.characterName.trim().split(' ')[0] : '';
+    if (artOn) input.placeholder = 'Describe scene art...';
+    else if (on) input.placeholder = 'Ask rules, or type "undo", "retry", "save <name>"...';
+    else input.placeholder = fn ? `What does ${fn} do next?` : 'What do you do next?';
+  }
+  if (sendBtn) {
+    if (artOn) {
+      sendBtn.textContent = 'Draw Art';
+      sendBtn.className = 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-violet-500 hover:bg-violet-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition';
+    } else if (on) {
+      sendBtn.textContent = 'Ask DM';
+      sendBtn.className = 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition';
+    } else {
+      sendBtn.textContent = 'Send';
+      sendBtn.className = 'px-3.5 sm:px-4 min-h-[44px] rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-stone-950 font-semibold text-sm shrink-0 transition';
+    }
+  }
+  const oUndo = document.getElementById('btn-ooc-undo');
+  const oRetry = document.getElementById('btn-ooc-retry');
   if (oUndo) oUndo.disabled = !(Array.isArray(state.undoStack) && state.undoStack.length > 0);
   if (oRetry) oRetry.disabled = !(state.lastFailedRequest || state.lastDmRenderContext);
 }
