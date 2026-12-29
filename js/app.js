@@ -664,8 +664,7 @@ function renderStoryLogFromState() {
   if (!hasDmStory) {
     const intro = state.campaignMeta?.openingIntro || state.campaignMeta?.sceneDesc, firstName = String(state.characterName || 'Adventurer').split(/\s+/)[0], hasKey = Boolean(getConfig().geminiKey || getConfig().openrouterKey);
     const bodyHtml = intro ? `${formatProseHtml(intro)}<p>What does ${escapeHtml(firstName)} do next?</p>` : `<p>Your campaign log is ready. ${hasKey ? 'Click below to set the opening scene, or type your first action.' : 'Open <strong>Settings</strong> to connect GitHub &amp; Gemini.'}</p>`;
-    const beginBtnHtml = hasKey ? `<div class="mt-3 pt-3 border-t border-stone-800/80"><button type="button" class="begin-scene-btn w-full py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs sm:text-sm font-semibold transition">Generate DM Opening Scene</button></div>` : '';
-    log.innerHTML = `<article class="dm-card p-4 rounded-xl bg-surfaceAlt/80 border border-stone-800/90"><p class="text-[11px] uppercase tracking-wider text-amber-400 mb-1.5 font-semibold">Dungeon Master</p><div class="font-serif text-[16.5px] leading-relaxed text-stone-200 space-y-3">${bodyHtml}</div>${beginBtnHtml}</article>`;
+    const beginBtnHtml = `<div class="mt-3 pt-3 border-t border-stone-800/80 flex flex-col sm:flex-row gap-2">${hasKey ? '<button type="button" class="begin-scene-btn flex-1 py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs sm:text-sm font-semibold transition">Generate DM Opening Scene</button>' : ''}<button type="button" class="open-start-wizard-btn flex-1 py-2.5 px-3.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/45 text-violet-200 text-xs sm:text-sm font-semibold transition">&#10024; Start Campaign Page &amp; Creator</button></div>`;
   }
   let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
   const hidePlayerCards = Boolean(getConfig().geminiKey || getConfig().openrouterKey);
@@ -1321,6 +1320,7 @@ document.getElementById('story-log').addEventListener('click', async (e) => {
   }
   if (e.target.closest('.retry-turn-btn')) { await retryLastFailedTurn(); return; }
   if (e.target.closest('.begin-scene-btn') && state.turnPhase === 'IDLE' && !state.isBusy) generateOpeningSceneFromDM();
+  if (e.target.closest('.open-start-wizard-btn')) { launchCampaignWizard({ mode: 'campaign' }); return; }
 });
 
 // Dice overlay events
@@ -1476,14 +1476,16 @@ document.getElementById('btn-scan-repo')?.addEventListener('click', async () => 
   } catch (err) { if (st) { st.textContent = err.message; st.className = 'text-[11px] text-rose-300'; st.classList.remove('hidden'); } }
 });
 
-document.getElementById('btn-open-wizard')?.addEventListener('click', () => {
-  if (typeof window.openCampaignWizard === 'function') { settingsModal.classList.add('hidden'); window.openCampaignWizard(); return; }
+function launchCampaignWizard(opts = { mode: 'campaign' }) {
+  if (typeof window.openCampaignWizard === 'function') { settingsModal?.classList.add('hidden'); window.openCampaignWizard(opts); return; }
   const s = document.createElement('script');
   s.src = 'js/campaign-wizard.js';
-  s.onload = () => { if (typeof window.openCampaignWizard === 'function') { settingsModal.classList.add('hidden'); window.openCampaignWizard(); } };
-  s.onerror = () => appendSystemMessage('2024 Character & Mission Creator (js/campaign-wizard.js) will be added in Pass 2!', 'info');
+  s.onload = () => { if (typeof window.openCampaignWizard === 'function') { settingsModal?.classList.add('hidden'); window.openCampaignWizard(opts); } };
+  s.onerror = () => appendSystemMessage('Could not load js/campaign-wizard.js.', 'error');
   document.body.appendChild(s);
-});
+}
+document.getElementById('btn-open-wizard')?.addEventListener('click', () => launchCampaignWizard({ mode: 'campaign' }));
+document.getElementById('btn-build-ally')?.addEventListener('click', () => launchCampaignWizard({ mode: 'companion' }));
 
 document.getElementById('btn-new-profile')?.addEventListener('click', () => {
   const store = loadStore(), created = makeDefaultProfile({ name: `Campaign ${store.profiles.length + 1}`, ghOwner: document.getElementById('cfg-gh-owner').value.trim(), ghRepo: document.getElementById('cfg-gh-repo').value.trim(), ghBranch: document.getElementById('cfg-gh-branch').value.trim() || 'main', ghToken: document.getElementById('cfg-gh-token').value.trim() });
