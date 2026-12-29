@@ -593,21 +593,26 @@
         <h3 class="font-display text-base text-stone-100 mt-1">Undo a turn or redo a section</h3>
         <p class="text-xs text-stone-400 mt-1.5 leading-relaxed">Undo the last turn, reload a saved section checkpoint (restores HP, slots &amp; GitHub), or reset the campaign.</p>
       </div>
-      <div class="space-y-2 text-xs">
-        <button id="btn-undo-last-turn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 border border-amber-500/50 text-amber-200 font-semibold">Undo Last Turn (Restores Stats &amp; GitHub)</button>
+      <div class="space-y-2.5 text-xs">
+        <button id="btn-undo-last-turn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 border border-amber-500/50 text-amber-200 font-semibold">&#8630; Undo Last Turn (Restores Stats &amp; GitHub)</button>
         <button id="btn-modal-bookmark-section" type="button" class="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold">+ Save Section Checkpoint Here</button>
         <div class="space-y-1.5 pt-1 border-t border-stone-800">
           <p class="text-[11px] font-semibold text-stone-300">Redo from Saved Section Checkpoint:</p>
-          <div id="modal-checkpoints-list" class="space-y-1.5 max-h-36 overflow-y-auto"></div>
+          <div id="modal-checkpoints-list" class="space-y-1.5 max-h-32 overflow-y-auto"></div>
         </div>
         <div class="pt-2 border-t border-stone-800 space-y-2">
-          <button id="btn-clear-chat-only" type="button" class="w-full py-2.5 px-3 rounded-xl bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-100 font-semibold">Clear Chat Only (Keep GitHub Stats)</button>
-          <button id="btn-archive-and-restart" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/50 text-sky-200 font-semibold">Archive Run to Saves/ &amp; Restart</button>
-          <button id="btn-restart-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/50 text-rose-200 font-semibold">Restart Campaign from Start (Updates GitHub)</button>
-          <button id="btn-cancel-clear" type="button" class="w-full py-2.5 px-3 rounded-xl bg-canvas border border-stone-800 text-stone-400 hover:text-stone-200">Cancel</button>
+          <label class="flex items-center gap-2 px-1 text-[11px] text-stone-300 cursor-pointer select-none">
+            <input id="chk-archive-before-reset" type="checkbox" checked class="rounded bg-canvas border-stone-600 text-amber-500" />
+            <span>Archive current run to <code>Saves/</code> before resetting</span>
+          </label>
+          <button id="btn-fresh-start-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 font-semibold">&#10024; Fresh Start (World Intro &amp; New Hero)</button>
+          <button id="btn-restart-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-semibold">Replay Current Hero from Start</button>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-clear-chat-only" type="button" class="py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium">Clear Chat Only</button>
+            <button id="btn-cancel-clear" type="button" class="py-2 px-2.5 rounded-xl bg-canvas border border-stone-800 text-stone-400 hover:text-stone-200">Cancel</button>
+          </div>
         </div>
       </div>
-    </div>
   </div>
 
   <!-- SETTINGS MODAL -->
