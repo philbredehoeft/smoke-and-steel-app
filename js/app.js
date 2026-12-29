@@ -47,7 +47,8 @@ function setOpenDrawer(drawerName) {
 function autoScaleTextarea(el, minHeightPx = 64) {
   if (!el) return; el.style.height = 'auto';
   if (el.scrollHeight > 0) el.style.height = `${Math.max(minHeightPx, el.scrollHeight)}px`;
-  else el.style.height = `${Math.max(minHeightPx, Math.max(2, String(el.value \vert{}\vert{} '').split('\n').length) * 18 + 20)}px`; }  function setNotesSyncBadge(label, tone = 'muted') { state.notesSyncStatus = label; const el = document.getElementById('notes-sync-badge'); if (!el) return; el.textContent = label; el.className = tone === 'ok' ? 'text-[10px] px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-300' : tone === 'busy' ? 'text-[10px] px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/40 text-amber-200' : tone === 'err' ? 'text-[10px] px-2 py-0.5 rounded bg-rose-500/15 border border-rose-500/40 text-rose-300' : 'text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400'; }  function renderNotesUI() { const cfg = getConfig(), titleEl = document.getElementById('notes-campaign-title'), fileEl = document.getElementById('notes-file-label'), listEl = document.getElementById('notes-list'), clearBtn = document.getElementById('btn-clear-all-notes'); if (titleEl) titleEl.textContent = `${cfg.campaignName || 'Campaign'} Notes`;
+  else el.style.height = `${Math.max(minHeightPx, Math.max(2, String(el.value || '').split('\n').length) * 18 + 20)}px`;
+}
   if (fileEl) fileEl.textContent = state.files.notes.path || getCampaignNotesPath(cfg);
   autoScaleTextarea(document.getElementById('note-composer-input'), 64);
   if (!listEl) return;
