@@ -32,6 +32,7 @@
     Tabaxi: { speed: 30, darkvision: 60, traits: 'Cat\'s Claws (1d6 slashing + Climb), Cat\'s Talent (Perception/Stealth), Feline Agility (double speed)' },
     Genasi: { speed: 30, darkvision: 60, lineages: ['Air (Lightning Resist, Feather Fall)', 'Earth (Pass without Trace, Blade Ward)', 'Fire (Fire Resist, Produce Flame)', 'Water (Cold/Acid Resist, Swim 30 ft)'], traits: 'Elemental Reach & Legacy Magic' },
     ShadarKai: { speed: 30, darkvision: 60, traits: 'Blessing of the Raven Queen (Bonus Action teleport + Resistance), Necrotic Resistance, Trance' },
+    Minotaur: { speed: 30, darkvision: 60, bonusHpPerLevel: 0, traits: 'Horns (1d6 piercing unarmed strike), Goring Rush (Bonus Action Dash + Horn attack), Hammering Horns (Bonus Action shove 10 ft), Labyrinthine Recall' },
     Custom: { speed: 30, darkvision: 60, extraSkill: true, traits: 'Custom / Homebrew Lineage (edit traits in History or Sheet after creation)' }
   };
 
@@ -129,6 +130,7 @@
     personalitySamples: pickThree(PERSONALITY_SAMPLES),
     species: 'Human',
     lineage: '',
+    customTraits: '',
     className: 'Fighter',
     classLevel: 1,
     multiclassEnabled: false,
@@ -312,7 +314,8 @@
       '',
       `- **${w.className} ${w.classLevel}:** ${calc.cls.features}`,
       calc.mCls ? `- **${w.multiClassName} ${w.multiClassLevel}:** ${calc.mCls.features}` : '',
-      `- **${w.species}:** ${calc.sp.traits}`,
+      `- **${w.species}:** ${w.species === 'Custom' && w.customTraits.trim() ? w.customTraits.trim() : calc.sp.traits}`,
+      w.species === 'Custom' && w.customTraits.trim() && calc.sp.traits !== w.customTraits.trim() ? `- **Custom Notes:** ${calc.sp.traits}` : '',
       ...calc.feats.map((f) => `- **${f} (Origin Feat):** ${ORIGIN_FEATS[f] || '2024 Origin Feat'}`),
       '',
       calc.cls.spells.length > 0 ? '## Spells\n\n' + calc.cls.spells.map((sp) => `- **${sp}**`).join('\n') + '\n' : '',
@@ -355,6 +358,7 @@
       '## Origin & Identity',
       `- **Gender:** ${w.gender || 'Unspecified'}`,
       `- **Species & Lineage:** ${spLine}`,
+      w.species === 'Custom' && w.customTraits.trim() ? `- **Custom Traits:** ${w.customTraits.trim()}` : '',
       `- **Background:** ${w.background} (${calc.bg.feat})`,
       `- **Appearance:** ${w.appearance || 'Weathered practical adventuring gear.'}`,
       `- **Personality:** ${w.personality || 'Driven, cautious, and quick to improvise.'}`,
@@ -445,9 +449,10 @@
           <div><label class="block text-stone-400 mb-1">Gender</label><select id="wiz-gender" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100"><option value="Male" ${w.gender === 'Male' ? 'selected' : ''}>Male</option><option value="Female" ${w.gender === 'Female' ? 'selected' : ''}>Female</option><option value="Non-binary" ${w.gender === 'Non-binary' ? 'selected' : ''}>Non-binary</option><option value="Unspecified" ${w.gender === 'Unspecified' ? 'selected' : ''}>Unspecified</option></select></div>
         </div>
         ${lineagesHtml}
-        <div class="p-2.5 rounded-xl bg-canvas border border-amber-500/30 text-[11px] text-stone-300">
+        <div class="p-2.5 rounded-xl bg-canvas border border-amber-500/30 text-[11px] text-stone-300 space-y-1.5">
           <p class="text-[10px] uppercase tracking-wider font-bold text-amber-300 mb-0.5">${escapeHtml(w.species)} Traits</p>
           <p>${escapeHtml(sp.traits)}</p>
+          ${w.species === 'Custom' ? `<div><label class="block text-[10px] text-stone-400 mb-1">Custom Traits / Notes (saved to Sheet &amp; History)</label><input id="wiz-custom-traits" type="text" placeholder="e.g. Horns 1d6, Darkvision 60 ft, Keen Scent..." value="${escapeHtml(w.customTraits)}" class="w-full px-2 py-1.5 rounded-lg bg-surface border border-stone-700 text-stone-100 text-[11px]" /></div>` : ''}
         </div>
 
         <div class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 space-y-2 text-xs">
@@ -631,6 +636,7 @@
       w.charName = document.getElementById('wiz-char-name')?.value ?? w.charName;
       w.charAlias = document.getElementById('wiz-char-alias')?.value ?? w.charAlias;
       w.gender = document.getElementById('wiz-gender')?.value || w.gender;
+      if (w.species === 'Custom') w.customTraits = document.getElementById('wiz-custom-traits')?.value ?? w.customTraits;
       w.classLevel = Number(document.getElementById('wiz-class-level')?.value) || w.classLevel;
       if (w.multiclassEnabled) {
         w.multiClassName = document.getElementById('wiz-multiclass-name')?.value || w.multiClassName;
