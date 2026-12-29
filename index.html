@@ -73,12 +73,12 @@
             </div>
             <div class="min-w-0 flex-1 text-left">
               <div class="flex items-center justify-between gap-2">
-                <h3 id="thinking-title" class="font-display text-sm text-amber-200 truncate">Consulting the Dungeon Master...</h3>
-                <span id="thinking-timer" class="shrink-0 px-2 py-0.5 rounded-md bg-black/45 border border-amber-500/40 font-mono text-[11px] font-bold text-amber-300">0.0s</span>
+                <p class="font-semibold text-stone-300">Companions &amp; Allies</p>
+                <div class="flex items-center gap-1">
+                  <button id="btn-build-ally" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/45 text-violet-200 font-semibold">+ 2024 Ally</button>
+                  <button id="btn-toggle-add-ally" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/40 text-sky-300 font-semibold">+ Add Ally</button>
+                </div>
               </div>
-              <p id="thinking-sub" class="text-xs text-stone-300 truncate mt-0.5">Story paused · Browse Sheet, Quest &amp; Notes</p>
-            </div>
-          </div>
         </div>
 
         <div class="shrink-0 px-3 py-1.5 border-b border-stone-800/80 space-y-1.5">
@@ -466,12 +466,26 @@
   <div id="reaction-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm rounded-2xl bg-surface border border-sky-400/60 p-5 space-y-4 shadow-2xl">
       <div><p class="text-[11px] uppercase tracking-widest text-sky-300 font-bold">Reaction Opportunity</p><h3 id="reaction-modal-title" class="font-display text-base text-stone-100 mt-1">Cast Shield?</h3><p id="reaction-modal-desc" class="text-xs text-stone-300 mt-1.5 leading-relaxed"></p></div>
-      <div class="space-y-2 text-xs">
-        <button id="btn-cast-shield-reaction" type="button" class="w-full py-2.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold transition">Cast Shield (+5 AC · Uses Spell Slot)</button>
-        <button id="btn-decline-shield-reaction" type="button" class="w-full py-2.5 px-3 rounded-xl bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-300 font-semibold transition">Save Slot (Take the Hit)</button>
+      <div class="space-y-2.5 text-xs">
+        <button id="btn-undo-last-turn" type="button" class="w-full py-2.5 px-3 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 disabled:opacity-40 border border-amber-500/50 text-amber-200 font-semibold">&#8630; Undo Last Turn (Restores Stats &amp; GitHub)</button>
+        <button id="btn-modal-bookmark-section" type="button" class="w-full py-2 px-3 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 font-semibold">+ Save Section Checkpoint Here</button>
+        <div class="space-y-1.5 pt-1 border-t border-stone-800">
+          <p class="text-[11px] font-semibold text-stone-300">Redo from Saved Section Checkpoint:</p>
+          <div id="modal-checkpoints-list" class="space-y-1.5 max-h-32 overflow-y-auto"></div>
+        </div>
+        <div class="pt-2 border-t border-stone-800 space-y-2">
+          <label class="flex items-center gap-2 px-1 text-[11px] text-stone-300 cursor-pointer select-none">
+            <input id="chk-archive-before-reset" type="checkbox" checked class="rounded bg-canvas border-stone-600 text-amber-500" />
+            <span>Archive current run to <code>Saves/</code> before resetting</span>
+          </label>
+          <button id="btn-fresh-start-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/50 text-violet-200 font-semibold">&#10024; Fresh Start (World Intro &amp; New Hero)</button>
+          <button id="btn-restart-campaign" type="button" class="w-full py-2.5 px-3 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-200 font-semibold">Replay Current Hero from Start</button>
+          <div class="grid grid-cols-2 gap-2 pt-1">
+            <button id="btn-clear-chat-only" type="button" class="py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-300 font-medium">Clear Chat Only</button>
+            <button id="btn-cancel-clear" type="button" class="py-2 px-2.5 rounded-xl bg-canvas border border-stone-800 text-stone-400 hover:text-stone-200">Cancel</button>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>
 
   <!-- 3D POLYHEDRAL ROLL OVERLAY MODAL -->
   <div id="roll-overlay" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4">
