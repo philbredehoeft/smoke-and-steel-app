@@ -375,21 +375,29 @@ async function beginBusyState(title, sub = 'Story paused · Browse Sheet, Quest 
   state.busyStepStartMs = state.busyStartMs;
   state.lastTurnDurationStr = '';
   renderThinkingModeVisual(inferredMode);
-  document.getElementById('thinking-title').textContent = title;
-  document.getElementById('thinking-sub').textContent = sub;
+
+  const titleEl = document.getElementById('thinking-title');
+  const subEl = document.getElementById('thinking-sub') || document.getElementById('thinking-status');
+  const overlayEl = document.getElementById('thinking-overlay');
+
+  if (titleEl) titleEl.textContent = title;
+  if (subEl) subEl.textContent = sub;
+
   updateThinkingTimerDisplay();
   if (state.busyTimerInterval) clearInterval(state.busyTimerInterval);
   state.busyTimerInterval = setInterval(updateThinkingTimerDisplay, 100);
   document.getElementById('story-thinking-dim')?.classList.remove('hidden');
-  document.getElementById('thinking-overlay').style.display = 'flex';
+  if (overlayEl) overlayEl.style.display = 'flex';
   syncTurnPhaseUI();
   await acquireWakeLock();
 }
 
 function updateBusyState(title, sub, mode = null) {
   if (mode) renderThinkingModeVisual(mode);
-  if (title) document.getElementById('thinking-title').textContent = title;
-  if (sub) document.getElementById('thinking-sub').textContent = sub;
+  const titleEl = document.getElementById('thinking-title');
+  const subEl = document.getElementById('thinking-sub') || document.getElementById('thinking-status');
+  if (title && titleEl) titleEl.textContent = title;
+  if (sub && subEl) subEl.textContent = sub;
   state.busyStepStartMs = performance.now();
 }
 
