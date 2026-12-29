@@ -705,12 +705,28 @@ function scrollToLatestDmCard(smooth = false) {
 
 function renderStoryLogFromState() {
   const log = document.getElementById('story-log'); log.innerHTML = '';
-  const hasDmStory = state.storyEntries.some((e) => e.type === 'dm');
-  if (!hasDmStory) {
-    const intro = state.campaignMeta?.openingIntro || state.campaignMeta?.sceneDesc, firstName = String(state.characterName || 'Adventurer').split(/\s+/)[0], hasKey = Boolean(getConfig().geminiKey || getConfig().openrouterKey);
-    const bodyHtml = intro ? `${formatProseHtml(intro)}<p>What does ${escapeHtml(firstName)} do next?</p>` : `<p>Your campaign log is ready. ${hasKey ? 'Click below to set the opening scene, or type your first action.' : 'Open <strong>Settings</strong> to connect GitHub &amp; Gemini.'}</p>`;
-    const beginBtnHtml = `<div class="mt-3 pt-3 border-t border-stone-800/80 flex flex-col sm:flex-row gap-2">${hasKey ? '<button type="button" class="begin-scene-btn flex-1 py-2.5 px-3.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/45 text-amber-200 text-xs sm:text-sm font-semibold transition">Generate DM Opening Scene</button>' : ''}<button type="button" class="open-start-wizard-btn flex-1 py-2.5 px-3.5 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/45 text-violet-200 text-xs sm:text-sm font-semibold transition">&#10024; Start Campaign Page &amp; Creator</button></div>`;
-  }
+  const hasEntries = Array.isArray(state.storyEntries) && state.storyEntries.length > 0;
+if (!hasEntries) {
+  const world = typeof getCampaignWorldPrologue === 'function'
+    ? getCampaignWorldPrologue()
+    : {
+        title: getConfig().campaignName || 'Campaign Intro',
+        tagline: 'A new campaign awaits.',
+        prologue: 'Campaign-specific intro goes here. Click below to create your hero.',
+        whoLeads: 'Campaign factions & rulers.',
+        whoFollows: 'Scouts, sellswords, and outcasts.',
+        laws: 'Choices carry weight.'
+      };
+  const prologueEntry = {
+    id: `wp_${Date.now().toString(36)}`,
+    type: 'world_prologue',
+    world
+  };
+  state.storyEntries = [prologueEntry];
+  log.appendChild(buildEntryElement(prologueEntry, false));
+  return;
+}
+  
   let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
   const hidePlayerCards = Boolean(getConfig().geminiKey || getConfig().openrouterKey);
   state.storyEntries.forEach((entry, idx) => {
