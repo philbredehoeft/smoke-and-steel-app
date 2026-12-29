@@ -1,4 +1,4 @@
-/* ================= STANDALONE D&D 2024 CHARACTER & 3-MISSION WIZARD ================= */
+/* ================= STANDALONE D&D 2024 CHARACTER & OPENING HOOKS WIZARD ================= */
 (function () {
   const ABILITIES = ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'];
   const ALL_SKILLS = [
@@ -9,7 +9,9 @@
     ['Stealth', 'DEX'], ['Survival', 'WIS']
   ];
 
+  // 2024 PHB Core Species + Popular Expanded / Underdark & Legacy Options
   const SPECIES_2024 = {
+    // Core 2024 PHB
     Human: { speed: 30, darkvision: 0, extraSkill: true, extraOriginFeat: true, traits: 'Resourceful (Heroic Inspiration after Long Rest), Skillful (+1 skill), Versatile (+1 Origin Feat)' },
     Elf: { speed: 30, darkvision: 60, keenSense: ['Insight', 'Perception', 'Survival'], lineages: ['Drow (120 ft Darkvision, Dancing Lights)', 'High Elf (Prestidigitation)', 'Wood Elf (Speed 35 ft, Druidcraft)'], traits: 'Fey Ancestry, Keen Senses, Trance (4-hour Long Rest)' },
     Dwarf: { speed: 30, darkvision: 120, bonusHpPerLevel: 1, traits: 'Dwarven Resilience (Poison Resistance), Dwarven Toughness (+1 HP/level), Stonecunning' },
@@ -19,7 +21,18 @@
     Goliath: { speed: 35, darkvision: 0, traits: 'Giant Ancestry (Cloud/Fire/Frost/Hill/Stone/Storm boon), Powerful Build, Large Form (Lvl 5)' },
     Orc: { speed: 30, darkvision: 120, traits: 'Adrenaline Rush (Bonus Action Dash + Temp HP), Relentless Endurance (drop to 1 HP instead of 0 once/Long Rest)' },
     Tiefling: { speed: 30, darkvision: 60, lineages: ['Abyssal (Poison Resist, Poison Spray)', 'Chthonic (Necrotic Resist, Chill Touch)', 'Infernal (Fire Resist, Fire Bolt)'], traits: 'Fiendish Legacy, Otherworldly Presence (Thaumaturgy)' },
-    Aasimar: { speed: 30, darkvision: 60, traits: 'Celestial Resistance (Necrotic & Radiant), Healing Hands (Prof d4 heal/Long Rest), Light Bearer (Light cantrip)' }
+    Aasimar: { speed: 30, darkvision: 60, traits: 'Celestial Resistance (Necrotic & Radiant), Healing Hands (Prof d4 heal/Long Rest), Light Bearer (Light cantrip)' },
+    // Expanded / Legacy / Underdark-Friendly Species
+    'Half-Elf': { speed: 30, darkvision: 60, extraSkill: true, traits: 'Fey Ancestry (Advantage vs Charmed), Darkvision 60 ft, Versatile Heritage (+1 skill)' },
+    'Half-Orc': { speed: 30, darkvision: 60, traits: 'Menacing (Intimidation), Relentless Endurance (drop to 1 HP once/Long Rest), Savage Attacks' },
+    Duergar: { speed: 30, darkvision: 120, traits: 'Duergar Resilience (Adv vs Poison/Charmed/Paralyzed), Superior Darkvision 120 ft, Psionic Fortitude (Enlarge/Invisibility at Lvl 3/5)' },
+    'Deep Gnome': { speed: 30, darkvision: 120, traits: 'Gnomish Cunning (Adv on INT/WIS/CHA saves), Gift of the Svirfneblin (Disguise Self/Nondetection), Svirfneblin Camouflage' },
+    Goblin: { speed: 30, darkvision: 60, traits: 'Fey Ancestry, Fury of the Small (+Prof dmg once/turn), Nimble Escape (Bonus Action Disengage/Hide)' },
+    Kobold: { speed: 30, darkvision: 60, traits: 'Draconic Cry (Bonus Action Adv for allies within 10 ft), Kobold Legacy (Craftiness/Defiance/Sorcery)' },
+    Tabaxi: { speed: 30, darkvision: 60, traits: 'Cat\'s Claws (1d6 slashing + Climb), Cat\'s Talent (Perception/Stealth), Feline Agility (double speed)' },
+    Genasi: { speed: 30, darkvision: 60, lineages: ['Air (Lightning Resist, Feather Fall)', 'Earth (Pass without Trace, Blade Ward)', 'Fire (Fire Resist, Produce Flame)', 'Water (Cold/Acid Resist, Swim 30 ft)'], traits: 'Elemental Reach & Legacy Magic' },
+    ShadarKai: { speed: 30, darkvision: 60, traits: 'Blessing of the Raven Queen (Bonus Action teleport + Resistance), Necrotic Resistance, Trance' },
+    Custom: { speed: 30, darkvision: 60, extraSkill: true, traits: 'Custom / Homebrew Lineage (edit traits in History or Sheet after creation)' }
   };
 
   const BACKGROUNDS_2024 = {
@@ -27,25 +40,25 @@
     Artisan: { stats: ['STR', 'DEX', 'INT'], feat: 'Crafter', skills: ['Investigation', 'Persuasion'], tool: "Artisan's Tools", gear: "Artisan's Tools, 2 Pouches, Traveler's Clothes, 32 gp" },
     Charlatan: { stats: ['DEX', 'CON', 'CHA'], feat: 'Skilled', skills: ['Deception', 'Sleight of Hand'], tool: 'Forgery Kit', gear: 'Forgery Kit, Costume, Fine Clothes, 15 gp' },
     Criminal: { stats: ['DEX', 'CON', 'INT'], feat: 'Alert', skills: ['Sleight of Hand', 'Stealth'], tool: "Thieves' Tools", gear: "2 Daggers, Thieves' Tools, Crowbar, 2 Pouches, Traveler's Clothes, 16 gp" },
-    Entertainer: { stats: ['STR', 'DEX', 'CHA'], feat: 'Musician', skills: ['Acrobatics', 'Performance'], tool: 'Musical Instrument', gear: 'Musical Instrument, 2 Costumes, Mirror, Perfume, Traveler\'s Clothes, 11 gp' },
+    Entertainer: { stats: ['STR', 'DEX', 'CHA'], feat: 'Musician', skills: ['Acrobatics', 'Performance'], tool: 'Musical Instrument', gear: "Musical Instrument, 2 Costumes, Mirror, Perfume, Traveler's Clothes, 11 gp" },
     Farmer: { stats: ['STR', 'CON', 'WIS'], feat: 'Tough', skills: ['Animal Handling', 'Nature'], tool: "Carpenter's Tools", gear: "Sickle, Carpenter's Tools, Healer's Kit, Iron Pot, Shovel, Traveler's Clothes, 30 gp" },
-    Guard: { stats: ['STR', 'INT', 'WIS'], feat: 'Alert', skills: ['Athletics', 'Perception'], tool: 'Gaming Set', gear: 'Spear, Light Crossbow, 20 Bolts, Gaming Set, Hooded Lantern, Manacles, Quiver, Traveler\'s Clothes, 12 gp' },
+    Guard: { stats: ['STR', 'INT', 'WIS'], feat: 'Alert', skills: ['Athletics', 'Perception'], tool: 'Gaming Set', gear: "Spear, Light Crossbow, 20 Bolts, Gaming Set, Hooded Lantern, Manacles, Quiver, Traveler's Clothes, 12 gp" },
     Guide: { stats: ['DEX', 'CON', 'WIS'], feat: 'Magic Initiate (Druid)', skills: ['Stealth', 'Survival'], tool: "Cartographer's Tools", gear: "Shortbow, 20 Arrows, Cartographer's Tools, Bedroll, Quiver, Tent, Traveler's Clothes, 3 gp" },
-    Hermit: { stats: ['CON', 'WIS', 'CHA'], feat: 'Healer', skills: ['Medicine', 'Religion'], tool: 'Herbalism Kit', gear: 'Quarterstaff, Herbalism Kit, Bedroll, Book (philosophy), Lamp, Oil (3), Traveler\'s Clothes, 16 gp' },
+    Hermit: { stats: ['CON', 'WIS', 'CHA'], feat: 'Healer', skills: ['Medicine', 'Religion'], tool: 'Herbalism Kit', gear: "Quarterstaff, Herbalism Kit, Bedroll, Book (philosophy), Lamp, Oil (3), Traveler's Clothes, 16 gp" },
     Merchant: { stats: ['CON', 'INT', 'CHA'], feat: 'Lucky', skills: ['Animal Handling', 'Persuasion'], tool: "Navigator's Tools", gear: "Navigator's Tools, 2 Pouches, Traveler's Clothes, 22 gp" },
     Noble: { stats: ['STR', 'INT', 'CHA'], feat: 'Skilled', skills: ['History', 'Persuasion'], tool: 'Gaming Set', gear: 'Gaming Set, Fine Clothes, Perfume, Signet Ring, 29 gp' },
     Sage: { stats: ['CON', 'INT', 'WIS'], feat: 'Magic Initiate (Wizard)', skills: ['Arcana', 'History'], tool: "Calligrapher's Supplies", gear: "Quarterstaff, Calligrapher's Supplies, Book (history), Parchment (8), Robe, 8 gp" },
     Sailor: { stats: ['STR', 'DEX', 'WIS'], feat: 'Tavern Brawler', skills: ['Acrobatics', 'Perception'], tool: "Navigator's Tools", gear: "Dagger, Navigator's Tools, Rope, Traveler's Clothes, 20 gp" },
     Scribe: { stats: ['DEX', 'INT', 'WIS'], feat: 'Skilled', skills: ['Investigation', 'Perception'], tool: "Calligrapher's Supplies", gear: "Calligrapher's Supplies, Fine Clothes, Lamp, Oil (3), Parchment (12), 23 gp" },
-    Soldier: { stats: ['STR', 'DEX', 'CON'], feat: 'Savage Attacker', skills: ['Athletics', 'Intimidation'], tool: 'Gaming Set', gear: 'Spear, Shortbow, 20 Arrows, Gaming Set, Healer\'s Kit, Quiver, Traveler\'s Clothes, 14 gp' },
+    Soldier: { stats: ['STR', 'DEX', 'CON'], feat: 'Savage Attacker', skills: ['Athletics', 'Intimidation'], tool: 'Gaming Set', gear: "Spear, Shortbow, 20 Arrows, Gaming Set, Healer's Kit, Quiver, Traveler's Clothes, 14 gp" },
     Wayfarer: { stats: ['DEX', 'WIS', 'CHA'], feat: 'Lucky', skills: ['Insight', 'Stealth'], tool: "Thieves' Tools", gear: "2 Daggers, Thieves' Tools, Gaming Set, Bedroll, 2 Pouches, Traveler's Clothes, 16 gp" },
     Custom: { stats: ['STR', 'DEX', 'CON', 'INT', 'WIS', 'CHA'], feat: 'Alert', skills: ['Perception', 'Stealth'], tool: "Thieves' Tools", gear: "Backpack, Bedroll, Rations (5), Rope, Waterskin, Traveler's Clothes, 50 gp" }
   };
 
   const ORIGIN_FEATS = {
-    Alert: 'Add Proficiency Bonus (+2) to Initiative; swap Initiative with a willing ally if neither is Incapacitated.',
+    Alert: 'Add Proficiency Bonus to Initiative; swap Initiative with a willing ally if neither is Incapacitated.',
     Crafter: '3 Artisan Tool proficiencies, 20% discount on nonmagical items, fast-craft simple gear.',
-    Healer: 'Battle Medic (Action w/ Healer\'s Kit spends target Hit Die + Prof); reroll 1s on healing dice.',
+    Healer: "Battle Medic (Action w/ Healer's Kit spends target Hit Die + Prof); reroll 1s on healing dice.",
     Lucky: 'Luck Points equal to Proficiency Bonus/Long Rest (spend for Advantage or impose Disadvantage).',
     'Magic Initiate (Cleric)': '2 Cleric cantrips (e.g., Guidance, Sacred Flame) + 1st-level spell (e.g., Healing Word) 1/Long Rest.',
     'Magic Initiate (Druid)': '2 Druid cantrips (e.g., Shillelagh, Produce Flame) + 1st-level spell (e.g., Goodberry) 1/Long Rest.',
@@ -54,43 +67,79 @@
     'Savage Attacker': 'Once per turn, roll weapon damage dice twice and use either roll.',
     Skilled: 'Gain proficiency in any 3 additional skills or tools.',
     'Tavern Brawler': '1d4 + STR unarmed strike, reroll 1s, Push 5 ft once/turn, improvised weapon proficiency.',
-    Tough: '+2 max HP at Level 1 and +2 HP every level gained thereafter.'
+    Tough: '+2 max HP per level.'
   };
 
   const CLASSES_2024 = {
-    Barbarian: { hd: 12, saves: ['STR', 'CON'], numSkills: 2, skillPool: ['Animal Handling', 'Athletics', 'Intimidation', 'Nature', 'Perception', 'Survival'], castStat: null, masteries: 2, armor: 'Unarmored / Medium', baseAc: (m) => Math.max(10 + m.DEX + m.CON, 14 + Math.min(2, m.DEX)), weapons: [{ name: 'Greataxe', stat: 'STR', die: '1d12', mastery: 'Cleave', tags: 'Melee' }, { name: 'Handaxe', stat: 'STR', die: '1d6', mastery: 'Vex', tags: 'Thrown 20/60' }], gear: ['Greataxe', 'Handaxes (4)', "Explorer's Pack"], resources: ['Rage (2 / 2 · Long Rest)'], features: 'Rage (2/Long Rest, +2 melee dmg, Bludgeoning/Piercing/Slashing resistance), Unarmored Defense, Weapon Mastery (2)', spells: [] },
+    Barbarian: { hd: 12, saves: ['STR', 'CON'], numSkills: 2, skillPool: ['Animal Handling', 'Athletics', 'Intimidation', 'Nature', 'Perception', 'Survival'], castStat: null, masteries: 2, armor: 'Unarmored / Medium', baseAc: (m) => Math.max(10 + m.DEX + m.CON, 14 + Math.min(2, m.DEX)), weapons: [{ name: 'Greataxe', stat: 'STR', die: '1d12', mastery: 'Cleave', tags: 'Melee' }, { name: 'Handaxe', stat: 'STR', die: '1d6', mastery: 'Vex', tags: 'Thrown 20/60' }], gear: ['Greataxe', 'Handaxes (4)', "Explorer's Pack"], resources: ['Rage (2 / 2 · Long Rest)'], features: 'Rage (+2 melee dmg, Bludgeoning/Piercing/Slashing resistance), Unarmored Defense, Weapon Mastery (2)', spells: [] },
     Bard: { hd: 8, saves: ['DEX', 'CHA'], numSkills: 3, skillPool: ALL_SKILLS.map((x) => x[0]), castStat: 'CHA', masteries: 0, armor: 'Leather Armor (11 + DEX)', baseAc: (m) => 11 + m.DEX, weapons: [{ name: 'Rapier', stat: 'DEX', die: '1d8', mastery: 'Vex', tags: 'Finesse' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Leather Armor', 'Rapier', 'Dagger (2)', 'Musical Instrument', "Entertainer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Bardic Inspiration (CHA mod / Long Rest)'], features: 'Bardic Inspiration (1d6 Bonus Action), Spellcasting (CHA)', spells: ['Vicious Mockery (Cantrip)', 'Minor Illusion (Cantrip)', 'Healing Word (1st, Bonus Action)', 'Dissonant Whispers (1st)', 'Faerie Fire (1st, Conc)', 'Charm Person (1st)'] },
     Cleric: { hd: 8, saves: ['WIS', 'CHA'], numSkills: 2, skillPool: ['History', 'Insight', 'Medicine', 'Persuasion', 'Religion'], castStat: 'WIS', masteries: 0, armor: 'Chain Shirt + Shield', baseAc: (m) => 13 + Math.min(2, m.DEX) + 2, shield: true, weapons: [{ name: 'Mace', stat: 'STR', die: '1d6', mastery: 'Sap', tags: 'Melee' }], gear: ['Chain Shirt', 'Shield', 'Mace', 'Holy Symbol', "Priest's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)'], features: 'Divine Order (Protector or Thaumaturge), Spellcasting (WIS)', spells: ['Sacred Flame (Cantrip)', 'Guidance (Cantrip, Conc)', 'Thaumaturgy (Cantrip)', 'Bless (1st, Conc)', 'Healing Word (1st, Bonus Action)', 'Guiding Bolt (1st)'] },
     Druid: { hd: 8, saves: ['INT', 'WIS'], numSkills: 2, skillPool: ['Arcana', 'Animal Handling', 'Insight', 'Medicine', 'Nature', 'Perception', 'Religion', 'Survival'], castStat: 'WIS', masteries: 0, armor: 'Leather Armor + Shield', baseAc: (m) => 11 + m.DEX + 2, shield: true, weapons: [{ name: 'Quarterstaff', stat: 'WIS', die: '1d6', mastery: 'Topple', tags: 'Shillelagh' }], gear: ['Leather Armor', 'Shield', 'Quarterstaff', 'Druidic Focus', "Explorer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)'], features: 'Druidic, Primal Order (Magician or Warden), Spellcasting (WIS)', spells: ['Produce Flame (Cantrip)', 'Shillelagh (Cantrip, Bonus Action)', 'Entangle (1st, Conc)', 'Healing Word (1st, Bonus Action)', 'Faerie Fire (1st, Conc)', 'Thunderwave (1st)'] },
-    Fighter: { hd: 10, saves: ['STR', 'CON'], numSkills: 2, skillPool: ['Acrobatics', 'Animal Handling', 'Athletics', 'History', 'Insight', 'Intimidation', 'Persuasion', 'Perception', 'Survival'], castStat: null, masteries: 3, armor: 'Chain Mail + Shield', baseAc: () => 18, shield: true, weapons: [{ name: 'Longsword', stat: 'STR', die: '1d8', mastery: 'Sap', tags: 'Versatile' }, { name: 'Javelin', stat: 'STR', die: '1d6', mastery: 'Slow', tags: 'Thrown 30/120' }], gear: ['Chain Mail', 'Shield', 'Longsword', 'Javelins (4)', "Dungeoneer's Pack"], resources: ['Second Wind (2 / 2 · Short Rest)'], features: 'Fighting Style (Defense/Dueling/Great Weapon), Second Wind (2 uses, 1d10+1 heal), Weapon Mastery (3)', spells: [] },
+    Fighter: { hd: 10, saves: ['STR', 'CON'], numSkills: 2, skillPool: ['Acrobatics', 'Animal Handling', 'Athletics', 'History', 'Insight', 'Intimidation', 'Persuasion', 'Perception', 'Survival'], castStat: null, masteries: 3, armor: 'Chain Mail + Shield', baseAc: () => 18, shield: true, weapons: [{ name: 'Longsword', stat: 'STR', die: '1d8', mastery: 'Sap', tags: 'Versatile' }, { name: 'Javelin', stat: 'STR', die: '1d6', mastery: 'Slow', tags: 'Thrown 30/120' }], gear: ['Chain Mail', 'Shield', 'Longsword', 'Javelins (4)', "Dungeoneer's Pack"], resources: ['Second Wind (2 / 2 · Short Rest)'], features: 'Fighting Style (Defense/Dueling/Great Weapon), Second Wind (1d10+lvl heal), Weapon Mastery (3)', spells: [] },
     Monk: { hd: 8, saves: ['STR', 'DEX'], numSkills: 2, skillPool: ['Acrobatics', 'Athletics', 'History', 'Insight', 'Religion', 'Stealth'], castStat: null, masteries: 0, armor: 'Unarmored Defense (10 + DEX + WIS)', baseAc: (m) => 10 + m.DEX + m.WIS, weapons: [{ name: 'Unarmed Strike', stat: 'DEX', die: '1d6', mastery: '', tags: 'Martial Arts' }, { name: 'Shortsword', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Finesse' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Shortsword', 'Daggers (5)', "Explorer's Pack"], resources: [], features: 'Martial Arts (1d6 unarmed w/ DEX, Bonus Action unarmed strike), Unarmored Defense', spells: [] },
-    Paladin: { hd: 10, saves: ['WIS', 'CHA'], numSkills: 2, skillPool: ['Athletics', 'Insight', 'Intimidation', 'Medicine', 'Persuasion', 'Religion'], castStat: 'CHA', masteries: 2, armor: 'Chain Mail + Shield', baseAc: () => 18, shield: true, weapons: [{ name: 'Longsword', stat: 'STR', die: '1d8', mastery: 'Sap', tags: 'Melee' }, { name: 'Javelin', stat: 'STR', die: '1d6', mastery: 'Slow', tags: 'Thrown 30/120' }], gear: ['Chain Mail', 'Shield', 'Longsword', 'Javelins (6)', 'Holy Symbol', "Priest's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Lay on Hands Pool (5 / 5 · Long Rest)'], features: 'Lay on Hands (Bonus Action pool = 5 HP), Spellcasting (CHA, 2024 Lvl 1!), Weapon Mastery (2)', spells: ['Divine Smite (1st, Bonus Action)', 'Bless (1st, Conc)', 'Shield of Faith (1st, Bonus Action, Conc)'] },
-    Ranger: { hd: 10, saves: ['STR', 'DEX'], numSkills: 3, skillPool: ['Animal Handling', 'Athletics', 'Insight', 'Investigation', 'Nature', 'Perception', 'Stealth', 'Survival'], castStat: 'WIS', masteries: 2, expertise: 1, armor: 'Studded Leather (12 + DEX)', baseAc: (m) => 12 + m.DEX, weapons: [{ name: 'Longbow', stat: 'DEX', die: '1d8', mastery: 'Slow', tags: 'Range 150/600' }, { name: 'Shortsword', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Finesse' }, { name: 'Scimitar', stat: 'DEX', die: '1d6', mastery: 'Nick', tags: 'Light' }], gear: ['Studded Leather', 'Longbow', 'Arrows (20)', 'Shortsword', 'Scimitar', 'Druidic Focus', "Explorer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', "Hunter's Mark (2 / 2 Free · Long Rest)"], features: "Favored Enemy (Hunter's Mark 2/Long Rest free), Deft Explorer (+1 Expertise), Spellcasting (WIS, 2024 Lvl 1!), Weapon Mastery (2)", spells: ["Hunter's Mark (1st, Bonus Action, Conc)", 'Goodberry (1st)', 'Entangle (1st, Conc)'] },
-    Rogue: { hd: 8, saves: ['DEX', 'INT'], numSkills: 4, skillPool: ['Acrobatics', 'Athletics', 'Deception', 'Insight', 'Intimidation', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'], castStat: null, masteries: 2, expertise: 2, armor: 'Leather Armor (11 + DEX)', baseAc: (m) => 11 + m.DEX, weapons: [{ name: 'Shortsword', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Finesse' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }, { name: 'Shortbow', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Range 80/320' }], gear: ['Leather Armor', 'Shortsword', 'Daggers (2)', 'Shortbow', 'Arrows (20)', "Thieves' Tools", "Burglar's Pack"], resources: [], features: "Sneak Attack (1d6 once/turn), Expertise (2 skills), Thieves' Cant, Weapon Mastery (2)", spells: [] },
-    Sorcerer: { hd: 6, saves: ['CON', 'CHA'], numSkills: 2, skillPool: ['Arcana', 'Deception', 'Insight', 'Intimidation', 'Persuasion', 'Religion'], castStat: 'CHA', masteries: 0, armor: 'Unarmored (10 + DEX · Mage Armor 13 + DEX)', baseAc: (m) => 10 + m.DEX, weapons: [{ name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Daggers (2)', 'Arcane Focus', "Dungeoneer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Innate Sorcery (2 / 2 · Long Rest)'], features: 'Innate Sorcery (Bonus Action, +1 Spell Save DC & Adv on Sorcerer spell attacks for 1 min), Spellcasting (CHA)', spells: ['Fire Bolt (Cantrip)', 'Minor Illusion (Cantrip)', 'Ray of Frost (Cantrip)', 'Mage Hand (Cantrip)', 'Shield (1st, Reaction)', 'Burning Hands (1st)'] },
-    Warlock: { hd: 8, saves: ['WIS', 'CHA'], numSkills: 2, skillPool: ['Arcana', 'Deception', 'History', 'Intimidation', 'Investigation', 'Nature', 'Religion'], castStat: 'CHA', masteries: 0, armor: 'Leather Armor (11 + DEX)', baseAc: (m) => 11 + m.DEX, weapons: [{ name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }, { name: 'Light Crossbow', stat: 'DEX', die: '1d8', mastery: 'Slow', tags: 'Range 80/320' }], gear: ['Leather Armor', 'Daggers (2)', 'Light Crossbow', 'Crossbow Bolts (20)', 'Arcane Focus', "Scholar's Pack"], resources: ['Pact Slot (1 / 1 · Short Rest)'], features: 'Eldritch Invocation (2024 Lvl 1: Pact of the Blade/Tome/Chain or Agonizing Blast), Pact Magic (1 slot, Short Rest)', spells: ['Eldritch Blast (Cantrip)', 'Minor Illusion (Cantrip)', 'Hex (1st, Bonus Action, Conc)', 'Armor of Agathys (1st)'] },
-    Wizard: { hd: 6, saves: ['INT', 'WIS'], numSkills: 2, skillPool: ['Arcana', 'History', 'Insight', 'Investigation', 'Medicine', 'Nature', 'Religion'], castStat: 'INT', masteries: 0, armor: 'Unarmored (10 + DEX · Mage Armor 13 + DEX)', baseAc: (m) => 10 + m.DEX, weapons: [{ name: 'Quarterstaff', stat: 'STR', die: '1d6', mastery: 'Topple', tags: 'Melee' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Quarterstaff', 'Dagger', 'Spellbook', 'Arcane Focus', "Scholar's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Arcane Recovery (1 / 1 · Long Rest)'], features: 'Spellcasting (INT), Ritual Adept, Arcane Recovery (recover 1 slot on Short Rest)', spells: ['Fire Bolt (Cantrip)', 'Mage Hand (Cantrip)', 'Prestidigitation (Cantrip)', 'Mage Armor (1st)', 'Shield (1st, Reaction)', 'Magic Missile (1st)', 'Sleep (1st)'] }
+    Paladin: { hd: 10, saves: ['WIS', 'CHA'], numSkills: 2, skillPool: ['Athletics', 'Insight', 'Intimidation', 'Medicine', 'Persuasion', 'Religion'], castStat: 'CHA', masteries: 2, armor: 'Chain Mail + Shield', baseAc: () => 18, shield: true, weapons: [{ name: 'Longsword', stat: 'STR', die: '1d8', mastery: 'Sap', tags: 'Melee' }, { name: 'Javelin', stat: 'STR', die: '1d6', mastery: 'Slow', tags: 'Thrown 30/120' }], gear: ['Chain Mail', 'Shield', 'Longsword', 'Javelins (6)', 'Holy Symbol', "Priest's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Lay on Hands Pool (5×lvl / Long Rest)'], features: 'Lay on Hands (Bonus Action pool), Spellcasting (CHA, 2024 Lvl 1!), Weapon Mastery (2)', spells: ['Divine Smite (1st, Bonus Action)', 'Bless (1st, Conc)', 'Shield of Faith (1st, Bonus Action, Conc)'] },
+    Ranger: { hd: 10, saves: ['STR', 'DEX'], numSkills: 3, skillPool: ['Animal Handling', 'Athletics', 'Insight', 'Investigation', 'Nature', 'Perception', 'Stealth', 'Survival'], castStat: 'WIS', masteries: 2, expertise: 1, armor: 'Studded Leather (12 + DEX)', baseAc: (m) => 12 + m.DEX, weapons: [{ name: 'Longbow', stat: 'DEX', die: '1d8', mastery: 'Slow', tags: 'Range 150/600' }, { name: 'Shortsword', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Finesse' }, { name: 'Scimitar', stat: 'DEX', die: '1d6', mastery: 'Nick', tags: 'Light' }], gear: ['Studded Leather', 'Longbow', 'Arrows (20)', 'Shortsword', 'Scimitar', 'Druidic Focus', "Explorer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', "Hunter's Mark (2 / 2 Free · Long Rest)"], features: "Favored Enemy (Hunter's Mark free), Deft Explorer (+1 Expertise), Spellcasting (WIS), Weapon Mastery (2)", spells: ["Hunter's Mark (1st, Bonus Action, Conc)", 'Goodberry (1st)', 'Entangle (1st, Conc)'] },
+    Rogue: { hd: 8, saves: ['DEX', 'INT'], numSkills: 4, skillPool: ['Acrobatics', 'Athletics', 'Deception', 'Insight', 'Intimidation', 'Investigation', 'Perception', 'Persuasion', 'Sleight of Hand', 'Stealth'], castStat: null, masteries: 2, expertise: 2, armor: 'Leather Armor (11 + DEX)', baseAc: (m) => 11 + m.DEX, weapons: [{ name: 'Shortsword', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Finesse' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }, { name: 'Shortbow', stat: 'DEX', die: '1d6', mastery: 'Vex', tags: 'Range 80/320' }], gear: ['Leather Armor', 'Shortsword', 'Daggers (2)', 'Shortbow', 'Arrows (20)', "Thieves' Tools", "Burglar's Pack"], resources: [], features: "Sneak Attack (once/turn), Expertise (2 skills), Thieves' Cant, Weapon Mastery (2)", spells: [] },
+    Sorcerer: { hd: 6, saves: ['CON', 'CHA'], numSkills: 2, skillPool: ['Arcana', 'Deception', 'Insight', 'Intimidation', 'Persuasion', 'Religion'], castStat: 'CHA', masteries: 0, armor: 'Unarmored (10 + DEX · Mage Armor 13 + DEX)', baseAc: (m) => 10 + m.DEX, weapons: [{ name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Daggers (2)', 'Arcane Focus', "Dungeoneer's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Innate Sorcery (2 / 2 · Long Rest)'], features: 'Innate Sorcery (Bonus Action, +1 Spell Save DC & Adv on Sorcerer spell attacks), Spellcasting (CHA)', spells: ['Fire Bolt (Cantrip)', 'Minor Illusion (Cantrip)', 'Ray of Frost (Cantrip)', 'Mage Hand (Cantrip)', 'Shield (1st, Reaction)', 'Burning Hands (1st)'] },
+    Warlock: { hd: 8, saves: ['WIS', 'CHA'], numSkills: 2, skillPool: ['Arcana', 'Deception', 'History', 'Intimidation', 'Investigation', 'Nature', 'Religion'], castStat: 'CHA', masteries: 0, armor: 'Leather Armor (11 + DEX)', baseAc: (m) => 11 + m.DEX, weapons: [{ name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }, { name: 'Light Crossbow', stat: 'DEX', die: '1d8', mastery: 'Slow', tags: 'Range 80/320' }], gear: ['Leather Armor', 'Daggers (2)', 'Light Crossbow', 'Crossbow Bolts (20)', 'Arcane Focus', "Scholar's Pack"], resources: ['Pact Slot (1 / 1 · Short Rest)'], features: 'Eldritch Invocation (Pact of the Blade/Tome/Chain or Agonizing Blast), Pact Magic (Short Rest)', spells: ['Eldritch Blast (Cantrip)', 'Minor Illusion (Cantrip)', 'Hex (1st, Bonus Action, Conc)', 'Armor of Agathys (1st)'] },
+    Wizard: { hd: 6, saves: ['INT', 'WIS'], numSkills: 2, skillPool: ['Arcana', 'History', 'Insight', 'Investigation', 'Medicine', 'Nature', 'Religion'], castStat: 'INT', masteries: 0, armor: 'Unarmored (10 + DEX · Mage Armor 13 + DEX)', baseAc: (m) => 10 + m.DEX, weapons: [{ name: 'Quarterstaff', stat: 'STR', die: '1d6', mastery: 'Topple', tags: 'Melee' }, { name: 'Dagger', stat: 'DEX', die: '1d4', mastery: 'Nick', tags: 'Thrown 20/60' }], gear: ['Quarterstaff', 'Dagger', 'Spellbook', 'Arcane Focus', "Scholar's Pack"], resources: ['1st-Level Slots (2 / 2 · Long Rest)', 'Arcane Recovery (1 / 1 · Long Rest)'], features: 'Spellcasting (INT), Ritual Adept, Arcane Recovery (Short Rest)', spells: ['Fire Bolt (Cantrip)', 'Mage Hand (Cantrip)', 'Prestidigitation (Cantrip)', 'Mage Armor (1st)', 'Shield (1st, Reaction)', 'Magic Missile (1st)', 'Sleep (1st)'] }
   };
 
+  const APPEARANCE_SAMPLES = [
+    'Scarred brow, dark weathered oilskin cloak, silver signet worn on a scarred thumb',
+    'Shaved temples, faded clan tattoos along jawline, patched leather armor smelling of rain and ash',
+    'Sharp predatory posture, high-collared slate coat, dull-iron cuffs tucked beneath fingerless gloves',
+    'Braided dark hair threaded with copper wire, notched bracers, amber-flecked eyes that rarely blink',
+    'Lean and wiry, soot-stained tunic, twin belt knives strapped for a fast reverse draw',
+    'Broad-shouldered, frayed cloak pinned with a bone clasp, old burn scar tracing the left forearm'
+  ];
+
+  const PERSONALITY_SAMPLES = [
+    'Dry, gallows humor; never raises their voice when they intend to draw steel.',
+    'Keeps ledgers of every debt and slight—polite to enemies, fiercely protective of the few they trust.',
+    'Pragmatic survivor who listens three times as long as they speak and always sits facing the door.',
+    'Quietly superstitious, muttering old prayers under their breath before opening a locked door.',
+    'Sharp-tongued and restless, bored by court etiquette and quick to test a liar with a grin.',
+    'Carries guilt from a past betrayal and takes dangerous contracts hoping to balance the scale.'
+  ];
+
+  function pickThree(pool) {
+    const copy = [...pool];
+    const out = [];
+    while (out.length < 3 && copy.length) {
+      const i = Math.floor(Math.random() * copy.length);
+      out.push(copy.splice(i, 1)[0]);
+    }
+    return out;
+  }
+
   const w = {
+    mode: 'new', // 'new' | 'create_for_campaign' | 'companion'
     step: 1,
-    targetMode: 'new', // 'new' | 'existing'
+    targetMode: 'existing', // 'new' | 'existing'
     campaignFolder: 'New_Adventure',
     campaignTitle: 'New Adventure',
     settingTone: 'Gritty Forgotten Realms dark fantasy (Smoke & Steel tone)',
     charName: '',
     charAlias: '',
+    gender: 'Male',
     appearance: '',
     personality: '',
+    appearanceSamples: pickThree(APPEARANCE_SAMPLES),
+    personalitySamples: pickThree(PERSONALITY_SAMPLES),
     species: 'Human',
     lineage: '',
     className: 'Fighter',
+    classLevel: 1,
+    multiclassEnabled: false,
+    multiClassName: 'Rogue',
+    multiClassLevel: 1,
     background: 'Soldier',
     humanExtraFeat: 'Tough',
-    scoreMethod: 'roll4d6', // 'roll4d6' | 'standard' | 'pointbuy'
-    rolledSets: [], // array of { rolls:[a,b,c,d], total }
+    scoreMethod: 'roll4d6',
+    rolledSets: [],
     assignedBase: { STR: 15, DEX: 14, CON: 13, INT: 10, WIS: 12, CHA: 8 },
-    asiMode: '2_1', // '2_1' | '1_1_1'
+    asiMode: '2_1',
     asiPlus2: 'STR',
     asiPlus1: 'CON',
     selectedClassSkills: ['Athletics', 'Intimidation'],
@@ -103,6 +152,22 @@
     missionTweak: '',
     loadingMsg: ''
   };
+
+  function totalLevel() {
+    return (Number(w.classLevel) || 1) + (w.multiclassEnabled ? (Number(w.multiClassLevel) || 1) : 0);
+  }
+  function profBonusForLevel(lvl) {
+    if (lvl >= 17) return 6;
+    if (lvl >= 13) return 5;
+    if (lvl >= 9) return 4;
+    if (lvl >= 5) return 3;
+    return 2;
+  }
+  function classLabelStr() {
+    return w.multiclassEnabled
+      ? `${w.className} ${w.classLevel} / ${w.multiClassName} ${w.multiClassLevel}`
+      : `${w.className} ${w.classLevel}`;
+  }
 
   function modOf(score) { return Math.floor((Number(score) - 10) / 2); }
   function fmtMod(n) { return n >= 0 ? `+${n}` : String(n); }
@@ -126,7 +191,11 @@
   function computeCharacterStats() {
     const sp = SPECIES_2024[w.species] || SPECIES_2024.Human;
     const cls = CLASSES_2024[w.className] || CLASSES_2024.Fighter;
+    const mCls = w.multiclassEnabled ? (CLASSES_2024[w.multiClassName] || null) : null;
     const bg = BACKGROUNDS_2024[w.background] || BACKGROUNDS_2024.Soldier;
+    const lvl = totalLevel();
+    const pb = profBonusForLevel(lvl);
+
     const scores = {};
     ABILITIES.forEach((ab) => {
       let val = Number(w.assignedBase[ab]) || 10;
@@ -146,9 +215,12 @@
     const hasAlert = feats.includes('Alert');
     const hasTough = feats.includes('Tough');
 
-    const maxHp = Math.max(1, cls.hd + mods.CON + (hasTough ? 2 : 0) + (sp.bonusHpPerLevel || 0));
+    const avgDie = (hd) => Math.floor(hd / 2) + 1;
+    const primaryHp = cls.hd + mods.CON + Math.max(0, (Number(w.classLevel) || 1) - 1) * (avgDie(cls.hd) + mods.CON);
+    const multiHp = mCls ? (Number(w.multiClassLevel) || 1) * (avgDie(mCls.hd) + mods.CON) : 0;
+    const maxHp = Math.max(1, primaryHp + multiHp + (hasTough ? 2 * lvl : 0) + ((sp.bonusHpPerLevel || 0) * lvl));
     const ac = cls.baseAc(mods);
-    const init = mods.DEX + (hasAlert ? 2 : 0);
+    const init = mods.DEX + (hasAlert ? pb : 0);
 
     const profSkills = new Set(bg.skills);
     (w.selectedClassSkills || []).forEach((sk) => profSkills.add(sk));
@@ -156,21 +228,21 @@
 
     const expSet = new Set(w.selectedExpertise || []);
     const skills = ALL_SKILLS.map(([name, ab]) => {
-      const bonus = expSet.has(name) ? 4 : (profSkills.has(name) ? 2 : 0);
+      const bonus = expSet.has(name) ? pb * 2 : (profSkills.has(name) ? pb : 0);
       return { name, ab, mod: mods[ab] + bonus, prof: profSkills.has(name), exp: expSet.has(name) };
     });
 
-    const castStat = cls.castStat || (feats.some((f) => /Magic Initiate \(Wizard\)/.test(f)) ? 'INT' : feats.some((f) => /Magic Initiate/.test(f)) ? 'WIS' : null);
-    const spellDc = castStat ? 8 + 2 + mods[castStat] : null;
-    const spellAtk = castStat ? 2 + mods[castStat] : null;
+    const castStat = cls.castStat || mCls?.castStat || (feats.some((f) => /Magic Initiate \(Wizard\)/.test(f)) ? 'INT' : feats.some((f) => /Magic Initiate/.test(f)) ? 'WIS' : null);
+    const spellDc = castStat ? 8 + pb + mods[castStat] : null;
+    const spellAtk = castStat ? pb + mods[castStat] : null;
 
     const weapons = cls.weapons.map((wp) => {
       const useStat = wp.stat === 'DEX' ? (mods.DEX >= mods.STR ? 'DEX' : 'STR') : wp.stat;
       const abMod = mods[useStat] ?? mods.STR;
-      return { ...wp, atk: 2 + abMod, dmgMod: abMod };
+      return { ...wp, atk: pb + abMod, dmgMod: abMod };
     });
 
-    return { sp, cls, bg, scores, mods, feats, maxHp, ac, init, profSkills, expSet, skills, castStat, spellDc, spellAtk, weapons };
+    return { sp, cls, mCls, bg, lvl, pb, scores, mods, feats, maxHp, ac, init, profSkills, expSet, skills, castStat, spellDc, spellAtk, weapons };
   }
 
   function syncBackgroundDefaults() {
@@ -194,11 +266,15 @@
     const titleLine = alias ? `${name} (Alias: ${alias})` : name;
     const spLine = w.lineage ? `${w.species} (${w.lineage})` : w.species;
     const slug = slugify(alias || name);
+    const hdStr = calc.mCls
+      ? `${w.classLevel}d${calc.cls.hd} + ${w.multiClassLevel}d${calc.mCls.hd}`
+      : `${calc.lvl}d${calc.cls.hd}`;
     const resLines = [
-      `- **Hit Dice (1d${calc.cls.hd}):** 1 / 1 (Long Rest)`,
-      ...calc.cls.resources.map((r) => `- **${r.split('(')[0].trim()}:** ${r.includes('(') ? r.slice(r.indexOf('(') + 1, r.lastIndexOf(')')) : '1 / 1'}`)
+      `- **Hit Dice (${hdStr}):** ${calc.lvl} / ${calc.lvl} (Long Rest)`,
+      ...calc.cls.resources.map((r) => `- **${r.split('(')[0].trim()}:** ${r.includes('(') ? r.slice(r.indexOf('(') + 1, r.lastIndexOf(')')) : '1 / 1'}`),
+      ...(calc.mCls ? calc.mCls.resources.map((r) => `- **${r.split('(')[0].trim()}:** ${r.includes('(') ? r.slice(r.indexOf('(') + 1, r.lastIndexOf(')')) : '1 / 1'}`) : [])
     ];
-    if (calc.feats.includes('Lucky')) resLines.push('- **Luck Points:** 2 / 2 (Long Rest)');
+    if (calc.feats.includes('Lucky')) resLines.push(`- **Luck Points:** ${calc.pb} / ${calc.pb} (Long Rest)`);
     if (calc.feats.some((f) => /Magic Initiate/i.test(f))) resLines.push('- **Origin Magic (1st):** 1 / 1 (Long Rest)');
 
     const sheetMd = [
@@ -206,11 +282,12 @@
       '',
       `- **True Name:** ${name}`,
       alias ? `- **Alias:** ${alias}` : '',
-      `- **Species:** ${spLine} (2024 PHB)`,
+      `- **Gender:** ${w.gender || 'Unspecified'}`,
+      `- **Species:** ${spLine}`,
       `- **Background:** ${w.background} (${calc.bg.stats.join(' / ')} · Tool: ${calc.bg.tool} · Origin Feat: ${calc.bg.feat})`,
-      `- **Class:** ${w.className} 1`,
-      `- **Level:** 1`,
-      `- **Proficiency Bonus:** +2`,
+      `- **Class:** ${classLabelStr()}`,
+      `- **Level:** ${calc.lvl}`,
+      `- **Proficiency Bonus:** +${calc.pb}`,
       `- **Speed:** ${calc.sp.speed} ft${calc.sp.darkvision ? ` | **Darkvision:** ${calc.sp.darkvision} ft` : ''}`,
       '',
       '## Ability Scores',
@@ -219,7 +296,7 @@
       '',
       '## Saving Throws',
       '',
-      `- ${ABILITIES.map((ab) => { const p = calc.cls.saves.includes(ab); return `**${ab}:** ${fmtMod(calc.mods[ab] + (p ? 2 : 0))}${p ? ' *(Prof)*' : ''}`; }).join(' | ')}`,
+      `- ${ABILITIES.map((ab) => { const p = calc.cls.saves.includes(ab); return `**${ab}:** ${fmtMod(calc.mods[ab] + (p ? calc.pb : 0))}${p ? ' *(Prof)*' : ''}`; }).join(' | ')}`,
       '',
       '## Combat & Weapons',
       '',
@@ -228,12 +305,13 @@
       '',
       '## Skills & Senses',
       '',
-      `- **Initiative:** ${fmtMod(calc.init)}${calc.feats.includes('Alert') ? ' *(Alert +2 included)*' : ''}`,
+      `- **Initiative:** ${fmtMod(calc.init)}${calc.feats.includes('Alert') ? ` *(Alert +${calc.pb} included)*` : ''}`,
       `- ${calc.skills.filter((s) => s.prof || s.mod >= 2).map((s) => `**${s.name}:** ${fmtMod(s.mod)}${s.exp ? ' *(Exp)*' : s.prof ? ' *(Prof)*' : ''}`).join(' | ')}`,
       '',
       '## Features & Traits',
       '',
-      `- **${w.className} 1:** ${calc.cls.features}`,
+      `- **${w.className} ${w.classLevel}:** ${calc.cls.features}`,
+      calc.mCls ? `- **${w.multiClassName} ${w.multiClassLevel}:** ${calc.mCls.features}` : '',
       `- **${w.species}:** ${calc.sp.traits}`,
       ...calc.feats.map((f) => `- **${f} (Origin Feat):** ${ORIGIN_FEATS[f] || '2024 Origin Feat'}`),
       '',
@@ -241,7 +319,7 @@
       '## Tactics & DM Guidance',
       '',
       `- **Personality / Voice:** ${w.personality || 'Resourceful, observant, speaks with sharp clarity under pressure.'}`,
-      `- **Appearance:** ${w.appearance || `${spLine} ${w.className}`}`
+      `- **Appearance:** ${w.appearance || `${w.gender} ${spLine} ${classLabelStr()}`}`
     ].filter(Boolean).join('\n') + '\n';
 
     const stateMd = [
@@ -252,7 +330,7 @@
       ...resLines,
       '- **Concentration:** None',
       '- **Conditions:** None',
-      `- **Gold:** 50 gp | **XP:** 0 / 300`,
+      `- **Gold:** 50 gp | **XP:** 0`,
       ''
     ].join('\n');
 
@@ -275,13 +353,14 @@
       `# ${name} — History & Hooks`,
       '',
       '## Origin & Identity',
+      `- **Gender:** ${w.gender || 'Unspecified'}`,
       `- **Species & Lineage:** ${spLine}`,
       `- **Background:** ${w.background} (${calc.bg.feat})`,
       `- **Appearance:** ${w.appearance || 'Weathered practical adventuring gear.'}`,
       `- **Personality:** ${w.personality || 'Driven, cautious, and quick to improvise.'}`,
       '',
-      '## Opening Mission Hook',
-      `- **${missionObj?.title || 'The Opening Contract'}:** ${missionObj?.hook || 'Steps into a dangerous new frontier.'}`,
+      '## Opening Hook',
+      `- **${missionObj?.title || 'Opening Scene'}:** ${missionObj?.hook || 'Steps into a dangerous new situation.'}`,
       ''
     ].join('\n');
 
@@ -304,16 +383,18 @@
   }
 
   function renderWizard() {
-    const modal = ensureWizardModal(), card = document.getElementById('wizard-card');
+    const card = document.getElementById('wizard-card');
     if (!card) return;
     const calc = computeCharacterStats();
     const bg = BACKGROUNDS_2024[w.background] || BACKGROUNDS_2024.Soldier;
     const sp = SPECIES_2024[w.species] || SPECIES_2024.Human;
     const cls = CLASSES_2024[w.className] || CLASSES_2024.Fighter;
+    const mCls = w.multiclassEnabled ? CLASSES_2024[w.multiClassName] : null;
     const existingFolders = (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean);
+    const hasExistingChars = Array.isArray(state.repoCharacters) && state.repoCharacters.length > 0;
 
     const stepPills = [1, 2, 3, 4].map((n) => {
-      const lbls = { 1: '1. Identity & Class', 2: '2. Background & Stats', 3: '3. Portraits & Art', 4: '4. 3 Intro Missions' };
+      const lbls = { 1: '1. Identity & Class', 2: '2. Background & Stats', 3: '3. Portraits & Art', 4: '4. Opening Hooks' };
       const act = w.step === n;
       return `<button type="button" data-wiz-step="${n}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${act ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-canvas border-stone-800 text-stone-400 hover:text-stone-200'}">${lbls[n]}</button>`;
     }).join('');
@@ -325,31 +406,72 @@
       const lineagesHtml = Array.isArray(sp.lineages)
         ? `<div><label class="block text-stone-400 mb-1">Lineage</label><select id="wiz-lineage" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100 text-xs">${sp.lineages.map((l) => `<option value="${escapeHtml(l)}" ${w.lineage === l ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></div>`
         : '';
+
+      const levelOpts = Array.from({ length: 20 }, (_, i) => i + 1)
+        .map((n) => `<option value="${n}" ${Number(w.classLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
+      const multiLevelOpts = Array.from({ length: 19 }, (_, i) => i + 1)
+        .map((n) => `<option value="${n}" ${Number(w.multiClassLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
+
       bodyHtml = `
-        <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
-          <p class="text-[11px] uppercase tracking-wider font-bold text-amber-300">Campaign Destination</p>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div><label class="block text-stone-400 mb-1">Mode</label><select id="wiz-target-mode" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100"><option value="new" ${w.targetMode === 'new' ? 'selected' : ''}>Create New Campaign Folder</option>${existingFolders.length ? `<option value="existing" ${w.targetMode === 'existing' ? 'selected' : ''}>Add Character to Existing Campaign</option>` : ''}</select></div>
-            ${w.targetMode === 'new'
-              ? `<div><label class="block text-stone-400 mb-1">New Campaign Name</label><input id="wiz-camp-title" type="text" value="${escapeHtml(w.campaignTitle)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>`
-              : `<div><label class="block text-stone-400 mb-1">Existing Folder</label><select id="wiz-existing-folder" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${existingFolders.map((f) => `<option value="${escapeHtml(f)}" ${w.campaignFolder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select></div>`}
+        ${hasExistingChars && w.mode !== 'companion' ? `
+          <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/35 text-xs">
+            <span class="text-sky-200">Already have a hero in this campaign?</span>
+            <button id="wiz-use-existing-btn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold transition">Use Existing Character →</button>
+          </div>` : ''}
+
+        <details class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 text-xs">
+          <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-amber-300 font-semibold">
+            <span>Campaign Destination: ${w.targetMode === 'existing' ? escapeHtml(w.campaignFolder || 'Current Campaign') : escapeHtml(w.campaignTitle)}</span>
+            <span class="text-[10px] text-stone-400 font-normal">Click to change</span>
+          </summary>
+          <div class="space-y-2 pt-2.5 mt-2 border-t border-stone-800">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div><label class="block text-stone-400 mb-1">Mode</label><select id="wiz-target-mode" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100"><option value="new" ${w.targetMode === 'new' ? 'selected' : ''}>Create New Campaign Folder</option>${existingFolders.length ? `<option value="existing" ${w.targetMode === 'existing' ? 'selected' : ''}>Add Character to Existing Campaign</option>` : ''}</select></div>
+              ${w.targetMode === 'new'
+                ? `<div><label class="block text-stone-400 mb-1">New Campaign Name</label><input id="wiz-camp-title" type="text" value="${escapeHtml(w.campaignTitle)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>`
+                : `<div><label class="block text-stone-400 mb-1">Existing Folder</label><select id="wiz-existing-folder" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${existingFolders.map((f) => `<option value="${escapeHtml(f)}" ${w.campaignFolder === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('')}</select></div>`}
+            </div>
+            <div><label class="block text-stone-400 mb-1">World Setting &amp; Tone</label><input id="wiz-setting-tone" type="text" value="${escapeHtml(w.settingTone)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
           </div>
-          <div><label class="block text-stone-400 mb-1">World Setting &amp; Tone</label><input id="wiz-setting-tone" type="text" value="${escapeHtml(w.settingTone)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+        </details>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="sm:col-span-2"><label class="block text-stone-400 mb-1">Character Name</label><input id="wiz-char-name" type="text" placeholder="e.g. Seraphina Vale" value="${escapeHtml(w.charName)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+          <div><label class="block text-stone-400 mb-1">Alias / Title</label><input id="wiz-char-alias" type="text" placeholder="e.g. Ash" value="${escapeHtml(w.charAlias)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
         </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-          <div><label class="block text-stone-400 mb-1">Character Name</label><input id="wiz-char-name" type="text" placeholder="e.g. Seraphina Vale" value="${escapeHtml(w.charName)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
-          <div><label class="block text-stone-400 mb-1">Alias / Title (optional)</label><input id="wiz-char-alias" type="text" placeholder="e.g. Ash" value="${escapeHtml(w.charAlias)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
-          <div><label class="block text-stone-400 mb-1">2024 Species</label><select id="wiz-species" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(SPECIES_2024).map((k) => `<option value="${k}" ${w.species === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
-          <div><label class="block text-stone-400 mb-1">2024 Class (Level 1)</label><select id="wiz-class" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(CLASSES_2024).map((k) => `<option value="${k}" ${w.className === k ? 'selected' : ''}>${k} (d${CLASSES_2024[k].hd})</option>`).join('')}</select></div>
+          <div><label class="block text-stone-400 mb-1">Species / Race (Core + Expanded)</label><select id="wiz-species" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(SPECIES_2024).map((k) => `<option value="${k}" ${w.species === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
+          <div><label class="block text-stone-400 mb-1">Gender</label><select id="wiz-gender" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100"><option value="Male" ${w.gender === 'Male' ? 'selected' : ''}>Male</option><option value="Female" ${w.gender === 'Female' ? 'selected' : ''}>Female</option><option value="Non-binary" ${w.gender === 'Non-binary' ? 'selected' : ''}>Non-binary</option><option value="Unspecified" ${w.gender === 'Unspecified' ? 'selected' : ''}>Unspecified</option></select></div>
         </div>
         ${lineagesHtml}
-        <div class="p-2.5 rounded-xl bg-canvas border border-stone-800 text-[11px] text-stone-300 space-y-1">
-          <p><strong class="text-amber-300">${w.species}:</strong> ${escapeHtml(sp.traits)}</p>
-          <p><strong class="text-sky-300">${w.className} 1:</strong> ${escapeHtml(cls.features)}</p>
+        <div class="p-2.5 rounded-xl bg-canvas border border-amber-500/30 text-[11px] text-stone-300">
+          <p class="text-[10px] uppercase tracking-wider font-bold text-amber-300 mb-0.5">${escapeHtml(w.species)} Traits</p>
+          <p>${escapeHtml(sp.traits)}</p>
         </div>
-        <div class="space-y-2 text-xs">
-          <div><label class="block text-stone-400 mb-1">Visual Appearance (used for Portrait &amp; Art)</label><input id="wiz-appearance" type="text" placeholder="e.g. Weathered half-plate, silver scar across brow, dark travel cloak" value="${escapeHtml(w.appearance)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
-          <div><label class="block text-stone-400 mb-1">Personality / Speech &amp; Backstory Hook</label><input id="wiz-personality" type="text" placeholder="e.g. Dry humor, owes a blood debt to an exiled knight" value="${escapeHtml(w.personality)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+
+        <div class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] uppercase tracking-wider font-bold text-sky-300">Class &amp; Level (Total: Lvl ${calc.lvl})</span>
+            <label class="inline-flex items-center gap-1.5 text-[11px] text-stone-300 cursor-pointer select-none">
+              <input id="wiz-multiclass-chk" type="checkbox" ${w.multiclassEnabled ? 'checked' : ''} class="rounded bg-canvas border-stone-600 text-amber-500" />
+              <span>Multiclass</span>
+            </label>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div class="col-span-2"><label class="block text-stone-400 mb-1">Primary Class</label><select id="wiz-class" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(CLASSES_2024).map((k) => `<option value="${k}" ${w.className === k ? 'selected' : ''}>${k} (d${CLASSES_2024[k].hd})</option>`).join('')}</select></div>
+            <div><label class="block text-stone-400 mb-1">Level</label><select id="wiz-class-level" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${levelOpts}</select></div>
+          </div>
+          ${w.multiclassEnabled ? `
+          <div class="grid grid-cols-3 gap-2 pt-1 border-t border-stone-800">
+            <div class="col-span-2"><label class="block text-stone-400 mb-1">Secondary Class</label><select id="wiz-multiclass-name" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(CLASSES_2024).filter((k) => k !== w.className).map((k) => `<option value="${k}" ${w.multiClassName === k ? 'selected' : ''}>${k} (d${CLASSES_2024[k].hd})</option>`).join('')}</select></div>
+            <div><label class="block text-stone-400 mb-1">Level</label><select id="wiz-multiclass-level" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${multiLevelOpts}</select></div>
+          </div>` : ''}
+        </div>
+        <div class="p-2.5 rounded-xl bg-canvas border border-sky-500/30 text-[11px] text-stone-300 space-y-1">
+          <p class="text-[10px] uppercase tracking-wider font-bold text-sky-300">${escapeHtml(classLabelStr())} Features</p>
+          <p>${escapeHtml(cls.features)}</p>
+          ${mCls ? `<p class="pt-1 border-t border-stone-800"><strong class="text-sky-200">${escapeHtml(w.multiClassName)} ${w.multiClassLevel}:</strong> ${escapeHtml(mCls.features)}</p>` : ''}
         </div>`;
     } else if (w.step === 2) {
       const bgSet = new Set(bg.skills);
@@ -394,16 +516,14 @@
         </div>
 
         <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-semibold text-stone-200">Skills (${bg.skills.join(', ')} from ${w.background} + pick ${cls.numSkills} from ${w.className})</span>
-          </div>
+          <span class="font-semibold text-stone-200 block">Skills (${bg.skills.join(', ')} from ${w.background} + pick ${cls.numSkills} from ${w.className})</span>
           <div class="flex flex-wrap gap-1.5">
             ${classPool.map((sk) => {
               const on = w.selectedClassSkills.includes(sk);
               return `<button type="button" data-wiz-skill="${escapeHtml(sk)}" class="wiz-skill-btn px-2 py-1 rounded-lg border text-[11px] ${on ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200 font-semibold' : 'bg-canvas border-stone-700 text-stone-400'}">${escapeHtml(sk)}</button>`;
             }).join('')}
           </div>
-          ${w.species === 'Human' ? `<div class="pt-1"><label class="text-[11px] text-amber-300">Human Skillful (+1): </label><select id="wiz-extra-skill" class="px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100">${ALL_SKILLS.map((x) => x[0]).filter((s) => !bgSet.has(s) && !w.selectedClassSkills.includes(s)).map((s) => `<option value="${s}" ${w.selectedExtraSkill === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>` : ''}
+          ${sp.extraSkill ? `<div class="pt-1"><label class="text-[11px] text-amber-300">${escapeHtml(w.species)} Bonus Skill (+1): </label><select id="wiz-extra-skill" class="px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100">${ALL_SKILLS.map((x) => x[0]).filter((s) => !bgSet.has(s) && !w.selectedClassSkills.includes(s)).map((s) => `<option value="${s}" ${w.selectedExtraSkill === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>` : ''}
         </div>
 
         <div class="p-2.5 rounded-xl bg-canvas border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -424,10 +544,32 @@
               <button type="button" data-wiz-art="${kind}" data-art-m="svg" class="wiz-art-btn px-2 py-1 rounded-lg bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[11px]">SVG</button>
             </div>
           </div>
-          ${draftObj ? `<div class="rounded-lg overflow-hidden border border-stone-700 bg-canvas max-h-52 flex items-center justify-center">${draftObj.isSvg ? draftObj.svgText : `<img src="${draftObj.dataUrl}" class="max-h-52 object-contain" />`}</div>` : '<p class="text-[11px] text-stone-400">Optional — generate art now or skip to Step 4.</p>'}
+          ${draftObj ? `<div class="rounded-lg overflow-hidden border border-stone-700 bg-canvas max-h-52 flex items-center justify-center">${draftObj.isSvg ? draftObj.svgText : `<img src="${draftObj.dataUrl}" class="max-h-52 object-contain" />`}</div>` : '<p class="text-[11px] text-stone-400">Optional — generate art after tweaking appearance &amp; personality above.</p>'}
         </div>`;
+
       bodyHtml = `
-        <p class="text-xs text-stone-300">Generate a square <strong>Portrait</strong> and a <strong>Full Character Illustration</strong> (styled with your campaign style guide), or skip straight to generating 3 intro missions.</p>
+        <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-semibold text-amber-200">Visual Appearance (used for Portrait &amp; Art)</label>
+            <button id="wiz-shuffle-app-btn" type="button" class="text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">&#8635; 3 New Samples</button>
+          </div>
+          <div class="flex flex-col gap-1">
+            ${w.appearanceSamples.map((s, i) => `<button type="button" data-app-sample="${i}" class="wiz-app-sample text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-stone-800 border border-stone-700/80 text-stone-300 transition">${escapeHtml(s)}</button>`).join('')}
+          </div>
+          <textarea id="wiz-appearance" rows="2" placeholder="Describe face, hair, armor, scars, cloak, lighting..." class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${escapeHtml(w.appearance)}</textarea>
+        </div>
+
+        <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
+          <div class="flex items-center justify-between gap-2">
+            <label class="font-semibold text-sky-200">Personality, Speech &amp; Hook</label>
+            <button id="wiz-shuffle-pers-btn" type="button" class="text-[10px] px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">&#8635; 3 New Samples</button>
+          </div>
+          <div class="flex flex-col gap-1">
+            ${w.personalitySamples.map((s, i) => `<button type="button" data-pers-sample="${i}" class="wiz-pers-sample text-left text-[11px] px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-stone-800 border border-stone-700/80 text-stone-300 transition">${escapeHtml(s)}</button>`).join('')}
+          </div>
+          <textarea id="wiz-personality" rows="2" placeholder="Voice, quirks, secrets, blood debts..." class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${escapeHtml(w.personality)}</textarea>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${renderDraftBox('portrait', w.portraitDraft, 'Portrait (1:1)')}
           ${renderDraftBox('character', w.fullArtDraft, 'Full Character Art')}
@@ -437,19 +579,19 @@
         ? w.missions.map((m, idx) => {
             const sel = w.selectedMissionIdx === idx;
             return `<button type="button" data-miss-idx="${idx}" class="wiz-miss-btn w-full text-left p-3 rounded-xl border transition space-y-1 ${sel ? 'bg-amber-500/15 border-amber-400 ring-1 ring-amber-400/50' : 'bg-surfaceAlt/60 border-stone-800 hover:border-stone-600'}">
-              <div class="flex items-center justify-between gap-2"><span class="font-display text-sm text-amber-200">${idx + 1}. ${escapeHtml(m.title)}</span><span class="text-[10px] px-2 py-0.5 rounded bg-canvas border border-stone-700 text-sky-300">${escapeHtml(m.tone || 'Adventure')}</span></div>
-              <p class="text-[11px] text-stone-400"><strong>Location:</strong> ${escapeHtml(m.location || 'Frontier')} · <strong>Contact:</strong> ${escapeHtml(m.npc || 'Unknown')}</p>
+              <div class="flex items-center justify-between gap-2"><span class="font-display text-sm text-amber-200">${idx + 1}. ${escapeHtml(m.title)}</span><span class="text-[10px] px-2 py-0.5 rounded bg-canvas border border-stone-700 text-sky-300">${escapeHtml(m.tone || 'Opening Hook')}</span></div>
+              <p class="text-[11px] text-stone-400"><strong>Location:</strong> ${escapeHtml(m.location || 'Unknown')} · <strong>Contact:</strong> ${escapeHtml(m.npc || 'Unknown')}</p>
               <p class="text-xs text-stone-200 leading-relaxed">${escapeHtml(m.hook)}</p>
             </button>`;
           }).join('')
-        : '<p class="text-xs text-stone-400">Click <strong>Generate 3 Intro Missions</strong> below to pitch 3 starting hooks tailored to your Level 1 character!</p>';
+        : '<p class="text-xs text-stone-400">Click <strong>Generate</strong> to pitch 3 opening hooks tailored to your species, class, background, and campaign setting.</p>';
       bodyHtml = `
         <div class="flex items-center justify-between gap-2">
-          <p class="text-xs text-stone-300">Pick 1 of 3 Level-1 missions, and the AI will build your full starting campaign files.</p>
-          <button id="wiz-gen-missions-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-bold">${w.missions.length ? '↻ New 3 Hooks' : 'Generate 3 Intro Missions'}</button>
+          <p class="text-xs text-stone-300">Generate 3 tailored opening hooks and pick where your story begins.</p>
+          <button id="wiz-gen-missions-btn" type="button" class="shrink-0 px-3.5 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-bold">${w.missions.length ? '↻ Regenerate' : 'Generate'}</button>
         </div>
         <div class="space-y-2">${mCards}</div>
-        ${w.missions.length > 0 ? `<div class="text-xs"><label class="block text-stone-400 mb-1">Optional Tweak / Request for Chosen Mission</label><input id="wiz-mission-tweak" type="text" placeholder="e.g. Make the contact a rival from my past, start in rain..." value="${escapeHtml(w.missionTweak)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>` : ''}`;
+        ${w.missions.length > 0 ? `<div class="text-xs"><label class="block text-stone-400 mb-1">Optional Tweak for Chosen Hook</label><input id="wiz-mission-tweak" type="text" placeholder="e.g. Start in heavy rain, make the NPC an old rival..." value="${escapeHtml(w.missionTweak)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>` : ''}`;
     }
 
     const footerBtns = `
@@ -461,9 +603,12 @@
         </div>
       </div>`;
 
+    const kicker = w.mode === 'companion' ? '2024 Ally Builder' : 'D&D 2024 Creator';
+    const heading = w.mode === 'companion' ? 'Companion & Ally Builder' : 'Character & Opening Hooks Builder';
+
     card.innerHTML = `
       <div class="flex items-center justify-between gap-2 px-5 py-3.5 border-b border-stone-800 shrink-0">
-        <div><p class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">D&amp;D 2024 Standalone Creator</p><h3 class="font-display text-base text-stone-100">Character &amp; Intro Mission Builder</h3></div>
+        <div><p class="text-[10px] uppercase tracking-widest text-amber-400 font-bold">${kicker}</p><h3 class="font-display text-base text-stone-100">${heading}</h3></div>
         <button id="wiz-close-btn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300 hover:text-white">Close</button>
       </div>
       <div class="px-5 pt-2.5 pb-2 border-b border-stone-800/80 flex flex-wrap gap-1.5 shrink-0">${stepPills}</div>
@@ -473,27 +618,37 @@
     bindWizardEvents();
   }
 
-  function syncStep1Inputs() {
-    if (w.step !== 1) return;
-    w.targetMode = document.getElementById('wiz-target-mode')?.value || w.targetMode;
-    if (w.targetMode === 'new') {
-      w.campaignTitle = document.getElementById('wiz-camp-title')?.value || w.campaignTitle;
-      w.campaignFolder = folderify(w.campaignTitle);
-    } else {
-      w.campaignFolder = document.getElementById('wiz-existing-folder')?.value || w.campaignFolder;
+  function syncVisibleInputs() {
+    if (w.step === 1) {
+      w.targetMode = document.getElementById('wiz-target-mode')?.value || w.targetMode;
+      if (w.targetMode === 'new') {
+        w.campaignTitle = document.getElementById('wiz-camp-title')?.value || w.campaignTitle;
+        w.campaignFolder = folderify(w.campaignTitle);
+      } else {
+        w.campaignFolder = document.getElementById('wiz-existing-folder')?.value || w.campaignFolder;
+      }
+      w.settingTone = document.getElementById('wiz-setting-tone')?.value || w.settingTone;
+      w.charName = document.getElementById('wiz-char-name')?.value ?? w.charName;
+      w.charAlias = document.getElementById('wiz-char-alias')?.value ?? w.charAlias;
+      w.gender = document.getElementById('wiz-gender')?.value || w.gender;
+      w.classLevel = Number(document.getElementById('wiz-class-level')?.value) || w.classLevel;
+      if (w.multiclassEnabled) {
+        w.multiClassName = document.getElementById('wiz-multiclass-name')?.value || w.multiClassName;
+        w.multiClassLevel = Number(document.getElementById('wiz-multiclass-level')?.value) || w.multiClassLevel;
+      }
+    } else if (w.step === 3) {
+      w.appearance = document.getElementById('wiz-appearance')?.value ?? w.appearance;
+      w.personality = document.getElementById('wiz-personality')?.value ?? w.personality;
+    } else if (w.step === 4) {
+      w.missionTweak = document.getElementById('wiz-mission-tweak')?.value ?? w.missionTweak;
     }
-    w.settingTone = document.getElementById('wiz-setting-tone')?.value || w.settingTone;
-    w.charName = document.getElementById('wiz-char-name')?.value || '';
-    w.charAlias = document.getElementById('wiz-char-alias')?.value || '';
-    w.appearance = document.getElementById('wiz-appearance')?.value || '';
-    w.personality = document.getElementById('wiz-personality')?.value || '';
   }
 
   async function generateWizardArt(kind, artMode) {
-    syncStep1Inputs();
+    syncVisibleInputs();
     const cfg = getConfig();
     const spDesc = w.lineage ? `${w.species} (${w.lineage})` : w.species;
-    const raw = `${kind === 'portrait' ? 'Close-up head-and-shoulders character portrait' : 'Full-body character illustration'} of ${w.charName || 'an adventurer'}, ${spDesc} ${w.className}, ${w.appearance || 'weathered practical gear'}. Setting: ${w.settingTone}`;
+    const raw = `${kind === 'portrait' ? 'Close-up head-and-shoulders character portrait' : 'Full-body character illustration'} of ${w.charName || 'an adventurer'}, ${w.gender} ${spDesc} ${classLabelStr()}, ${w.appearance || 'weathered practical gear'}. Setting: ${w.settingTone}`;
     w.loadingMsg = `Generating ${kind} (${artMode})...`;
     renderWizard();
     try {
@@ -515,11 +670,12 @@
   }
 
   async function generateThreeMissions() {
+    syncVisibleInputs();
     const cfg = getConfig();
     if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter API key in Settings first.', 'error'); return; }
     const calc = computeCharacterStats();
     const charMd = buildWizardCharMarkdowns(calc, null);
-    w.loadingMsg = 'Drafting 3 tailored Level-1 intro missions...';
+    w.loadingMsg = 'Generating 3 tailored opening hooks...';
     renderWizard();
     try {
       const schema = {
@@ -539,7 +695,7 @@
         },
         required: ['missions']
       };
-      const sys = `You are a D&D 2024 Campaign Architect. Given a Level 1 character sheet and world tone, pitch 3 VERY different Level-1 opening missions (e.g., 1 stealth/intrigue, 1 mystery/investigation, 1 danger/frontier skirmish) tailored specifically to the character's background, origin feat, and personal hook.`;
+      const sys = `You are a D&D 2024 Campaign Architect. Given a character sheet, species, background, and world tone, pitch 3 VERY different Opening Hooks rooted in the character's exact social standing and origin (for example: a lowly prisoner might face an auction pen, serving wine to a dangerous master, or dousing fires after a raid; a noble or priestess might face a poisoned ritual, a rival's bribe, or a covert purge).`;
       const res = await callLLMWithFallback(cfg, {
         systemPrompt: sys,
         contents: [{ role: 'user', parts: [{ text: `World Tone: ${w.settingTone}\n\nCharacter:\n${charMd.sheetMd}\n${charMd.historyMd}` }] }],
@@ -550,16 +706,16 @@
       const parsed = JSON.parse(res.text || '{}');
       w.missions = Array.isArray(parsed.missions) ? parsed.missions.slice(0, 3) : [];
       w.selectedMissionIdx = 0;
-    } catch (err) { appendSystemMessage(`Mission pitch failed: ${err.message}`, 'error'); }
+    } catch (err) { appendSystemMessage(`Opening hooks failed: ${err.message}`, 'error'); }
     w.loadingMsg = '';
     renderWizard();
   }
 
   async function finalizeAndBuildCampaign() {
+    syncVisibleInputs();
     const cfg = getConfig();
     if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings before saving a campaign.', 'error'); return; }
     if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings first.', 'error'); return; }
-    w.missionTweak = document.getElementById('wiz-mission-tweak')?.value || w.missionTweak;
     const chosen = w.missions[w.selectedMissionIdx] || w.missions[0];
     if (!chosen) return;
 
@@ -570,7 +726,7 @@
     const charDir = `${prefix}Character/${titleCaseName(charFiles.slug).replace(/\s+/g, '_')}`;
     const artDir = `${prefix}Assets/characters/${charFiles.slug}`;
 
-    w.loadingMsg = 'Expanding chosen mission & writing campaign files to GitHub...';
+    w.loadingMsg = 'Expanding chosen hook & writing campaign files to GitHub...';
     renderWizard();
 
     try {
@@ -590,8 +746,8 @@
         required: ['starting_location', 'time_weather', 'active_objective', 'opening_intro', 'clocks', 'npcs', 'threads']
       };
       const expRes = await callLLMWithFallback(cfg, {
-        systemPrompt: 'Expand this chosen Level-1 intro mission into rich starting ledger data for a solo D&D 2024 campaign. Keep mysteries open (2-3 seeds, no premature endings).',
-        contents: [{ role: 'user', parts: [{ text: `Campaign: ${w.campaignTitle}\nTone: ${w.settingTone}\nChosen Mission: ${JSON.stringify(chosen)}\nPlayer Tweaks: ${w.missionTweak || 'None'}\nCharacter:\n${charFiles.sheetMd}\n${charFiles.historyMd}` }] }],
+        systemPrompt: 'Expand this chosen Opening Hook into rich starting ledger data for a solo D&D 2024 campaign. Keep mysteries open (2-3 seeds, no premature endings).',
+        contents: [{ role: 'user', parts: [{ text: `Campaign: ${w.campaignTitle}\nTone: ${w.settingTone}\nChosen Hook: ${JSON.stringify(chosen)}\nPlayer Tweaks: ${w.missionTweak || 'None'}\nCharacter:\n${charFiles.sheetMd}\n${charFiles.historyMd}` }] }],
         schema: expandSchema, jsonMode: true,
         jsonHint: '\nReturn ONLY valid JSON with keys: starting_location, time_weather, active_objective, opening_intro, clocks, npcs, threads, story_engine_notes, visual_anchor.',
         temperature: 0.72, timeoutMs: 45000
@@ -607,7 +763,6 @@
       queuePut(`${charDir}/history.md`, charFiles.historyMd, `Create ${charFiles.name} history`);
       queuePut(`${charDir}/${charFiles.slug}_base.md`, [charFiles.sheetMd, charFiles.stateMd, charFiles.inventoryMd].join('\n\n'), `Save ${charFiles.name} restart base`);
 
-      // Upload character art if generated
       const newAssets = [];
       const today = new Date().toISOString().slice(0, 10);
       if (w.portraitDraft && (w.portraitDraft.rawBase64 || w.portraitDraft.isSvg)) {
@@ -670,7 +825,6 @@
         }
       }
 
-      // Activate profile in local store and load straight into play
       const store = loadStore();
       let prof = store.profiles.find((p) => inferCampaignDirFromPaths(p).toLowerCase() === campDir.toLowerCase());
       if (!prof) {
@@ -707,15 +861,44 @@
 
   function bindWizardEvents() {
     document.getElementById('wiz-close-btn')?.addEventListener('click', closeWizard);
-    document.querySelectorAll('[data-wiz-step]').forEach((b) => b.addEventListener('click', () => { syncStep1Inputs(); w.step = Number(b.dataset.wizStep) || 1; renderWizard(); }));
-    document.getElementById('wiz-prev-btn')?.addEventListener('click', () => { syncStep1Inputs(); w.step = Math.max(1, w.step - 1); renderWizard(); });
-    document.getElementById('wiz-next-btn')?.addEventListener('click', () => { syncStep1Inputs(); w.step = Math.min(4, w.step + 1); renderWizard(); });
+    document.querySelectorAll('[data-wiz-step]').forEach((b) => b.addEventListener('click', () => { syncVisibleInputs(); w.step = Number(b.dataset.wizStep) || 1; renderWizard(); }));
+    document.getElementById('wiz-prev-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.max(1, w.step - 1); renderWizard(); });
+    document.getElementById('wiz-next-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.min(4, w.step + 1); renderWizard(); });
 
-    document.getElementById('wiz-target-mode')?.addEventListener('change', (e) => { w.targetMode = e.target.value; if (w.targetMode === 'existing') { const f = (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean)[0]; if (f) w.campaignFolder = f; } renderWizard(); });
+    document.getElementById('wiz-use-existing-btn')?.addEventListener('click', async () => {
+      closeWizard();
+      if (typeof generateThreeStartPositionsInChat === 'function') {
+        await generateThreeStartPositionsInChat();
+      } else {
+        appendSystemMessage('Pick your character from the Sheet tab, then run Opening Hooks.', 'info');
+      }
+    });
+
+    document.getElementById('wiz-target-mode')?.addEventListener('change', (e) => {
+      w.targetMode = e.target.value;
+      if (w.targetMode === 'existing') {
+        const f = (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean)[0];
+        if (f) w.campaignFolder = f;
+      }
+      renderWizard();
+    });
     document.getElementById('wiz-existing-folder')?.addEventListener('change', (e) => { w.campaignFolder = e.target.value; });
-    document.getElementById('wiz-species')?.addEventListener('change', (e) => { syncStep1Inputs(); w.species = e.target.value; w.lineage = SPECIES_2024[w.species]?.lineages?.[0] || ''; syncBackgroundDefaults(); renderWizard(); });
+    document.getElementById('wiz-species')?.addEventListener('change', (e) => { syncVisibleInputs(); w.species = e.target.value; w.lineage = SPECIES_2024[w.species]?.lineages?.[0] || ''; syncBackgroundDefaults(); renderWizard(); });
     document.getElementById('wiz-lineage')?.addEventListener('change', (e) => { w.lineage = e.target.value; });
-    document.getElementById('wiz-class')?.addEventListener('change', (e) => { syncStep1Inputs(); w.className = e.target.value; syncBackgroundDefaults(); renderWizard(); });
+    document.getElementById('wiz-gender')?.addEventListener('change', (e) => { w.gender = e.target.value; });
+    document.getElementById('wiz-class')?.addEventListener('change', (e) => {
+      syncVisibleInputs();
+      w.className = e.target.value;
+      if (w.multiClassName === w.className) {
+        w.multiClassName = Object.keys(CLASSES_2024).find((k) => k !== w.className) || 'Rogue';
+      }
+      syncBackgroundDefaults();
+      renderWizard();
+    });
+    document.getElementById('wiz-class-level')?.addEventListener('change', (e) => { syncVisibleInputs(); w.classLevel = Number(e.target.value) || 1; renderWizard(); });
+    document.getElementById('wiz-multiclass-chk')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiclassEnabled = Boolean(e.target.checked); renderWizard(); });
+    document.getElementById('wiz-multiclass-name')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiClassName = e.target.value; renderWizard(); });
+    document.getElementById('wiz-multiclass-level')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiClassLevel = Number(e.target.value) || 1; renderWizard(); });
 
     document.getElementById('wiz-background')?.addEventListener('change', (e) => { w.background = e.target.value; syncBackgroundDefaults(); renderWizard(); });
     document.getElementById('wiz-asi-mode')?.addEventListener('change', (e) => { w.asiMode = e.target.value; renderWizard(); });
@@ -768,13 +951,36 @@
       renderWizard();
     }));
 
+    document.getElementById('wiz-shuffle-app-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.appearanceSamples = pickThree(APPEARANCE_SAMPLES); renderWizard(); });
+    document.getElementById('wiz-shuffle-pers-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.personalitySamples = pickThree(PERSONALITY_SAMPLES); renderWizard(); });
+    document.querySelectorAll('.wiz-app-sample').forEach((b) => b.addEventListener('click', () => {
+      const val = w.appearanceSamples[Number(b.dataset.appSample)] || '';
+      w.appearance = val;
+      const el = document.getElementById('wiz-appearance');
+      if (el) el.value = val;
+    }));
+    document.querySelectorAll('.wiz-pers-sample').forEach((b) => b.addEventListener('click', () => {
+      const val = w.personalitySamples[Number(b.dataset.persSample)] || '';
+      w.personality = val;
+      const el = document.getElementById('wiz-personality');
+      if (el) el.value = val;
+    }));
+
     document.querySelectorAll('.wiz-art-btn').forEach((b) => b.addEventListener('click', () => generateWizardArt(b.dataset.wizArt, b.dataset.artM)));
     document.getElementById('wiz-gen-missions-btn')?.addEventListener('click', generateThreeMissions);
     document.querySelectorAll('.wiz-miss-btn').forEach((b) => b.addEventListener('click', () => { w.selectedMissionIdx = Number(b.dataset.missIdx) || 0; renderWizard(); }));
     document.getElementById('wiz-finish-btn')?.addEventListener('click', finalizeAndBuildCampaign);
   }
 
-  window.openCampaignWizard = function () {
+  window.openCampaignWizard = function (opts = {}) {
+    w.mode = opts.mode || 'new';
+    const activeDir = (typeof getConfig === 'function' ? getConfig().campaignDir : '') || (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean)[0] || '';
+    if (activeDir && (w.mode === 'create_for_campaign' || w.mode === 'companion' || (state.discoveredCampaigns || []).length > 0)) {
+      w.targetMode = 'existing';
+      w.campaignFolder = activeDir;
+    } else {
+      w.targetMode = 'new';
+    }
     if (w.rolledSets.length !== 6) {
       w.rolledSets = roll4d6DropLowestSet();
       ABILITIES.forEach((ab, i) => { w.assignedBase[ab] = w.rolledSets[i].total; });
