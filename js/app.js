@@ -615,6 +615,51 @@ function buildEntryElement(entry, attachSuggested = false) {
     const toneClass = entry.tone === 'error' ? 'text-rose-300' : entry.tone === 'success' ? 'text-emerald-300' : entry.tone === 'warn' ? 'text-amber-300' : 'text-amber-200';
     const retryBtnHtml = (entry.canRetry && state.lastFailedRequest) ? `<button type="button" class="retry-turn-btn px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-semibold transition">Retry Last Turn (Keeps Roll)</button>` : '';
     el.innerHTML = `<p class="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">System</p><p class="${toneClass}">${escapeHtml(entry.text)}</p>${retryBtnHtml}`;
+  } else if (entry.type === 'world_prologue') {
+    const wData = entry.world || {};
+    el.className = 'p-4 sm:p-5 rounded-xl bg-gradient-to-b from-[#1d1828] to-surfaceAlt border border-amber-500/45 space-y-3.5';
+    el.innerHTML = `
+      <div class="border-b border-amber-500/25 pb-2.5">
+        <p class="text-[10px] uppercase tracking-[0.2em] text-amber-400 font-bold">Campaign Prologue</p>
+        <h3 class="font-display text-lg sm:text-xl text-amber-100 mt-0.5">${escapeHtml(wData.title || 'World Introduction')}</h3>
+        ${wData.tagline ? `<p class="text-xs italic text-stone-300 mt-1">${escapeHtml(wData.tagline)}</p>` : ''}
+      </div>
+      <div class="font-serif text-[16px] leading-relaxed text-stone-200 space-y-3">${formatProseHtml(wData.prologue || '')}</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs pt-1">
+        <div class="p-3 rounded-xl bg-black/30 border border-amber-500/30 space-y-1">
+          <p class="text-[10px] uppercase tracking-wider font-bold text-amber-300">Who Rules</p>
+          <p class="text-stone-200 leading-relaxed">${escapeHtml(wData.whoLeads || '')}</p>
+        </div>
+        <div class="p-3 rounded-xl bg-black/30 border border-sky-400/30 space-y-1">
+          <p class="text-[10px] uppercase tracking-wider font-bold text-sky-300">Who Follows</p>
+          <p class="text-stone-200 leading-relaxed">${escapeHtml(wData.whoFollows || '')}</p>
+        </div>
+      </div>
+      ${wData.laws ? `<div class="p-3 rounded-xl bg-rose-950/25 border border-rose-500/30 text-xs space-y-1"><p class="text-[10px] uppercase tracking-wider font-bold text-rose-300">The Unwritten Laws</p><p class="text-stone-200 leading-relaxed">${escapeHtml(wData.laws)}</p></div>` : ''}
+      <div class="pt-2 border-t border-stone-800/80 flex flex-wrap gap-2">
+        <button type="button" class="btn-prologue-create-char flex-1 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs sm:text-sm transition">&#10024; Create Your Character &rarr;</button>
+      </div>`;
+  } else if (entry.type === 'start_positions') {
+    const posList = Array.isArray(entry.positions) ? entry.positions : [];
+    el.className = 'p-4 rounded-xl bg-surfaceAlt/90 border border-violet-400/45 space-y-3';
+    el.innerHTML = `
+      <div>
+        <p class="text-[10px] uppercase tracking-widest text-violet-300 font-bold">Dungeon Master &middot; Choose Your Beginning</p>
+        <p class="text-xs text-stone-300 mt-1"><strong>${escapeHtml(entry.charName || 'Your hero')}</strong> is ready on your Character Sheet. Pick one starting position in <strong>${escapeHtml(entry.worldTitle || 'the campaign')}</strong>:</p>
+      </div>
+      <div class="space-y-2.5">
+        ${posList.map((p, idx) => `
+          <div class="p-3 rounded-xl bg-canvas/90 border border-stone-700/90 hover:border-amber-400/60 space-y-2 transition">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-display text-sm text-amber-200">${idx + 1}. ${escapeHtml(p.title || 'Starting Hook')}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-sky-300 shrink-0">${escapeHtml(p.tone || 'Opening')}</span>
+            </div>
+            <p class="text-[11px] text-stone-400"><strong>Location:</strong> ${escapeHtml(p.location || 'Unknown')} &middot; <strong>Contact:</strong> ${escapeHtml(p.npc || 'None')}</p>
+            <p class="font-serif text-[15px] text-stone-200 leading-relaxed">${escapeHtml(p.hook || '')}</p>
+            <button type="button" data-pos-idx="${idx}" class="btn-pick-start-pos w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-bold transition">Start Here &rarr;</button>
+          </div>
+        `).join('')}
+      </div>`;  
   } else {
     el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-sm text-stone-200';
     const rollBadge = entry.rollBadge ? `<span class="inline-block mb-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-xs font-medium">${escapeHtml(entry.rollBadge)}</span><br/>` : '';
@@ -772,16 +817,146 @@ async function handleOocQuestion(questionText) {
   catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
 }
 
-async function generateOpeningSceneFromDM() {
+async function generateOpeningSceneFromDM(openingSeedText = '') {
+  function getCampaignWorldPrologue() {
+  const cfg = getConfig();
+  const title = cfg.campaignName || 'The Hollow Vow';
+  const brief = String(state.files?.trilogyBrief?.content || '').trim();
+  if (/hollow\s*vow/i.test(title) || /menzoberranzan/i.test(brief + ' ' + (state.files?.campaign?.content || ''))) {
+    return {
+      title: 'The Hollow Vow — Menzoberranzan',
+      tagline: 'Beneath the subterranean spires of Menzoberranzan, survival belongs to those who wear the sharpest mask.',
+      prologue: 'Two miles beneath the sunlit surface, inside a cavernous vault lit only by the erratic violet pulse of Faerzress and Narbondel’s ghostly heat-clock, stands Menzoberranzan—the City of Spiders. Every shadow hides a blade, every smile conceals a ledger of debts, and mercy is treated as a fatal flaw.\n\nNoble Houses wage silent wars through poisoned wine, hired cutthroats in the Braeryn, and sudden midnight strikes where no witness is left breathing.',
+      whoLeads: 'Matron Mothers & High Priestesses of Lolth rule from obsidian spires, backed by House Weapon Masters and scheming Archmages of Sorcere.',
+      whoFollows: 'Lesser male sons, disgraced scions, merchants, mercenaries, and slaves in the Braeryn—expendable unless they earn leverage or a hidden patron.',
+      laws: '1) Never get caught—House war goes unpunished only if no witness survives. 2) Trust is currency; never show your true hand. 3) Lolth rewards ambition and devours hesitation.'
+    };
+  }
+  if (brief) {
+    return {
+      title,
+      tagline: state.campaignMeta?.tagline || 'A dark-fantasy solo campaign.',
+      prologue: brief.slice(0, 700),
+      whoLeads: 'Ruling factions, lords, or temples holding power in this region.',
+      whoFollows: 'Scouts, sellswords, apprentices, and outcasts scraping for leverage.',
+      laws: 'Stay sharp, guard your alliances, and survive the opening contract.'
+    };
+  }
+  return {
+    title,
+    tagline: state.campaignMeta?.tagline || 'A new beginning awaits.',
+    prologue: state.campaignMeta?.openingIntro || `Welcome to ${title}. Step into a perilous world where every choice leaves a mark.`,
+    whoLeads: 'Local lords, guildmasters, and entrenched powers.',
+    whoFollows: 'Wanderers, mercenaries, and seekers carving out their own fate.',
+    laws: 'Actions have consequences; watch your back and choose your allies carefully.'
+  };
+}
+
+function clearActiveCharacterSheetForFreshStart() {
+  state.files.character = { path: '', content: '', sha: null, _dirty: false };
+  state.files.charState = { path: '', content: '', sha: null, _dirty: false };
+  state.files.charInventory = { path: '', content: '', sha: null, _dirty: false };
+  state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
+  state.activePortraitKey = ''; state.activePortraitAsset = null;
+  document.getElementById('char-portrait-btn')?.classList.add('hidden');
+  document.getElementById('char-switcher-wrap')?.classList.add('hidden');
+  renderCharacterUI(parseCharacterMarkdown(''));
+  document.getElementById('char-name').textContent = 'No Active Hero';
+  document.getElementById('char-class').textContent = 'Click "Create Your Character" in Story';
+  document.getElementById('char-file-label').textContent = 'Awaiting new character';
+}
+
+async function startFreshCampaignFlow() {
+  const cfg = getConfig();
+  clearActiveCharacterSheetForFreshStart();
+  applyEngineState({ storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false, companions: [], deathSaves: { successes: 0, failures: 0 }, oocMode: false, oocHistory: [], lastSceneImagePath: '', pacingGear: 'NOVEL', updatedAt: 0, clearedAt: Date.now() });
+  syncOocModeUI(); state.oocArtMode = false; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false;
+  renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI();
+
+  const world = getCampaignWorldPrologue();
+  syncSceneHeaderUI(world.title, world.tagline);
+  state.storyEntries = [{ id: `wp_${Date.now().toString(36)}`, type: 'world_prologue', world }];
+  saveCampaignMemory(cfg.profileId);
+  renderStoryLogFromState();
+}
+
+async function generateThreeStartPositionsInChat(charSheetMd, charHistoryMd, charName) {
+  const cfg = getConfig(), world = getCampaignWorldPrologue();
+  if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings to generate starting positions.', 'warn'); return; }
+  await beginBusyState('Preparing 3 Starting Positions...', 'Attuning openings to your race, class & world rules', 'story');
+  try {
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        positions: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: { title: { type: 'STRING' }, tone: { type: 'STRING' }, location: { type: 'STRING' }, npc: { type: 'STRING' }, hook: { type: 'STRING' } },
+            required: ['title', 'tone', 'location', 'npc', 'hook']
+          }
+        }
+      },
+      required: ['positions']
+    };
+    const worldContext = [
+      `World: ${world.title}`, `Prologue: ${world.prologue}`, `Who Rules: ${world.whoLeads}`, `Who Follows: ${world.whoFollows}`, `Laws: ${world.laws}`,
+      state.files.story?.content ? `Story Engine Guardrails:\n${state.files.story.content.slice(0, 1200)}` : '',
+      state.files.trilogyBrief?.content ? `Campaign Brief:\n${state.files.trilogyBrief.content.slice(0, 1200)}` : ''
+    ].filter(Boolean).join('\n\n');
+    const res = await callLLMWithFallback(cfg, {
+      systemPrompt: 'You are the Dungeon Master. Pitch 3 distinct starting positions tailored to this character\'s Race, Class, Background, and the boundaries of this world (e.g., captive/auctioned, acolyte/apprentice test, dangerous courier/errand, etc.). CRITICAL: Keep each `hook` strictly 3 crisp sentences long—no longer!',
+      contents: [{ role: 'user', parts: [{ text: `${worldContext}\n\nNew Character:\n${charSheetMd}\n${charHistoryMd}` }] }],
+      schema, jsonMode: true,
+      jsonHint: '\nReturn ONLY valid JSON: { "positions": [{ "title", "tone", "location", "npc", "hook" }] } (each hook strictly 3 sentences).',
+      temperature: 0.85, timeoutMs: 40000
+    });
+    const parsed = JSON.parse(res.text || '{}'), positions = Array.isArray(parsed.positions) ? parsed.positions.slice(0, 3) : [];
+    await endBusyState();
+    pushStoryEntry({ id: `sp_${Date.now().toString(36)}`, type: 'start_positions', charName, worldTitle: world.title, positions }, true);
+  } catch (err) {
+    await endBusyState();
+    appendSystemMessage(`Failed to generate 3 starting positions: ${err.message}`, 'error');
+  }
+}
+
+async function beginFromChosenStartPosition(pos) {
+  if (!pos) return;
+  const cfg = getConfig();
+  if (state.files.campaign?.content) {
+    let md = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
+    md = replaceStatInMarkdown(md, 'Current\\s*Location|Location|Current\\s*Scene', pos.location || 'Opening Scene');
+    md = replaceStatInMarkdown(md, 'Active\\s*Objective|Current\\s*Objective|Main\\s*Objective', pos.hook || pos.title);
+    state.files.campaign.content = md;
+  }
+  if (state.files.clocks?.content) state.files.clocks.content = cleanFallbackMarkdownReset(state.files.clocks.content, 'campaign');
+  state.storyEntries = state.storyEntries.filter((e) => e.type !== 'start_positions' && e.type !== 'world_prologue');
+  state.turnHistory = [];
+  syncSceneHeaderUI(pos.location || undefined, pos.title || undefined);
+  renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
+  if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+    const dirty = new Set();
+    if (state.files.campaign?.path) dirty.add('campaign');
+    if (state.files.clocks?.path) dirty.add('clocks');
+    if (state.files.sessionLog?.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n`; dirty.add('sessionLog'); }
+    if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, null).catch(() => {});
+  }
+  saveBaselineSnapshot(cfg.profileId, state.files);
+  renderStoryLogFromState();
+  await generateOpeningSceneFromDM(`Location: ${pos.location}\nKey Contact: ${pos.npc}\nChosen Start (${pos.title}): ${pos.hook}`);
+}
   const cfg = getConfig(); if (!cfg.geminiKey && !cfg.openrouterKey) return;
   const prevLoc = String(document.getElementById('scene-location')?.textContent || '').trim();
   await beginBusyState('Setting the Opening Scene...', `Consulting ${cfg.geminiModel} · Browse Sheet, Quest & Notes`, 'story');
   try {
-    const res = await callGeminiDM(cfg, 'Begin the adventure. Establish the opening scene vividly with spoken dialogue if NPCs are present, and offer 3-4 diverse initial story options.', null, [], []);
+    const promptAction = openingSeedText
+      ? `Begin the adventure from this chosen starting position and expand it into a rich, novel-style opening scene with live spoken dialogue and 3-4 initial story options:\n${openingSeedText}`
+      : 'Begin the adventure. Establish the opening scene vividly with spoken dialogue if NPCs are present, and offer 3-4 diverse initial story options.';
+    const res = await callGeminiDM(cfg, promptAction, null, [], []);
     const dm = res.parsed || {}; syncSceneHeaderUI(dm.location || undefined, dm.scene_summary || undefined); applyGeminiCombatEvents(dm, null, 'Begin the adventure');
     const cleanedProse = buildStructuredDmProse({ ...dm, narrative: dm.narrative || 'The adventure begins.' }), options = Array.isArray(dm.suggested_options) ? dm.suggested_options : [], sceneImagePath = resolveSceneImagePath(dm);
-    state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: 'Begin the adventure.', model: res.compactModelTurn }];
-    state.lastDmRenderContext = { actionText: 'Begin the adventure.', primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
+    state.turnHistory = [...state.turnHistory.slice(-(MAX_GEMINI_TURNS - 1)), { user: promptAction, model: res.compactModelTurn }];
+    state.lastDmRenderContext = { actionText: promptAction, primaryRoll: null, allResults: [], engineLogs: [], setupBeat: '', displayRound: 0, combinedRollLines: [] };
     await endBusyState();
     const newEntry = { id: `dm_${Date.now().toString(36)}`, type: 'dm', label: `Dungeon Master · ${res.modelUsed}`, durationStr: state.lastTurnDurationStr, roundNum: 0, sceneImagePath, sceneArtPrompt: String(dm.scene_art_prompt || '').trim(), rollSummary: '', narrative: cleanedProse, suggestedOptions: options };
     pushStoryEntry(newEntry, true);
@@ -1320,6 +1495,14 @@ document.getElementById('story-log').addEventListener('click', async (e) => {
   }
   if (e.target.closest('.retry-turn-btn')) { await retryLastFailedTurn(); return; }
   if (e.target.closest('.begin-scene-btn') && state.turnPhase === 'IDLE' && !state.isBusy) generateOpeningSceneFromDM();
+  if (e.target.closest('.btn-prologue-create-char')) { launchCampaignWizard({ mode: 'create_for_campaign' }); return; }
+  const pickPosBtn = e.target.closest('.btn-pick-start-pos');
+  if (pickPosBtn && !state.isBusy) {
+    const spEntry = [...(state.storyEntries || [])].reverse().find((x) => x.type === 'start_positions');
+    const chosen = spEntry?.positions?.[Number(pickPosBtn.dataset.posIdx)];
+    if (chosen) beginFromChosenStartPosition(chosen);
+    return;
+  }
   if (e.target.closest('.open-start-wizard-btn')) { launchCampaignWizard({ mode: 'campaign' }); return; }
 });
 
@@ -1429,8 +1612,18 @@ document.getElementById('btn-clear-chat-only')?.addEventListener('click', () => 
   clearModal?.classList.add('hidden'); state.storyEntries = []; state.turnHistory = []; state.oocHistory = []; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.lastSceneImagePath = ''; state.logClearedAt = Date.now(); state.logUpdatedAt = 0;
   saveCampaignMemory(); renderStoryLogFromState();
 });
-document.getElementById('btn-archive-and-restart')?.addEventListener('click', async () => { clearModal?.classList.add('hidden'); const archived = await archiveCurrentRunToGitHub(); if (archived) appendSystemMessage(`Archived run to ${archived}!`, 'success'); await restartCampaignFromCheckpoint(); });
-document.getElementById('btn-restart-campaign')?.addEventListener('click', async () => { clearModal?.classList.add('hidden'); await restartCampaignFromCheckpoint(); });
+document.getElementById('btn-fresh-start-campaign')?.addEventListener('click', async () => {
+  const shouldArchive = Boolean(document.getElementById('chk-archive-before-reset')?.checked);
+  clearModal?.classList.add('hidden');
+  if (shouldArchive) { const archived = await archiveCurrentRunToGitHub(); if (archived) appendSystemMessage(`Archived previous run to ${archived}!`, 'success'); }
+  await startFreshCampaignFlow();
+});
+document.getElementById('btn-restart-campaign')?.addEventListener('click', async () => {
+  const shouldArchive = Boolean(document.getElementById('chk-archive-before-reset')?.checked);
+  clearModal?.classList.add('hidden');
+  if (shouldArchive) { const archived = await archiveCurrentRunToGitHub(); if (archived) appendSystemMessage(`Archived previous run to ${archived}!`, 'success'); }
+  await restartCampaignFromCheckpoint();
+});
 
 // Settings modal & lazy Pass-2 wizard loader
 const settingsModal = document.getElementById('settings-modal'); let draftProfileId = '';
