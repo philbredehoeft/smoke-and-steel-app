@@ -60,13 +60,47 @@ function setNotesSyncBadge(label, tone = 'muted') {
     : 'text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400';
 }
 
+function syncNotesAiToggleUI() {
+  const btn = document.getElementById('btn-toggle-notes-ai');
+  if (!btn) return;
+  const enabled = state.includeNotesInAI !== false;
+  btn.textContent = enabled ? 'AI Context: ON' : 'AI Context: OFF';
+  btn.className = enabled
+    ? 'text-[10px] px-2 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200 font-semibold transition'
+    : 'text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400 font-medium transition';
+}
+
+function getNotesForAI(maxNotes = 12, maxChars = 1600) {
+  if (state.includeNotesInAI === false) return [];
+  const list = Array.isArray(state.notes) ? state.notes : [];
+  if (list.length === 0) return [];
+  const out = [];
+  let total = 0;
+  for (const n of list.slice(0, maxNotes)) {
+    const txt = String(n?.text || '').trim();
+    if (!txt) continue;
+    const clipped = txt.slice(0, 320);
+    if (total + clipped.length > maxChars && out.length > 0) break;
+    out.push(clipped);
+    total += clipped.length;
+  }
+  return out;
+}
+
 function renderNotesUI() {
-  const cfg = getConfig(), titleEl = document.getElementById('notes-campaign-title'), fileEl = document.getElementById('notes-file-label'), listEl = document.getElementById('notes-list'), clearBtn = document.getElementById('btn-clear-all-notes');
+  const cfg = getConfig(), titleEl = document.getElementById('notes-campaign-title'), fileEl = document.getElementById('notes-file-label'), listEl = document.getElementById('notes-list'), clearBtn = document.getElementById('btn-clear-all-notes'), stripBadge = document.getElementById('strip-notes-count');
   if (titleEl) titleEl.textContent = `${cfg.campaignName || 'Campaign'} Notes`;
   if (fileEl) fileEl.textContent = state.files.notes.path || getCampaignNotesPath(cfg);
   autoScaleTextarea(document.getElementById('note-composer-input'), 64);
-  if (!listEl) return;
+  syncNotesAiToggleUI();
   const list = Array.isArray(state.notes) ? state.notes : [];
+  if (stripBadge) {
+    stripBadge.textContent = `Notes (${list.length})`;
+    stripBadge.className = list.length > 0
+      ? 'px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/50 text-sky-200 font-semibold'
+      : 'px-2 py-0.5 rounded-md bg-surfaceAlt border border-stone-700 text-stone-300 font-medium';
+  }
+  if (!listEl) return;
   if (clearBtn) { clearBtn.classList.toggle('hidden', list.length === 0); delete clearBtn.dataset.confirmClear; clearBtn.textContent = 'Clear All'; }
   if (list.length === 0) { listEl.innerHTML = '<p class="text-stone-400">No personal notes yet for this campaign.</p>'; return; }
   listEl.innerHTML = list.map((n) => {
@@ -314,20 +348,33 @@ function renderCharacterSwitcher() {
 }
 
 function renderCharacterExtrasUI() {
-  const bar = document.getElementById('char-extras-bar'), traitsBtn = document.getElementById('btn-view-char-traits'), histBtn = document.getElementById('btn-view-char-history'), strip = document.getElementById('char-gallery-strip');
+  const bar = document.getElementById('char-extras-bar'), histBtn = document.getElementById('btn-view-char-history'), strip = document.getElementById('char-gallery-strip');
+  const traitsInline = document.getElementById('char-traits-inline'), traitsCount = document.getElementById('char-traits-count');
+  const combinedMd = getCombinedCharacterMarkdown();
+  const traitGroups = typeof parseTraitsAndFeats === 'function' ? parseTraitsAndFeats(combinedMd) : [];
+  if (traitsCount) traitsCount.textContent = String(traitGroups.length);
+  if (traitsInline) traitsInline.innerHTML = buildCharacterTraitsHtml(combinedMd, traitGroups);
   if (!bar || !histBtn || !strip) return;
-  const hasTraits = Boolean(state.files?.character?.content && state.files.character.content.trim());
   const hasHist = Boolean(state.charFolderExtras?.historyFile), imgs = Array.isArray(state.charFolderExtras?.images) ? state.charFolderExtras.images : [];
-  if (traitsBtn) traitsBtn.classList.toggle('hidden', !hasTraits);
   histBtn.classList.toggle('hidden', !hasHist);
   strip.innerHTML = imgs.slice(0, 6).map((img, idx) => {
     const fName = img.path.split('/').pop(), tag = /_prt\./i.test(fName) ? 'Portrait' : /_chr\./i.test(fName) ? 'Full Art' : fName.replace(/\.[^.]+$/, '').slice(0, 14);
     return `<button type="button" data-char-img-idx="${idx}" class="char-gal-btn px-2 py-0.5 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-200 text-[11px] transition">&#128444; ${escapeHtml(tag)}</button>`;
   }).join('');
-  bar.classList.toggle('hidden', !hasTraits && !hasHist && imgs.length === 0);
+  bar.classList.toggle('hidden', !hasHist && imgs.length === 0);
 }
 
-function buildCharacterTraitsHtml(md) {
+function buildCharacterTraitsHtml(md, preParsedGroups = null) {
+  const groups = Array.isArray(preParsedGroups) ? preParsedGroups : (typeof parseTraitsAndFeats === 'function' ? parseTraitsAndFeats(md) : []);
+  if (groups.length > 0) {
+    return groups.map((g) => {
+      const itemsHtml = (g.items || []).map((it) => {
+        const meta = it.source ? ` <span class="text-[10px] text-amber-300/80">(${escapeHtml(it.source)})</span>` : '';
+        return `<li class="text-xs leading-relaxed text-stone-200"><strong class="text-amber-100">${escapeHtml(it.name)}</strong>${meta}${it.detail ? `: <span class="text-stone-300">${escapeHtml(it.detail)}</span>` : ''}</li>`;
+      }).join('');
+      return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5"><h5 class="text-[10px] uppercase tracking-wider font-bold text-amber-300">${escapeHtml(g.category)}</h5><ul class="space-y-1 list-disc pl-4">${itemsHtml}</ul></div>`;
+    }).join('');
+  }
   if (!md || !md.trim()) return '<p class="text-xs text-stone-400">Load a character sheet to view traits and feats.</p>';
   const sections = md.split(/\n(?=##\s+)/).map((blk) => { const m = blk.match(/^##\s+([^\n]+)\n([\s\S]*)$/); return m ? { title: m[1].trim(), body: m[2].trim() } : null; }).filter(Boolean);
   const wantedRx = /(?:Feature|Feat|Trait|Invocation|Persona|Appearance|Playstyle|Tactical|Background|Lineage|Ability|Notes)/i;
@@ -460,9 +507,9 @@ function renderCharacterUI(parsed) {
       }).join('');
     } else invBox.innerHTML = '<p class="text-[11px] text-stone-400">No items tracked yet.</p>';
   }
-  document.getElementById('skills-grid').innerHTML = parsed.skills.map((sk) => `<button type="button" data-skill="${escapeHtml(sk.name)}" data-mod="${sk.mod}" class="skill-btn min-h-[40px] px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(sk.name)}</span><span class="text-amber-400 shrink-0">${sk.mod >= 0 ? `+${sk.mod}` : sk.mod}</span></button>`).join('');
+  document.getElementById('skills-grid').innerHTML = parsed.skills.map((sk) => `<button type="button" data-skill="${escapeHtml(sk.name)}" data-mod="${sk.mod}" class="skill-btn min-h-[34px] px-2 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-[11px] font-medium flex items-center justify-between gap-1"><span class="truncate">${escapeHtml(sk.name)}</span><span class="text-amber-400 shrink-0">${sk.mod >= 0 ? `+${sk.mod}` : sk.mod}</span></button>`).join('');
   const savesGrid = document.getElementById('saves-grid');
-  if (savesGrid) savesGrid.innerHTML = (parsed.saves || []).map((sv) => `<button type="button" data-save="${escapeHtml(sv.name)}" data-mod="${sv.mod}" class="save-btn min-h-[36px] px-2 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-xs font-medium flex items-center justify-between gap-1"><span>${escapeHtml(sv.name)}</span><span class="text-sky-300">${sv.mod >= 0 ? `+${sv.mod}` : sv.mod}</span></button>`).join('');
+  if (savesGrid) savesGrid.innerHTML = (parsed.saves || []).map((sv) => `<button type="button" data-save="${escapeHtml(sv.name)}" data-mod="${sv.mod}" class="save-btn min-h-[32px] px-2 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 border border-stone-700/80 text-[11px] font-medium flex items-center justify-between gap-1"><span>${escapeHtml(sv.name)}</span><span class="text-sky-300">${sv.mod >= 0 ? `+${sv.mod}` : sv.mod}</span></button>`).join('');
   renderCharacterExtrasUI(); renderXpTrackerUI(); renderStatusStripUI(); syncTurnPhaseUI();
 }
 
@@ -602,7 +649,7 @@ function buildEntryElement(entry, attachSuggested = false) {
     if (!draft) {
       el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-violet-300 font-bold">OOC Art Draft</p><span class="text-[10px] text-stone-400">${entry.savedPath ? `Saved: ${escapeHtml(entry.savedPath)}` : 'Session expired'}</span></div><p class="text-xs text-stone-300">${escapeHtml(entry.prompt || '')}</p>`;
     } else {
-      const ext = draft.isSvg ? 'svg' : 'png', defaultPath = entry.savedPath || getDefaultAssetPathForKind(entry.prompt, draft.kind || 'location', draft.isSvg);
+      const defaultPath = entry.savedPath || getDefaultAssetPathForKind(entry.prompt, draft.kind || 'location', draft.isSvg);
       const charPath = getDefaultAssetPathForKind(entry.prompt, 'character', draft.isSvg);
       el.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="text-[11px] uppercase tracking-wider text-violet-300 font-bold">OOC Art Preview (${draft.isSvg ? 'SVG' : 'AI Art'})</p><span class="text-[10px] px-2 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-violet-200">${entry.savedPath ? 'Saved to GitHub ✓' : 'Not Saved Yet'}</span></div><p class="text-xs text-stone-300">${escapeHtml(entry.prompt || '')}</p><div class="rounded-xl overflow-hidden border border-stone-700 bg-canvas">${draft.isSvg ? `<div class="w-full max-h-72 overflow-hidden flex items-center justify-center">${draft.svgText}</div>` : `<img src="${draft.dataUrl}" alt="Art preview" class="w-full max-h-72 object-contain mx-auto" />`}</div>${entry.savedPath ? `<p class="text-[11px] text-emerald-300">Saved at <code>${escapeHtml(entry.savedPath)}</code></p>` : `<div class="space-y-2 pt-1"><div class="flex flex-wrap items-center gap-1.5 text-[10px]"><button type="button" data-fill-path="${escapeHtml(defaultPath)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-amber-200">Assets/locations/</button><button type="button" data-fill-path="${escapeHtml(charPath)}" class="ooc-art-preset px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-sky-200">Assets/characters/</button></div><input type="text" value="${escapeHtml(defaultPath)}" class="ooc-art-path-input w-full px-2.5 py-1.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-100 font-mono" /><div class="flex items-center gap-2 text-xs">${draft.rawBase64 || draft.isSvg ? `<button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-save-btn flex-1 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold transition">Save to GitHub</button>` : `<span class="flex-1 text-[11px] text-amber-200">Long-press image to save to phone</span>`}<button type="button" data-draft-id="${escapeHtml(entry.draftId)}" class="ooc-art-discard-btn px-3 py-2 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-stone-600 text-stone-300 font-medium">Discard</button></div></div>`}`;
     }
@@ -659,7 +706,7 @@ function buildEntryElement(entry, attachSuggested = false) {
             <button type="button" data-pos-idx="${idx}" class="btn-pick-start-pos w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/60 text-amber-200 text-xs font-bold transition">Start Here &rarr;</button>
           </div>
         `).join('')}
-      </div>`;  
+      </div>`;
   } else {
     el.className = 'p-3.5 rounded-xl bg-canvas/80 border border-stone-800 text-sm text-stone-200';
     const rollBadge = entry.rollBadge ? `<span class="inline-block mb-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 text-xs font-medium">${escapeHtml(entry.rollBadge)}</span><br/>` : '';
@@ -706,27 +753,23 @@ function scrollToLatestDmCard(smooth = false) {
 function renderStoryLogFromState() {
   const log = document.getElementById('story-log'); log.innerHTML = '';
   const hasEntries = Array.isArray(state.storyEntries) && state.storyEntries.length > 0;
-if (!hasEntries) {
-  const world = typeof getCampaignWorldPrologue === 'function'
-    ? getCampaignWorldPrologue()
-    : {
-        title: getConfig().campaignName || 'Campaign Intro',
-        tagline: 'A new campaign awaits.',
-        prologue: 'Campaign-specific intro goes here. Click below to create your hero.',
-        whoLeads: 'Campaign factions & rulers.',
-        whoFollows: 'Scouts, sellswords, and outcasts.',
-        laws: 'Choices carry weight.'
-      };
-  const prologueEntry = {
-    id: `wp_${Date.now().toString(36)}`,
-    type: 'world_prologue',
-    world
-  };
-  state.storyEntries = [prologueEntry];
-  log.appendChild(buildEntryElement(prologueEntry, false));
-  return;
-}
-  
+  if (!hasEntries) {
+    const world = typeof getCampaignWorldPrologue === 'function'
+      ? getCampaignWorldPrologue()
+      : {
+          title: getConfig().campaignName || 'Campaign Intro',
+          tagline: 'A new campaign awaits.',
+          prologue: 'Campaign-specific intro goes here. Click below to create your hero.',
+          whoLeads: 'Campaign factions & rulers.',
+          whoFollows: 'Scouts, sellswords, and outcasts.',
+          laws: 'Choices carry weight.'
+        };
+    const prologueEntry = { id: `wp_${Date.now().toString(36)}`, type: 'world_prologue', world };
+    state.storyEntries = [prologueEntry];
+    log.appendChild(buildEntryElement(prologueEntry, false));
+    return;
+  }
+
   let lastDmIdx = -1; for (let i = state.storyEntries.length - 1; i >= 0; i--) { if (state.storyEntries[i].type === 'dm') { lastDmIdx = i; break; } }
   const hidePlayerCards = Boolean(getConfig().geminiKey || getConfig().openrouterKey);
   state.storyEntries.forEach((entry, idx) => {
@@ -828,137 +871,138 @@ async function handleOocQuestion(questionText) {
     return;
   }
   if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Google AI Studio or OpenRouter key in Settings.', 'error'); return; }
-  await beginBusyState('Asking DM (OOC)...', 'Checking rules & scene state · Notes active', 'story');
+  const notesActive = getNotesForAI().length > 0;
+  await beginBusyState('Asking DM (OOC)...', notesActive ? 'Checking rules & scene state · Notes active' : 'Checking rules & scene state', 'story');
   try { const answer = await callGeminiOOC(cfg, questionText); state.oocHistory = [...(state.oocHistory || []).slice(-5), { q: questionText, a: answer }]; await endBusyState(); pushStoryEntry({ type: 'ooc', question: questionText, answer, durationStr: state.lastTurnDurationStr }, true); }
   catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
 }
 
 function getCampaignWorldPrologue() {
-const cfg = getConfig();
-const title = cfg.campaignName || 'The Hollow Vow';
-const brief = String(state.files?.trilogyBrief?.content || '').trim();
-if (/hollow\s*vow/i.test(title) || /menzoberranzan/i.test(brief + ' ' + (state.files?.campaign?.content || ''))) {
-  return {
-    title: 'The Hollow Vow — Menzoberranzan',
-    tagline: 'Beneath the subterranean spires of Menzoberranzan, survival belongs to those who wear the sharpest mask.',
-    prologue: 'Two miles beneath the sunlit surface, inside a cavernous vault lit only by the erratic violet pulse of Faerzress and Narbondel’s ghostly heat-clock, stands Menzoberranzan—the City of Spiders. Every shadow hides a blade, every smile conceals a ledger of debts, and mercy is treated as a fatal flaw.\n\nNoble Houses wage silent wars through poisoned wine, hired cutthroats in the Braeryn, and sudden midnight strikes where no witness is left breathing.',
-    whoLeads: 'Matron Mothers & High Priestesses of Lolth rule from obsidian spires, backed by House Weapon Masters and scheming Archmages of Sorcere.',
-    whoFollows: 'Lesser male sons, disgraced scions, merchants, mercenaries, and slaves in the Braeryn—expendable unless they earn leverage or a hidden patron.',
-    laws: '1) Never get caught—House war goes unpunished only if no witness survives. 2) Trust is currency; never show your true hand. 3) Lolth rewards ambition and devours hesitation.'
-  };
-}
-if (brief) {
+  const cfg = getConfig();
+  const title = cfg.campaignName || 'The Hollow Vow';
+  const brief = String(state.files?.trilogyBrief?.content || '').trim();
+  if (/hollow\s*vow/i.test(title) || /menzoberranzan/i.test(brief + ' ' + (state.files?.campaign?.content || ''))) {
+    return {
+      title: 'The Hollow Vow — Menzoberranzan',
+      tagline: 'Beneath the subterranean spires of Menzoberranzan, survival belongs to those who wear the sharpest mask.',
+      prologue: 'Two miles beneath the sunlit surface, inside a cavernous vault lit only by the erratic violet pulse of Faerzress and Narbondel’s ghostly heat-clock, stands Menzoberranzan—the City of Spiders. Every shadow hides a blade, every smile conceals a ledger of debts, and mercy is treated as a fatal flaw.\n\nNoble Houses wage silent wars through poisoned wine, hired cutthroats in the Braeryn, and sudden midnight strikes where no witness is left breathing.',
+      whoLeads: 'Matron Mothers & High Priestesses of Lolth rule from obsidian spires, backed by House Weapon Masters and scheming Archmages of Sorcere.',
+      whoFollows: 'Lesser male sons, disgraced scions, merchants, mercenaries, and slaves in the Braeryn—expendable unless they earn leverage or a hidden patron.',
+      laws: '1) Never get caught—House war goes unpunished only if no witness survives. 2) Trust is currency; never show your true hand. 3) Lolth rewards ambition and devours hesitation.'
+    };
+  }
+  if (brief) {
+    return {
+      title,
+      tagline: state.campaignMeta?.tagline || 'A dark-fantasy solo campaign.',
+      prologue: brief.slice(0, 700),
+      whoLeads: 'Ruling factions, lords, or temples holding power in this region.',
+      whoFollows: 'Scouts, sellswords, apprentices, and outcasts scraping for leverage.',
+      laws: 'Stay sharp, guard your alliances, and survive the opening contract.'
+    };
+  }
   return {
     title,
-    tagline: state.campaignMeta?.tagline || 'A dark-fantasy solo campaign.',
-    prologue: brief.slice(0, 700),
-    whoLeads: 'Ruling factions, lords, or temples holding power in this region.',
-    whoFollows: 'Scouts, sellswords, apprentices, and outcasts scraping for leverage.',
-    laws: 'Stay sharp, guard your alliances, and survive the opening contract.'
+    tagline: state.campaignMeta?.tagline || 'A new beginning awaits.',
+    prologue: state.campaignMeta?.openingIntro || `Welcome to ${title}. Step into a perilous world where every choice leaves a mark.`,
+    whoLeads: 'Local lords, guildmasters, and entrenched powers.',
+    whoFollows: 'Wanderers, mercenaries, and seekers carving out their own fate.',
+    laws: 'Actions have consequences; watch your back and choose your allies carefully.'
   };
-}
-return {
-  title,
-  tagline: state.campaignMeta?.tagline || 'A new beginning awaits.',
-  prologue: state.campaignMeta?.openingIntro || `Welcome to ${title}. Step into a perilous world where every choice leaves a mark.`,
-  whoLeads: 'Local lords, guildmasters, and entrenched powers.',
-  whoFollows: 'Wanderers, mercenaries, and seekers carving out their own fate.',
-  laws: 'Actions have consequences; watch your back and choose your allies carefully.'
-};
 }
 
 function clearActiveCharacterSheetForFreshStart() {
-state.files.character = { path: '', content: '', sha: null, _dirty: false };
-state.files.charState = { path: '', content: '', sha: null, _dirty: false };
-state.files.charInventory = { path: '', content: '', sha: null, _dirty: false };
-state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
-state.activePortraitKey = ''; state.activePortraitAsset = null;
-document.getElementById('char-portrait-btn')?.classList.add('hidden');
-document.getElementById('char-switcher-wrap')?.classList.add('hidden');
-renderCharacterUI(parseCharacterMarkdown(''));
-document.getElementById('char-name').textContent = 'No Active Hero';
-document.getElementById('char-class').textContent = 'Click "Create Your Character" in Story';
-document.getElementById('char-file-label').textContent = 'Awaiting new character';
+  state.files.character = { path: '', content: '', sha: null, _dirty: false };
+  state.files.charState = { path: '', content: '', sha: null, _dirty: false };
+  state.files.charInventory = { path: '', content: '', sha: null, _dirty: false };
+  state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
+  state.activePortraitKey = ''; state.activePortraitAsset = null;
+  document.getElementById('char-portrait-btn')?.classList.add('hidden');
+  document.getElementById('char-switcher-wrap')?.classList.add('hidden');
+  renderCharacterUI(parseCharacterMarkdown(''));
+  document.getElementById('char-name').textContent = 'No Active Hero';
+  document.getElementById('char-class').textContent = 'Click "Create Your Character" in Story';
+  document.getElementById('char-file-label').textContent = 'Awaiting new character';
 }
 
 async function startFreshCampaignFlow() {
-const cfg = getConfig();
-clearActiveCharacterSheetForFreshStart();
-applyEngineState({ storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false, companions: [], deathSaves: { successes: 0, failures: 0 }, oocMode: false, oocHistory: [], lastSceneImagePath: '', pacingGear: 'NOVEL', updatedAt: 0, clearedAt: Date.now() });
-syncOocModeUI(); state.oocArtMode = false; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false;
-renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI();
+  const cfg = getConfig();
+  clearActiveCharacterSheetForFreshStart();
+  applyEngineState({ storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false, companions: [], deathSaves: { successes: 0, failures: 0 }, oocMode: false, oocHistory: [], lastSceneImagePath: '', pacingGear: 'NOVEL', updatedAt: 0, clearedAt: Date.now() });
+  syncOocModeUI(); state.oocArtMode = false; state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false;
+  renderCombatTrackerUI(); renderCompanionsUI(); renderConcentrationUI(); renderDeathSavesUI(); renderStatusStripUI(); syncTurnPhaseUI();
 
-const world = getCampaignWorldPrologue();
-syncSceneHeaderUI(world.title, world.tagline);
-state.storyEntries = [{ id: `wp_${Date.now().toString(36)}`, type: 'world_prologue', world }];
-saveCampaignMemory(cfg.profileId);
-renderStoryLogFromState();
+  const world = getCampaignWorldPrologue();
+  syncSceneHeaderUI(world.title, world.tagline);
+  state.storyEntries = [{ id: `wp_${Date.now().toString(36)}`, type: 'world_prologue', world }];
+  saveCampaignMemory(cfg.profileId);
+  renderStoryLogFromState();
 }
 
 async function generateThreeStartPositionsInChat(charSheetMd, charHistoryMd, charName) {
-const cfg = getConfig(), world = getCampaignWorldPrologue();
-if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings to generate starting positions.', 'warn'); return; }
-await beginBusyState('Preparing 3 Starting Positions...', 'Attuning openings to your race, class & world rules', 'story');
-try {
-  const schema = {
-    type: 'OBJECT',
-    properties: {
-      positions: {
-        type: 'ARRAY',
-        items: {
-          type: 'OBJECT',
-          properties: { title: { type: 'STRING' }, tone: { type: 'STRING' }, location: { type: 'STRING' }, npc: { type: 'STRING' }, hook: { type: 'STRING' } },
-          required: ['title', 'tone', 'location', 'npc', 'hook']
+  const cfg = getConfig(), world = getCampaignWorldPrologue();
+  if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings to generate starting positions.', 'warn'); return; }
+  await beginBusyState('Preparing 3 Starting Positions...', 'Attuning openings to your race, class & world rules', 'story');
+  try {
+    const schema = {
+      type: 'OBJECT',
+      properties: {
+        positions: {
+          type: 'ARRAY',
+          items: {
+            type: 'OBJECT',
+            properties: { title: { type: 'STRING' }, tone: { type: 'STRING' }, location: { type: 'STRING' }, npc: { type: 'STRING' }, hook: { type: 'STRING' } },
+            required: ['title', 'tone', 'location', 'npc', 'hook']
+          }
         }
-      }
-    },
-    required: ['positions']
-  };
-  const worldContext = [
-    `World: ${world.title}`, `Prologue: ${world.prologue}`, `Who Rules: ${world.whoLeads}`, `Who Follows: ${world.whoFollows}`, `Laws: ${world.laws}`,
-    state.files.story?.content ? `Story Engine Guardrails:\n${state.files.story.content.slice(0, 1200)}` : '',
-    state.files.trilogyBrief?.content ? `Campaign Brief:\n${state.files.trilogyBrief.content.slice(0, 1200)}` : ''
-  ].filter(Boolean).join('\n\n');
-  const res = await callLLMWithFallback(cfg, {
-    systemPrompt: 'You are the Dungeon Master. Pitch 3 distinct starting positions tailored to this character\'s Race, Class, Background, and the boundaries of this world (e.g., captive/auctioned, acolyte/apprentice test, dangerous courier/errand, etc.). CRITICAL: Keep each `hook` strictly 3 crisp sentences long—no longer!',
-    contents: [{ role: 'user', parts: [{ text: `${worldContext}\n\nNew Character:\n${charSheetMd}\n${charHistoryMd}` }] }],
-    schema, jsonMode: true,
-    jsonHint: '\nReturn ONLY valid JSON: { "positions": [{ "title", "tone", "location", "npc", "hook" }] } (each hook strictly 3 sentences).',
-    temperature: 0.85, timeoutMs: 40000
-  });
-  const parsed = JSON.parse(res.text || '{}'), positions = Array.isArray(parsed.positions) ? parsed.positions.slice(0, 3) : [];
-  await endBusyState();
-  pushStoryEntry({ id: `sp_${Date.now().toString(36)}`, type: 'start_positions', charName, worldTitle: world.title, positions }, true);
-} catch (err) {
-  await endBusyState();
-  appendSystemMessage(`Failed to generate 3 starting positions: ${err.message}`, 'error');
-}
+      },
+      required: ['positions']
+    };
+    const worldContext = [
+      `World: ${world.title}`, `Prologue: ${world.prologue}`, `Who Rules: ${world.whoLeads}`, `Who Follows: ${world.whoFollows}`, `Laws: ${world.laws}`,
+      state.files.story?.content ? `Story Engine Guardrails:\n${state.files.story.content.slice(0, 1200)}` : '',
+      state.files.trilogyBrief?.content ? `Campaign Brief:\n${state.files.trilogyBrief.content.slice(0, 1200)}` : ''
+    ].filter(Boolean).join('\n\n');
+    const res = await callLLMWithFallback(cfg, {
+      systemPrompt: 'You are the Dungeon Master. Pitch 3 distinct starting positions tailored to this character\'s Race, Class, Background, and the boundaries of this world (e.g., captive/auctioned, acolyte/apprentice test, dangerous courier/errand, etc.). CRITICAL: Keep each `hook` strictly 3 crisp sentences long—no longer!',
+      contents: [{ role: 'user', parts: [{ text: `${worldContext}\n\nNew Character:\n${charSheetMd}\n${charHistoryMd}` }] }],
+      schema, jsonMode: true,
+      jsonHint: '\nReturn ONLY valid JSON: { "positions": [{ "title", "tone", "location", "npc", "hook" }] } (each hook strictly 3 sentences).',
+      temperature: 0.85, timeoutMs: 40000
+    });
+    const parsed = JSON.parse(res.text || '{}'), positions = Array.isArray(parsed.positions) ? parsed.positions.slice(0, 3) : [];
+    await endBusyState();
+    pushStoryEntry({ id: `sp_${Date.now().toString(36)}`, type: 'start_positions', charName, worldTitle: world.title, positions }, true);
+  } catch (err) {
+    await endBusyState();
+    appendSystemMessage(`Failed to generate 3 starting positions: ${err.message}`, 'error');
+  }
 }
 
 async function beginFromChosenStartPosition(pos) {
-if (!pos) return;
-const cfg = getConfig();
-if (state.files.campaign?.content) {
-  let md = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
-  md = replaceStatInMarkdown(md, 'Current\\s*Location|Location|Current\\s*Scene', pos.location || 'Opening Scene');
-  md = replaceStatInMarkdown(md, 'Active\\s*Objective|Current\\s*Objective|Main\\s*Objective', pos.hook || pos.title);
-  state.files.campaign.content = md;
-}
-if (state.files.clocks?.content) state.files.clocks.content = cleanFallbackMarkdownReset(state.files.clocks.content, 'campaign');
-state.storyEntries = state.storyEntries.filter((e) => e.type !== 'start_positions' && e.type !== 'world_prologue');
-state.turnHistory = [];
-syncSceneHeaderUI(pos.location || undefined, pos.title || undefined);
-renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
-if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
-  const dirty = new Set();
-  if (state.files.campaign?.path) dirty.add('campaign');
-  if (state.files.clocks?.path) dirty.add('clocks');
-  if (state.files.sessionLog?.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n`; dirty.add('sessionLog'); }
-  if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, null).catch(() => {});
-}
-saveBaselineSnapshot(cfg.profileId, state.files);
-renderStoryLogFromState();
-await generateOpeningSceneFromDM(`Location: ${pos.location}\nKey Contact: ${pos.npc}\nChosen Start (${pos.title}): ${pos.hook}`);
+  if (!pos) return;
+  const cfg = getConfig();
+  if (state.files.campaign?.content) {
+    let md = cleanFallbackMarkdownReset(state.files.campaign.content, 'campaign');
+    md = replaceStatInMarkdown(md, 'Current\\s*Location|Location|Current\\s*Scene', pos.location || 'Opening Scene');
+    md = replaceStatInMarkdown(md, 'Active\\s*Objective|Current\\s*Objective|Main\\s*Objective', pos.hook || pos.title);
+    state.files.campaign.content = md;
+  }
+  if (state.files.clocks?.content) state.files.clocks.content = cleanFallbackMarkdownReset(state.files.clocks.content, 'campaign');
+  state.storyEntries = state.storyEntries.filter((e) => e.type !== 'start_positions' && e.type !== 'world_prologue');
+  state.turnHistory = [];
+  syncSceneHeaderUI(pos.location || undefined, pos.title || undefined);
+  renderCampaignTrackerUI(parseCampaignTracker(state.files.campaign.content, state.files.story.content, state.files.clocks.content, state.files.threads.content), true);
+  if (cfg.ghToken && cfg.ghOwner && cfg.ghRepo) {
+    const dirty = new Set();
+    if (state.files.campaign?.path) dirty.add('campaign');
+    if (state.files.clocks?.path) dirty.add('clocks');
+    if (state.files.sessionLog?.path) { state.files.sessionLog.content = `# Session Log — ${cfg.campaignName}\n`; dirty.add('sessionLog'); }
+    if (dirty.size > 0) persistMarkdownToGitHub(cfg, dirty, null).catch(() => {});
+  }
+  saveBaselineSnapshot(cfg.profileId, state.files);
+  renderStoryLogFromState();
+  await generateOpeningSceneFromDM(`Location: ${pos.location}\nKey Contact: ${pos.npc}\nChosen Start (${pos.title}): ${pos.hook}`);
 }
 
 async function generateOpeningSceneFromDM(openingSeedText = '') {
@@ -1130,7 +1174,8 @@ async function executePlayerActionTurn(actionText, directRollSpec = null) {
   if (state.combatState?.active && /\bbooming\s*blade\b/i.test(cleanAction) && /\bnick\b/i.test(cleanAction)) appendSystemMessage('2024 Rules Note: Booming Blade uses Magic action, so Nick cannot combine with it.', 'warn');
   if (/^(?:cast\s+shield|shield\s+reaction|use\s+shield|dodge|disengage|dash|end\s+turn|take\s+a\s+short\s+rest|take\s+a\s+long\s+rest|short\s+rest|long\s+rest)$/i.test(cleanAction)) { state.rollQueueState = { actionText: cleanAction, setupNarration: '', requests: [], currentIndex: 0, results: [] }; await resolveQueuedRollsOutcome(state.rollQueueState, null); return; }
   const isCombatLike = Boolean(state.combatState?.active) || /\b(attack|strike|slash|shoot|throw|javelin|stab|smite|booming\s*blade|fire\s*bolt|scorching\s*ray|burning\s*hands|toll\s*the\s*dead|eldritch)\b/i.test(cleanAction);
-  state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI(); await beginBusyState('Evaluating Action...', 'Checking whether dice are needed · Notes active', isCombatLike ? 'combat' : 'story');
+  const notesActive = getNotesForAI().length > 0;
+  state.turnPhase = 'EVALUATING_OPTION'; syncTurnPhaseUI(); await beginBusyState('Evaluating Action...', notesActive ? 'Checking whether dice are needed · Notes active' : 'Checking whether dice are needed', isCombatLike ? 'combat' : 'story');
   try {
     await ensureEnemyCardsLoaded(cfg);
     const evalRes = await evaluateOptionWithGemini(cfg, cleanAction);
@@ -1188,7 +1233,7 @@ function resetLoadedFilesState() {
   state.pacingGear = 'NOVEL'; state.pendingWorldPatches = []; state.cardArtDrafts = {};
   state.repoTree = []; state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
   state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }; state.equippedWeaponNames = []; state._handsTouched = false; state.companions = []; state.deathSaves = { successes: 0, failures: 0 };
-  state.notes = []; if (state.notesSyncTimer) { clearTimeout(state.notesSyncTimer); state.notesSyncTimer = null; } setNotesSyncBadge('Local', 'muted');
+  state.notes = []; state.includeNotesInAI = true; if (state.notesSyncTimer) { clearTimeout(state.notesSyncTimer); state.notesSyncTimer = null; } setNotesSyncBadge('Local', 'muted');
   state.lastFailedRequest = null; state.lastDmRenderContext = null; state.turnPhase = 'IDLE'; state.rollQueueState = null; state.vexAdvantage = false; state.preparedMoves = []; state.lastSceneImagePath = '';
   state.campaignMeta = { location: '', tagline: '', sceneDesc: '', openingIntro: '', timeWeather: '' };
   document.getElementById('app-subtitle')?.classList.add('hidden'); document.getElementById('scene-description')?.classList.add('hidden'); document.getElementById('scene-location').textContent = 'Opening Scene';
@@ -1213,6 +1258,11 @@ document.getElementById('btn-toggle-auto-art')?.addEventListener('click', () => 
 });
 
 // Notes events
+document.getElementById('btn-toggle-notes-ai')?.addEventListener('click', () => {
+  state.includeNotesInAI = state.includeNotesInAI === false ? true : false;
+  syncNotesAiToggleUI();
+  saveCampaignMemory();
+});
 document.getElementById('note-composer-input')?.addEventListener('input', (e) => { autoScaleTextarea(e.target, 64); saveNoteDraftLocal(e.target.value); });
 document.getElementById('btn-add-note')?.addEventListener('click', () => {
   const inp = document.getElementById('note-composer-input'), txt = (inp?.value || '').trim(); if (!txt) return;
@@ -1312,11 +1362,6 @@ document.getElementById('char-prepared-moves-box')?.addEventListener('click', (e
   else if (runBtn) { setOpenDrawer(null); executePlayerActionTurn(mv.action, null); }
 });
 
-document.getElementById('btn-view-char-traits')?.addEventListener('click', () => {
-  document.getElementById('asset-modal-title').textContent = `${state.characterName || 'Character'} — Traits, Feats & Persona`;
-  document.getElementById('asset-modal-body').innerHTML = buildCharacterTraitsHtml(state.files?.character?.content || '');
-  document.getElementById('asset-modal').classList.remove('hidden');
-});
 document.getElementById('btn-view-char-history')?.addEventListener('click', () => {
   const hf = state.charFolderExtras?.historyFile; if (!hf) return;
   if (state.charFolderExtras.historyContent) {
