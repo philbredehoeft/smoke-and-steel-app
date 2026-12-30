@@ -63,7 +63,7 @@
     </header>
 
     <main class="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 p-2 sm:p-4 overflow-hidden relative">
-      <section id="view-story" class="lg:col-span-6 h-full min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden relative">
+      <section id="view-story" data-ai-section="story" class="lg:col-span-6 h-full min-h-0 flex flex-col bg-surface rounded-2xl border border-stone-800 overflow-hidden relative">
         <div id="story-thinking-dim" class="hidden absolute inset-0 z-20 bg-black/55 backdrop-blur-[1.5px] pointer-events-none transition-opacity duration-200"></div>
 
         <div id="thinking-overlay" style="display: none;" class="absolute inset-0 z-30 items-center justify-center p-4 pointer-events-none">
@@ -92,18 +92,21 @@
             </div>
           </div>
           <div id="story-status-strip" class="flex flex-wrap items-center gap-1.5 text-[11px]">
-            <button type="button" data-open-drawer="character" class="flex-1 min-w-[76px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
+            <button type="button" data-open-drawer="character" class="flex-1 min-w-[72px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
               <span class="text-stone-400">HP</span><span id="strip-hp" class="text-emerald-400">--/--</span>
             </button>
-            <button type="button" data-open-drawer="character" class="flex-1 min-w-[76px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
+            <button type="button" data-open-drawer="character" class="flex-1 min-w-[72px] inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-surfaceAlt hover:bg-stone-700 border border-stone-700/80 font-semibold transition">
               <span class="text-stone-400">AC</span><span id="strip-ac" class="text-stone-100">--</span>
+            </button>
+            <button type="button" data-open-drawer="notes" data-ai-section="notes-trigger" class="inline-flex items-center justify-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/10 hover:bg-sky-500/20 border border-sky-400/35 text-sky-200 font-semibold transition">
+              <span>Notes</span><span id="strip-notes-count" class="text-[10px] text-sky-300/80">0</span>
             </button>
             <span id="strip-conc" class="hidden flex-1 min-w-[90px] text-center truncate px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/40 text-amber-200 font-medium"></span>
             <div id="strip-conditions" class="contents"></div>
           </div>
         </div>
 
-        <div id="initiative-window" class="hidden shrink-0 bg-amber-950/25 border-b border-amber-500/35 text-[11px]">
+        <div id="initiative-window" data-ai-section="initiative" class="hidden shrink-0 bg-amber-950/25 border-b border-amber-500/35 text-[11px]">
           <button id="btn-toggle-initiative" type="button" aria-expanded="true" class="w-full px-3 py-1 flex items-center justify-between gap-2 text-left hover:bg-amber-500/10 transition">
             <div class="flex items-center gap-1.5 min-w-0">
               <span class="text-[10px] uppercase tracking-wider font-bold text-amber-300">&#9876; Initiative</span>
@@ -180,30 +183,29 @@
           <button id="tab-drawer-notes" type="button" data-drawer="notes" class="drawer-tab-btn writing-vertical py-3 px-1.5 rounded-l-xl bg-surface border border-r-0 border-stone-700 text-[11px] font-display font-bold tracking-wider uppercase text-sky-300 shadow-lg hover:bg-surfaceAlt transition">Notes</button>
         </div>
 
-        <section id="view-character" class="drawer-pane w-full h-full lg:col-span-3 min-h-0 flex flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-3.5 space-y-2 overflow-y-auto shadow-2xl lg:shadow-none">
-          <div class="border-b border-stone-800 pb-2 space-y-2">
-            <div class="flex items-center gap-3">
-              <button id="char-portrait-btn" type="button" class="hidden shrink-0 w-14 h-14 rounded-xl overflow-hidden border border-amber-500/45 bg-canvas hover:border-amber-400 transition"><img id="char-portrait-img" src="" alt="Character portrait" class="w-full h-full object-cover" /></button>
+        <section id="view-character" data-ai-section="character" class="drawer-pane w-full h-full lg:col-span-3 min-h-0 flex flex-col bg-surface lg:rounded-2xl border-l lg:border border-stone-800 p-2.5 space-y-1.5 overflow-y-auto shadow-2xl lg:shadow-none">
+          <div class="border-b border-stone-800 pb-1.5 space-y-1.5">
+            <div class="flex items-center gap-2.5">
+              <button id="char-portrait-btn" type="button" class="hidden shrink-0 w-12 h-12 rounded-xl overflow-hidden border border-amber-500/45 bg-canvas hover:border-amber-400 transition"><img id="char-portrait-img" src="" alt="Character portrait" class="w-full h-full object-cover" /></button>
               <div class="min-w-0 flex-1">
                 <div class="flex items-center justify-between gap-2">
-                  <p class="text-[10px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
-                  <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
+                  <p class="text-[9px] uppercase tracking-widest text-amber-400/90 font-semibold">Character Sheet</p>
+                  <button type="button" class="close-drawer-btn lg:hidden text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
                 </div>
-                <h2 id="char-name" class="font-display text-base text-stone-100 mt-0.5 truncate">Active Character</h2>
-                <p id="char-class" class="text-[11px] text-stone-400 truncate">Load repo to sync character</p>
+                <h2 id="char-name" class="font-display text-sm sm:text-base text-stone-100 leading-tight truncate">Active Character</h2>
+                <p id="char-class" class="text-[10px] text-stone-400 truncate">Load repo to sync character</p>
               </div>
             </div>
-            <div id="char-switcher-wrap" class="hidden"><select id="char-switcher" class="w-full min-h-[34px] px-2.5 rounded-lg bg-canvas border border-stone-700 text-xs text-stone-200"></select></div>
-            <div id="char-extras-bar" class="hidden flex flex-wrap items-center gap-1.5 pt-0.5">
-              <button id="btn-view-char-traits" type="button" class="hidden px-2 py-0.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/40 text-sky-200 text-[11px] font-semibold transition">&#9878; Traits &amp; Feats</button>
-              <button id="btn-view-char-history" type="button" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[11px] font-semibold transition">&#128214; History</button>
-              <div id="char-gallery-strip" class="flex flex-wrap items-center gap-1.5"></div>
+            <div id="char-switcher-wrap" class="hidden"><select id="char-switcher" class="w-full min-h-[30px] px-2 rounded-lg bg-canvas border border-stone-700 text-[11px] text-stone-200"></select></div>
+            <div id="char-extras-bar" class="hidden flex flex-wrap items-center gap-1 pt-0.5">
+              <button id="btn-view-char-history" type="button" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-200 text-[10px] font-semibold transition">&#128214; History</button>
+              <div id="char-gallery-strip" class="flex flex-wrap items-center gap-1"></div>
             </div>
-            <div id="xp-tracker-wrap" class="px-2 py-1 rounded-lg bg-surfaceAlt/80 border border-stone-800 space-y-1 text-[11px]">
+            <div id="xp-tracker-wrap" class="px-2 py-1 rounded-lg bg-surfaceAlt/80 border border-stone-800 space-y-0.5 text-[10px]">
               <div class="flex items-center justify-between gap-1.5">
                 <span id="char-xp-status" class="font-semibold text-amber-200 shrink-0">0 XP · Lvl 1</span>
-                <span id="char-xp-next" class="text-[10px] text-stone-400 truncate">300 XP to Lvl 2</span>
-                <div class="flex items-center gap-1 shrink-0">
+                <span id="char-xp-next" class="text-[9px] text-stone-400 truncate">300 XP to Lvl 2</span>
+                <div class="flex items-center gap-0.5 shrink-0">
                   <button id="btn-xp-minus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[9px] leading-none">-25</button>
                   <button id="btn-xp-plus" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[9px] leading-none">+25</button>
                 </div>
@@ -212,8 +214,8 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-1.5">
-            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+          <div class="grid grid-cols-3 gap-1">
+            <div class="px-1.5 py-1 rounded-lg bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-[9px] uppercase text-stone-400 font-semibold">HP</span>
                 <div class="flex items-center gap-0.5">
@@ -221,16 +223,16 @@
                   <button id="btn-hp-plus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">+</button>
                 </div>
               </div>
-              <div id="char-hp" class="text-xs sm:text-sm font-semibold text-emerald-400 mt-0.5 leading-tight">-- / --</div>
+              <div id="char-hp" class="text-xs font-semibold text-emerald-400 mt-0.5 leading-tight">-- / --</div>
             </div>
-            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+            <div class="px-1.5 py-1 rounded-lg bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-[9px] uppercase text-stone-400 font-semibold">AC</span>
-                <button id="btn-toggle-shield-equip" type="button" title="Equip or stow physical shield (+2 AC)" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[9px] font-semibold text-stone-300 leading-none transition">Shd: OFF</button>
+                <button id="btn-toggle-shield-equip" type="button" title="Equip or stow physical shield (+2 AC)" class="px-1 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[8px] font-semibold text-stone-300 leading-none transition">Shd: OFF</button>
               </div>
-              <div id="char-ac" class="text-xs sm:text-sm font-semibold text-stone-100 mt-0.5 leading-tight">--</div>
+              <div id="char-ac" class="text-xs font-semibold text-stone-100 mt-0.5 leading-tight">--</div>
             </div>
-            <div class="px-2 py-1.5 rounded-xl bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
+            <div class="px-1.5 py-1 rounded-lg bg-surfaceAlt border border-stone-800 flex flex-col justify-between">
               <div class="flex items-center justify-between gap-1">
                 <span class="text-[9px] uppercase text-stone-400 font-semibold">Gold</span>
                 <div class="flex items-center gap-0.5">
@@ -238,145 +240,154 @@
                   <button id="btn-gold-plus" type="button" class="w-4 h-4 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 text-[10px] leading-none">+</button>
                 </div>
               </div>
-              <div id="char-gold" class="text-xs sm:text-sm font-semibold text-amber-400 mt-0.5 leading-tight">0 gp</div>
+              <div id="char-gold" class="text-xs font-semibold text-amber-400 mt-0.5 leading-tight">0 gp</div>
             </div>
           </div>
 
-          <div id="death-saves-wrap" class="hidden p-2 rounded-xl bg-rose-950/30 border border-rose-500/40 space-y-1.5 text-xs">
+          <div id="death-saves-wrap" class="hidden p-1.5 rounded-lg bg-rose-950/30 border border-rose-500/40 space-y-1 text-xs">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-[10px] uppercase tracking-wider font-bold text-rose-300">Death Saving Throws</span>
-              <button id="btn-reset-death-saves" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">Reset</button>
+              <span class="text-[9px] uppercase tracking-wider font-bold text-rose-300">Death Saving Throws</span>
+              <button id="btn-reset-death-saves" type="button" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300">Reset</button>
             </div>
-            <div class="grid grid-cols-2 gap-2">
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] text-emerald-300"><span>Successes</span><span id="ds-success-count" class="font-bold">0/3</span></div>
-                <div class="flex items-center gap-1"><button type="button" data-ds-type="successes" data-ds-delta="-1" class="ds-adj-btn px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">-</button><div id="ds-success-pips" class="flex items-center gap-1 flex-1 justify-center"></div><button type="button" data-ds-type="successes" data-ds-delta="1" class="ds-adj-btn px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">+</button></div>
+            <div class="grid grid-cols-2 gap-1.5">
+              <div class="space-y-0.5">
+                <div class="flex items-center justify-between text-[10px] text-emerald-300"><span>Successes</span><span id="ds-success-count" class="font-bold">0/3</span></div>
+                <div class="flex items-center gap-1"><button type="button" data-ds-type="successes" data-ds-delta="-1" class="ds-adj-btn px-1 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">-</button><div id="ds-success-pips" class="flex items-center gap-1 flex-1 justify-center"></div><button type="button" data-ds-type="successes" data-ds-delta="1" class="ds-adj-btn px-1 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">+</button></div>
               </div>
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] text-rose-300"><span>Failures</span><span id="ds-failure-count" class="font-bold">0/3</span></div>
-                <div class="flex items-center gap-1"><button type="button" data-ds-type="failures" data-ds-delta="-1" class="ds-adj-btn px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">-</button><div id="ds-failure-pips" class="flex items-center gap-1 flex-1 justify-center"></div><button type="button" data-ds-type="failures" data-ds-delta="1" class="ds-adj-btn px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">+</button></div>
+              <div class="space-y-0.5">
+                <div class="flex items-center justify-between text-[10px] text-rose-300"><span>Failures</span><span id="ds-failure-count" class="font-bold">0/3</span></div>
+                <div class="flex items-center gap-1"><button type="button" data-ds-type="failures" data-ds-delta="-1" class="ds-adj-btn px-1 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">-</button><div id="ds-failure-pips" class="flex items-center gap-1 flex-1 justify-center"></div><button type="button" data-ds-type="failures" data-ds-delta="1" class="ds-adj-btn px-1 py-0.5 rounded bg-canvas border border-stone-700 text-stone-300">+</button></div>
               </div>
             </div>
           </div>
 
-          <div id="concentration-wrap" class="hidden px-2.5 py-1 rounded-xl bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-2 text-xs">
-            <div class="min-w-0 flex items-center gap-1.5">
-              <span class="text-[10px] uppercase tracking-wider font-bold text-amber-300 shrink-0">Conc:</span>
+          <div id="concentration-wrap" class="hidden px-2 py-0.5 rounded-lg bg-amber-500/10 border border-amber-500/35 flex items-center justify-between gap-2 text-[11px]">
+            <div class="min-w-0 flex items-center gap-1">
+              <span class="text-[9px] uppercase tracking-wider font-bold text-amber-300 shrink-0">Conc:</span>
               <span id="concentration-spell" class="font-semibold text-amber-100 truncate"></span>
             </div>
-            <button id="btn-drop-concentration" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 shrink-0">Drop</button>
+            <button id="btn-drop-concentration" type="button" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 shrink-0">Drop</button>
           </div>
 
           <div id="resources-wrap" class="hidden space-y-1"><div id="resources-box" class="space-y-1"></div></div>
 
-          <div id="char-sheet-tabs" class="grid grid-cols-3 gap-1 p-1 rounded-xl bg-canvas border border-stone-800 shrink-0">
-            <button type="button" data-char-tab="combat" class="char-tab-btn py-1 rounded-lg bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Combat</button>
-            <button type="button" data-char-tab="skills" class="char-tab-btn py-1 rounded-lg bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Skills</button>
-            <button type="button" data-char-tab="gear" class="char-tab-btn py-1 rounded-lg bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[11px] font-display font-bold uppercase tracking-wider transition">Gear</button>
+          <div id="char-sheet-tabs" class="grid grid-cols-3 gap-1 p-0.5 rounded-lg bg-canvas border border-stone-800 shrink-0">
+            <button type="button" data-char-tab="combat" class="char-tab-btn py-1 rounded-md bg-amber-500/20 border border-amber-500/50 text-amber-200 text-[10px] font-display font-bold uppercase tracking-wider transition">Combat</button>
+            <button type="button" data-char-tab="skills" class="char-tab-btn py-1 rounded-md bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[10px] font-display font-bold uppercase tracking-wider transition">Skills</button>
+            <button type="button" data-char-tab="gear" class="char-tab-btn py-1 rounded-md bg-transparent border border-transparent text-stone-400 hover:text-stone-200 text-[10px] font-display font-bold uppercase tracking-wider transition">Gear</button>
           </div>
 
-          <div id="char-panel-combat" class="space-y-2">
-            <div id="rest-actions-wrap" class="grid grid-cols-2 gap-1.5">
-              <button id="btn-short-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-xs font-medium transition">Short Rest</button>
-              <button id="btn-long-rest" type="button" class="py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-amber-200 text-xs font-medium transition">Long Rest</button>
+          <div id="char-panel-combat" class="space-y-1.5">
+            <div id="rest-actions-wrap" class="grid grid-cols-2 gap-1">
+              <button id="btn-short-rest" type="button" class="py-1 px-2 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-stone-200 text-[11px] font-medium transition">Short Rest</button>
+              <button id="btn-long-rest" type="button" class="py-1 px-2 rounded-lg bg-surfaceAlt hover:bg-stone-700/70 disabled:opacity-40 border border-stone-700 text-amber-200 text-[11px] font-medium transition">Long Rest</button>
             </div>
 
-            <div id="equipped-weapon-wrap" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+            <div id="equipped-weapon-wrap" class="p-2 rounded-lg bg-surfaceAlt border border-stone-800 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-1.5">
-                <div class="min-w-0 flex items-center gap-1.5">
-                  <span class="text-[10px] uppercase tracking-wider font-semibold text-amber-400/90 shrink-0">Hands:</span>
-                  <span id="active-hands-label" class="text-[11px] font-semibold text-amber-200 truncate">Weapon</span>
+                <div class="min-w-0 flex items-center gap-1">
+                  <span class="text-[9px] uppercase tracking-wider font-semibold text-amber-400/90 shrink-0">Hands:</span>
+                  <span id="active-hands-label" class="text-[10px] font-semibold text-amber-200 truncate">Weapon</span>
                   <span id="equipped-weapon-name" class="hidden"></span>
                   <span id="equipped-weapon-stats" class="hidden"></span>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button id="btn-toggle-weapons-min" type="button" title="Show only checked weapons" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Min</button>
-                  <button id="btn-edit-weapon" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Edit</button>
+                  <button id="btn-toggle-weapons-min" type="button" title="Show only checked weapons" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Min</button>
+                  <button id="btn-edit-weapon" type="button" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Edit</button>
                 </div>
               </div>
               <div id="weapons-box" class="space-y-1"></div>
-              <div id="equipped-weapon-form" class="hidden pt-1.5 border-t border-stone-700/70 space-y-1.5">
+              <div id="equipped-weapon-form" class="hidden pt-1 border-t border-stone-700/70 space-y-1">
                 <input id="inp-weapon-name" type="text" placeholder="e.g. Shortsword +1" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" />
-                <div class="grid grid-cols-3 gap-1.5">
-                  <div><label class="block text-[9px] text-stone-400">Atk Mod</label><input id="inp-weapon-atk" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
-                  <div><label class="block text-[9px] text-stone-400">Dmg Die</label><select id="inp-weapon-die" class="w-full px-1.5 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100"><option value="1d4">1d4</option><option value="1d6">1d6</option><option value="1d8">1d8</option><option value="1d10">1d10</option><option value="1d12">1d12</option><option value="2d6">2d6</option></select></div>
-                  <div><label class="block text-[9px] text-stone-400">Dmg Mod</label><input id="inp-weapon-dmg-mod" type="number" class="w-full px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
+                <div class="grid grid-cols-3 gap-1">
+                  <div><label class="block text-[9px] text-stone-400">Atk Mod</label><input id="inp-weapon-atk" type="number" class="w-full px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
+                  <div><label class="block text-[9px] text-stone-400">Dmg Die</label><select id="inp-weapon-die" class="w-full px-1 py-0.5 rounded bg-canvas border border-stone-700 text-xs text-stone-100"><option value="1d4">1d4</option><option value="1d6">1d6</option><option value="1d8">1d8</option><option value="1d10">1d10</option><option value="1d12">1d12</option><option value="2d6">2d6</option></select></div>
+                  <div><label class="block text-[9px] text-stone-400">Dmg Mod</label><input id="inp-weapon-dmg-mod" type="number" class="w-full px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-xs text-stone-100" /></div>
                 </div>
-                <div class="flex items-center gap-1.5">
-                  <button id="btn-save-weapon" type="button" class="flex-1 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[11px]">Save Weapon</button>
-                  <button id="btn-cancel-weapon" type="button" class="px-2.5 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[11px]">Cancel</button>
+                <div class="flex items-center gap-1">
+                  <button id="btn-save-weapon" type="button" class="flex-1 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-[10px]">Save Weapon</button>
+                  <button id="btn-cancel-weapon" type="button" class="px-2 py-1 rounded bg-canvas border border-stone-700 text-stone-300 text-[10px]">Cancel</button>
                 </div>
               </div>
             </div>
 
-            <div id="spells-wrap" class="hidden p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+            <div id="spells-wrap" class="hidden p-2 rounded-lg bg-surfaceAlt border border-stone-800 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-[10px] uppercase tracking-wider font-semibold text-violet-300">Spells</span>
-                  <span id="spells-dc-badge" class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-violet-200 font-semibold truncate"></span>
+                <div class="flex items-center gap-1 min-w-0">
+                  <span class="text-[9px] uppercase tracking-wider font-semibold text-violet-300">Spells</span>
+                  <span id="spells-dc-badge" class="text-[9px] px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/40 text-violet-200 font-semibold truncate"></span>
                 </div>
-                <button id="btn-toggle-spells-min" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold shrink-0">Hide</button>
+                <button id="btn-toggle-spells-min" type="button" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold shrink-0">Hide</button>
               </div>
               <div id="spells-box" class="space-y-1"></div>
             </div>
 
-            <div id="char-prepared-moves-wrap" class="space-y-1.5">
+            <div id="char-prepared-moves-wrap" class="space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Tactics &amp; Moves</p>
-                <button id="btn-toggle-add-move" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold">+ Add</button>
+                <p class="text-[9px] uppercase tracking-wider font-semibold text-stone-300">Tactics &amp; Moves</p>
+                <button id="btn-toggle-add-move" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 font-semibold">+ Add</button>
               </div>
-              <div id="char-add-move-form" class="hidden p-2.5 rounded-xl bg-canvas border border-stone-700 space-y-2 text-xs">
-                <input id="new-move-label" type="text" placeholder="Tactic name (e.g. Disguise + Actor Bluff)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-                <input id="new-move-action" type="text" placeholder="Action text (e.g. Use Disguise Kit &amp; Actor feat for Adv Deception)" class="w-full px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-                <div class="flex items-center gap-1.5">
-                  <button id="btn-save-new-move" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold">Save to Sheet</button>
-                  <button id="btn-cancel-new-move" type="button" class="px-2.5 py-1.5 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
+              <div id="char-add-move-form" class="hidden p-2 rounded-lg bg-canvas border border-stone-700 space-y-1.5 text-xs">
+                <input id="new-move-label" type="text" placeholder="Tactic name (e.g. Disguise + Actor Bluff)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                <input id="new-move-action" type="text" placeholder="Action text (e.g. Use Disguise Kit &amp; Actor feat for Adv Deception)" class="w-full px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                <div class="flex items-center gap-1">
+                  <button id="btn-save-new-move" type="button" class="flex-1 py-1 rounded bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold">Save to Sheet</button>
+                  <button id="btn-cancel-new-move" type="button" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
                 </div>
               </div>
               <div id="char-prepared-moves-box" class="space-y-1"></div>
             </div>
 
-            <div id="conditions-panel" class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5 text-xs">
+            <div id="conditions-panel" class="p-2 rounded-lg bg-surfaceAlt border border-stone-800 space-y-1 text-xs">
               <div class="flex items-center justify-between gap-2">
-                <span class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Status &amp; Conditions</span>
+                <span class="text-[9px] uppercase tracking-wider font-semibold text-stone-300">Status &amp; Conditions</span>
                 <div class="flex items-center gap-1">
-                  <button id="btn-toggle-hidden" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Hidden</button>
-                  <button id="btn-toggle-inspiration" type="button" class="px-2 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[10px] font-semibold text-stone-300">Insp: OFF</button>
+                  <button id="btn-toggle-hidden" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[9px] font-semibold text-stone-300">Hidden</button>
+                  <button id="btn-toggle-inspiration" type="button" class="px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-[9px] font-semibold text-stone-300">Insp: OFF</button>
                 </div>
               </div>
-              <div id="conditions-pills" class="flex flex-wrap gap-1 text-[11px] text-stone-400">None</div>
+              <div id="conditions-pills" class="flex flex-wrap gap-1 text-[10px] text-stone-400">None</div>
             </div>
           </div>
 
-          <div id="char-panel-skills" class="hidden space-y-3">
-            <div><p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300 mb-2">Quick Skill Rolls</p><div id="skills-grid" class="grid grid-cols-2 gap-1.5"></div></div>
-            <div><p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300 mb-2">Saving Throws</p><div id="saves-grid" class="grid grid-cols-3 gap-1.5"></div></div>
+          <div id="char-panel-skills" class="hidden space-y-2">
+            <div><p class="text-[9px] uppercase tracking-wider font-semibold text-stone-300 mb-1">Quick Skill Rolls</p><div id="skills-grid" class="grid grid-cols-2 gap-1"></div></div>
+            <div><p class="text-[9px] uppercase tracking-wider font-semibold text-stone-300 mb-1">Saving Throws</p><div id="saves-grid" class="grid grid-cols-3 gap-1"></div></div>
+            <details id="char-traits-details" open class="rounded-lg bg-surfaceAlt/90 border border-stone-800 overflow-hidden" data-ai-section="character-traits">
+              <summary class="cursor-pointer select-none px-2.5 py-1.5 flex items-center justify-between gap-2 text-[10px] uppercase tracking-wider font-bold text-sky-200 hover:bg-stone-800/60 transition">
+                <span>&#9878; Traits &amp; Feats</span>
+                <span id="char-traits-count" class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/35 text-sky-200 font-semibold">0</span>
+              </summary>
+              <div id="char-traits-inline" class="px-2 pb-2 pt-1 space-y-1.5 border-t border-stone-800/80 text-[11px] max-h-64 overflow-y-auto">
+                <p class="text-stone-400 text-[10px]">Load a character sheet to view traits and feats.</p>
+              </div>
+            </details>
           </div>
 
-          <div id="char-panel-gear" class="hidden space-y-2.5">
-            <div id="inventory-wrap" class="space-y-1.5">
+          <div id="char-panel-gear" class="hidden space-y-2">
+            <div id="inventory-wrap" class="space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-[10px] uppercase tracking-wider font-semibold text-stone-300">Inventory</p>
+                <p class="text-[9px] uppercase tracking-wider font-semibold text-stone-300">Inventory</p>
                 <div class="flex items-center gap-1">
-                  <button id="btn-toggle-inventory-collapse" type="button" class="text-[10px] px-2 py-0.5 rounded-md bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Hide</button>
-                  <button id="btn-toggle-add-item" type="button" class="text-[11px] px-2 py-0.5 rounded-md bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold">+ Add</button>
+                  <button id="btn-toggle-inventory-collapse" type="button" class="text-[9px] px-1.5 py-0.5 rounded bg-canvas hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold">Hide</button>
+                  <button id="btn-toggle-add-item" type="button" class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-semibold">+ Add</button>
                 </div>
               </div>
-              <div id="inventory-body" class="space-y-1.5">
-                <div id="char-add-item-form" class="hidden p-2 rounded-xl bg-canvas border border-stone-700 space-y-1.5 text-xs">
-                  <div class="flex items-center gap-1.5">
-                    <input id="new-item-name" type="text" placeholder="Item name (e.g. Healing Potion)" class="flex-1 min-w-0 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
-                    <input id="new-item-count" type="number" value="1" min="1" max="99" class="w-14 px-2 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-100 text-center" />
+              <div id="inventory-body" class="space-y-1">
+                <div id="char-add-item-form" class="hidden p-1.5 rounded-lg bg-canvas border border-stone-700 space-y-1 text-xs">
+                  <div class="flex items-center gap-1">
+                    <input id="new-item-name" type="text" placeholder="Item name (e.g. Healing Potion)" class="flex-1 min-w-0 px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100 placeholder:text-stone-500" />
+                    <input id="new-item-count" type="number" value="1" min="1" max="99" class="w-12 px-1.5 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100 text-center" />
                   </div>
-                  <div class="flex items-center gap-1.5">
-                    <button id="btn-save-new-item" type="button" class="flex-1 py-1 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold">Add to Pack</button>
-                    <button id="btn-cancel-new-item" type="button" class="px-2.5 py-1 rounded-lg bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
+                  <div class="flex items-center gap-1">
+                    <button id="btn-save-new-item" type="button" class="flex-1 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-stone-950 font-bold">Add to Pack</button>
+                    <button id="btn-cancel-new-item" type="button" class="px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Cancel</button>
                   </div>
                 </div>
-                <div id="inventory-box" class="space-y-1.5"><p class="text-[11px] text-stone-400">No items tracked yet.</p></div>
+                <div id="inventory-box" class="space-y-1"><p class="text-[10px] text-stone-400">No items tracked yet.</p></div>
               </div>
             </div>
-            <p class="text-stone-400 text-[11px] pt-2 border-t border-stone-800/80 break-all">Repo file: <code id="char-file-label" class="text-stone-300">Not set</code></p>
+            <p class="text-stone-400 text-[10px] pt-1.5 border-t border-stone-800/80 break-all">Repo file: <code id="char-file-label" class="text-stone-300">Not set</code></p>
           </div>
         </section>
 
@@ -386,7 +397,7 @@
             <button id="btn-desktop-tab-notes" type="button" data-desktop-tab="notes" class="py-1.5 rounded-lg bg-canvas border border-stone-700 text-stone-300 hover:text-stone-100 text-xs font-display font-bold uppercase tracking-wider transition">Notes</button>
           </div>
 
-          <section id="view-adventures" class="drawer-pane hidden w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
+          <section id="view-adventures" data-ai-section="quest" class="drawer-pane hidden w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
             <div class="border-b border-stone-800 pb-3">
               <div class="flex items-center justify-between gap-2">
                 <p class="text-[11px] uppercase tracking-widest text-amber-400/90 font-semibold">Campaign Tracker</p>
@@ -433,26 +444,27 @@
             <div id="assets-box" class="space-y-2 pt-2 border-t border-stone-800/80 text-xs"><p class="font-semibold text-stone-300">Campaign Assets</p><p class="text-stone-400">No assets loaded yet.</p></div>
           </section>
 
-          <section id="view-notes" class="drawer-pane hidden w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-4 space-y-3 overflow-y-auto shadow-2xl lg:shadow-none">
-            <div class="border-b border-stone-800 pb-3 space-y-1">
+          <section id="view-notes" data-ai-section="notes" class="drawer-pane hidden w-full h-full lg:flex-1 min-h-0 flex-col bg-surface lg:bg-transparent border-l lg:border-0 border-stone-800 p-3.5 space-y-2.5 overflow-y-auto shadow-2xl lg:shadow-none">
+            <div class="border-b border-stone-800 pb-2.5 space-y-1">
               <div class="flex items-center justify-between gap-2">
-                <p class="text-[11px] uppercase tracking-widest text-sky-400/90 font-semibold">Personal Scratchpad</p>
+                <p class="text-[10px] uppercase tracking-widest text-sky-400/90 font-semibold">Personal Scratchpad</p>
                 <div class="flex items-center gap-1.5">
+                  <button id="btn-toggle-notes-ai" type="button" aria-pressed="false" class="text-[10px] px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-stone-300 font-semibold transition">AI: OFF</button>
                   <span id="notes-sync-badge" class="text-[10px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-400">Local</span>
                   <button type="button" class="close-drawer-btn lg:hidden text-[11px] px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-300">Close &#8594;</button>
                 </div>
               </div>
-              <h2 id="notes-campaign-title" class="font-display text-lg text-stone-100 truncate">Campaign Notes</h2>
-              <p class="text-[11px] text-stone-400">Private notes for this campaign (auto-syncs to <code id="notes-file-label" class="text-stone-300">NOTES.md</code>; never sent to AI).</p>
+              <h2 id="notes-campaign-title" class="font-display text-base text-stone-100 truncate">Campaign Notes</h2>
+              <p class="text-[10px] text-stone-400">Private notes for this campaign (auto-syncs to <code id="notes-file-label" class="text-stone-300">NOTES.md</code>; opt-in for AI).</p>
             </div>
-            <div class="space-y-2">
-              <textarea id="note-composer-input" rows="2" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2.5 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 overflow-hidden resize-none"></textarea>
-              <div class="flex items-center gap-2">
-                <button id="btn-add-note" type="button" class="flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs transition">+ Add Note</button>
-                <button id="btn-clear-all-notes" type="button" title="Delete all notes for this campaign" class="hidden py-2 px-2.5 rounded-xl bg-surfaceAlt hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 text-xs transition">Clear All</button>
+            <div class="space-y-1.5">
+              <textarea id="note-composer-input" rows="2" placeholder="Jot down clues, NPC theories, loot reminders while the DM thinks..." class="w-full p-2 rounded-xl bg-canvas border border-stone-700 focus:border-sky-400 focus:outline-none text-xs text-stone-100 placeholder:text-stone-500 overflow-hidden resize-none"></textarea>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-add-note" type="button" class="flex-1 py-1.5 px-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 font-bold text-xs transition">+ Add Note</button>
+                <button id="btn-clear-all-notes" type="button" title="Delete all notes for this campaign" class="hidden py-1.5 px-2.5 rounded-xl bg-surfaceAlt hover:bg-rose-950/60 border border-stone-700 text-stone-400 hover:text-rose-300 text-xs transition">Clear All</button>
               </div>
             </div>
-            <div id="notes-list" class="space-y-2 text-xs"><p class="text-stone-400">No personal notes yet for this campaign.</p></div>
+            <div id="notes-list" class="flex-1 min-h-0 overflow-y-auto space-y-2 text-xs"><p class="text-stone-400">No personal notes yet for this campaign.</p></div>
           </section>
         </div>
       </div>
@@ -704,3 +716,4 @@
   <script defer src="js/app.js"></script>
 </body>
 </html>
+```[cite: 2]
