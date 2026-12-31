@@ -11,7 +11,6 @@
 
   // 2024 PHB Core Species + Popular Expanded / Underdark & Legacy Options
   const SPECIES_2024 = {
-    // Core 2024 PHB
     Human: { speed: 30, darkvision: 0, extraSkill: true, extraOriginFeat: true, traits: 'Resourceful (Heroic Inspiration after Long Rest), Skillful (+1 skill), Versatile (+1 Origin Feat)' },
     Elf: { speed: 30, darkvision: 60, keenSense: ['Insight', 'Perception', 'Survival'], lineages: ['Drow (120 ft Darkvision, Dancing Lights)', 'High Elf (Prestidigitation)', 'Wood Elf (Speed 35 ft, Druidcraft)'], traits: 'Fey Ancestry, Keen Senses, Trance (4-hour Long Rest)' },
     Dwarf: { speed: 30, darkvision: 120, bonusHpPerLevel: 1, traits: 'Dwarven Resilience (Poison Resistance), Dwarven Toughness (+1 HP/level), Stonecunning' },
@@ -22,14 +21,13 @@
     Orc: { speed: 30, darkvision: 120, traits: 'Adrenaline Rush (Bonus Action Dash + Temp HP), Relentless Endurance (drop to 1 HP instead of 0 once/Long Rest)' },
     Tiefling: { speed: 30, darkvision: 60, lineages: ['Abyssal (Poison Resist, Poison Spray)', 'Chthonic (Necrotic Resist, Chill Touch)', 'Infernal (Fire Resist, Fire Bolt)'], traits: 'Fiendish Legacy, Otherworldly Presence (Thaumaturgy)' },
     Aasimar: { speed: 30, darkvision: 60, traits: 'Celestial Resistance (Necrotic & Radiant), Healing Hands (Prof d4 heal/Long Rest), Light Bearer (Light cantrip)' },
-    // Expanded / Legacy / Underdark-Friendly Species
     'Half-Elf': { speed: 30, darkvision: 60, extraSkill: true, traits: 'Fey Ancestry (Advantage vs Charmed), Darkvision 60 ft, Versatile Heritage (+1 skill)' },
     'Half-Orc': { speed: 30, darkvision: 60, traits: 'Menacing (Intimidation), Relentless Endurance (drop to 1 HP once/Long Rest), Savage Attacks' },
     Duergar: { speed: 30, darkvision: 120, traits: 'Duergar Resilience (Adv vs Poison/Charmed/Paralyzed), Superior Darkvision 120 ft, Psionic Fortitude (Enlarge/Invisibility at Lvl 3/5)' },
     'Deep Gnome': { speed: 30, darkvision: 120, traits: 'Gnomish Cunning (Adv on INT/WIS/CHA saves), Gift of the Svirfneblin (Disguise Self/Nondetection), Svirfneblin Camouflage' },
     Goblin: { speed: 30, darkvision: 60, traits: 'Fey Ancestry, Fury of the Small (+Prof dmg once/turn), Nimble Escape (Bonus Action Disengage/Hide)' },
     Kobold: { speed: 30, darkvision: 60, traits: 'Draconic Cry (Bonus Action Adv for allies within 10 ft), Kobold Legacy (Craftiness/Defiance/Sorcery)' },
-    Tabaxi: { speed: 30, darkvision: 60, traits: 'Cat\'s Claws (1d6 slashing + Climb), Cat\'s Talent (Perception/Stealth), Feline Agility (double speed)' },
+    Tabaxi: { speed: 30, darkvision: 60, traits: "Cat's Claws (1d6 slashing + Climb), Cat's Talent (Perception/Stealth), Feline Agility (double speed)" },
     Genasi: { speed: 30, darkvision: 60, lineages: ['Air (Lightning Resist, Feather Fall)', 'Earth (Pass without Trace, Blade Ward)', 'Fire (Fire Resist, Produce Flame)', 'Water (Cold/Acid Resist, Swim 30 ft)'], traits: 'Elemental Reach & Legacy Magic' },
     ShadarKai: { speed: 30, darkvision: 60, traits: 'Blessing of the Raven Queen (Bonus Action teleport + Resistance), Necrotic Resistance, Trance' },
     Minotaur: { speed: 30, darkvision: 60, bonusHpPerLevel: 0, traits: 'Horns (1d6 piercing unarmed strike), Goring Rush (Bonus Action Dash + Horn attack), Hammering Horns (Bonus Action shove 10 ft), Labyrinthine Recall' },
@@ -114,10 +112,18 @@
     return out;
   }
 
+  function safeCampaignDir(prof) {
+    if (!prof) return '';
+    if (prof.campaignDir) return String(prof.campaignDir).replace(/^\/+|\/+$/g, '');
+    if (typeof inferCampaignDirFromPaths === 'function') return String(inferCampaignDirFromPaths(prof) || '');
+    const p = String(prof.campaignPath || prof.rulesPath || prof.charPath || '');
+    return p.includes('/') ? p.split('/')[0] : '';
+  }
+
   const w = {
-    mode: 'new', // 'new' | 'create_for_campaign' | 'companion'
+    mode: 'new',
     step: 1,
-    targetMode: 'existing', // 'new' | 'existing'
+    targetMode: 'existing',
     campaignFolder: 'New_Adventure',
     campaignTitle: 'New Adventure',
     settingTone: 'Gritty Forgotten Realms dark fantasy (Smoke & Steel tone)',
@@ -280,8 +286,7 @@
     if (calc.feats.some((f) => /Magic Initiate/i.test(f))) resLines.push('- **Origin Magic (1st):** 1 / 1 (Long Rest)');
 
     const sheetMd = [
-      `# ${titleLine} — Character Sheet`,
-      '',
+      `# ${titleLine} — Character Sheet`, '',
       `- **True Name:** ${name}`,
       alias ? `- **Alias:** ${alias}` : '',
       `- **Gender:** ${w.gender || 'Unspecified'}`,
@@ -290,82 +295,61 @@
       `- **Class:** ${classLabelStr()}`,
       `- **Level:** ${calc.lvl}`,
       `- **Proficiency Bonus:** +${calc.pb}`,
-      `- **Speed:** ${calc.sp.speed} ft${calc.sp.darkvision ? ` | **Darkvision:** ${calc.sp.darkvision} ft` : ''}`,
-      '',
-      '## Ability Scores',
-      '',
-      ...ABILITIES.map((ab) => `- **${ab}:** ${calc.scores[ab]} (${fmtMod(calc.mods[ab])})`),
-      '',
-      '## Saving Throws',
-      '',
-      `- ${ABILITIES.map((ab) => { const p = calc.cls.saves.includes(ab); return `**${ab}:** ${fmtMod(calc.mods[ab] + (p ? calc.pb : 0))}${p ? ' *(Prof)*' : ''}`; }).join(' | ')}`,
-      '',
-      '## Combat & Weapons',
-      '',
+      `- **Speed:** ${calc.sp.speed} ft${calc.sp.darkvision ? ` | **Darkvision:** ${calc.sp.darkvision} ft` : ''}`, '',
+      '## Ability Scores', '',
+      ...ABILITIES.map((ab) => `- **${ab}:** ${calc.scores[ab]} (${fmtMod(calc.mods[ab])})`), '',
+      '## Saving Throws', '',
+      `- ${ABILITIES.map((ab) => { const p = calc.cls.saves.includes(ab); return `**${ab}:** ${fmtMod(calc.mods[ab] + (p ? calc.pb : 0))}${p ? ' *(Prof)*' : ''}`; }).join(' | ')}`, '',
+      '## Combat & Weapons', '',
       ...calc.weapons.map((wp) => `- **${wp.name} (${wp.tags}):** ${fmtMod(wp.atk)} to hit, ${wp.die}${wp.dmgMod === 0 ? '' : fmtMod(wp.dmgMod)}${wp.mastery ? ` *(Mastery: ${wp.mastery})*` : ''}`),
-      calc.spellDc ? `- **Spell Save DC:** ${calc.spellDc} | **Spell Attack:** ${fmtMod(calc.spellAtk)}` : '',
-      '',
-      '## Skills & Senses',
-      '',
+      calc.spellDc ? `- **Spell Save DC:** ${calc.spellDc} | **Spell Attack:** ${fmtMod(calc.spellAtk)}` : '', '',
+      '## Skills & Senses', '',
       `- **Initiative:** ${fmtMod(calc.init)}${calc.feats.includes('Alert') ? ` *(Alert +${calc.pb} included)*` : ''}`,
-      `- ${calc.skills.filter((s) => s.prof || s.mod >= 2).map((s) => `**${s.name}:** ${fmtMod(s.mod)}${s.exp ? ' *(Exp)*' : s.prof ? ' *(Prof)*' : ''}`).join(' | ')}`,
-      '',
-      '## Features & Traits',
-      '',
+      `- ${calc.skills.filter((s) => s.prof || s.mod >= 2).map((s) => `**${s.name}:** ${fmtMod(s.mod)}${s.exp ? ' *(Exp)*' : s.prof ? ' *(Prof)*' : ''}`).join(' | ')}`, '',
+      '## Features & Traits', '',
       `- **${w.className} ${w.classLevel}:** ${calc.cls.features}`,
       calc.mCls ? `- **${w.multiClassName} ${w.multiClassLevel}:** ${calc.mCls.features}` : '',
       `- **${w.species}:** ${w.species === 'Custom' && w.customTraits.trim() ? w.customTraits.trim() : calc.sp.traits}`,
       w.species === 'Custom' && w.customTraits.trim() && calc.sp.traits !== w.customTraits.trim() ? `- **Custom Notes:** ${calc.sp.traits}` : '',
-      ...calc.feats.map((f) => `- **${f} (Origin Feat):** ${ORIGIN_FEATS[f] || '2024 Origin Feat'}`),
-      '',
+      ...calc.feats.map((f) => `- **${f} (Origin Feat):** ${ORIGIN_FEATS[f] || '2024 Origin Feat'}`), '',
       calc.cls.spells.length > 0 ? '## Spells\n\n' + calc.cls.spells.map((sp) => `- **${sp}**`).join('\n') + '\n' : '',
-      '## Tactics & DM Guidance',
-      '',
+      '## Tactics & DM Guidance', '',
       `- **Personality / Voice:** ${w.personality || 'Resourceful, observant, speaks with sharp clarity under pressure.'}`,
       `- **Appearance:** ${w.appearance || `${w.gender} ${spLine} ${classLabelStr()}`}`
     ].filter(Boolean).join('\n') + '\n';
 
     const stateMd = [
-      `# ${name} — Live State`,
-      '',
+      `# ${name} — Live State`, '',
       `- **HP:** ${calc.maxHp} / ${calc.maxHp} | **Temp HP:** 0`,
       `- **AC:** ${calc.ac} (${calc.cls.armor})`,
       ...resLines,
       '- **Concentration:** None',
       '- **Conditions:** None',
-      `- **Gold:** 50 gp | **XP:** 0`,
-      ''
+      `- **Gold:** 50 gp | **XP:** 0`, ''
     ].join('\n');
 
     const inventoryMd = [
-      `# ${name} — Inventory`,
-      '',
+      `# ${name} — Inventory`, '',
       '## Equipped',
-      ...calc.cls.gear.map((g) => `- ${g}`),
-      '',
+      ...calc.cls.gear.map((g) => `- ${g}`), '',
       '## Tools & Kits',
-      `- ${calc.bg.tool} (1)`,
-      '',
+      `- ${calc.bg.tool} (1)`, '',
       '## Adventuring Gear & Consumables',
       '- Potion of Healing: 1',
-      `- Background Kit: ${calc.bg.gear}`,
-      ''
+      `- Background Kit: ${calc.bg.gear}`, ''
     ].join('\n');
 
     const historyMd = [
-      `# ${name} — History & Hooks`,
-      '',
+      `# ${name} — History & Hooks`, '',
       '## Origin & Identity',
       `- **Gender:** ${w.gender || 'Unspecified'}`,
       `- **Species & Lineage:** ${spLine}`,
       w.species === 'Custom' && w.customTraits.trim() ? `- **Custom Traits:** ${w.customTraits.trim()}` : '',
       `- **Background:** ${w.background} (${calc.bg.feat})`,
       `- **Appearance:** ${w.appearance || 'Weathered practical adventuring gear.'}`,
-      `- **Personality:** ${w.personality || 'Driven, cautious, and quick to improvise.'}`,
-      '',
+      `- **Personality:** ${w.personality || 'Driven, cautious, and quick to improvise.'}`, '',
       '## Opening Hook',
-      `- **${missionObj?.title || 'Opening Scene'}:** ${missionObj?.hook || 'Steps into a dangerous new situation.'}`,
-      ''
+      `- **${missionObj?.title || 'Opening Scene'}:** ${missionObj?.hook || 'Steps into a dangerous new situation.'}`, ''
     ].join('\n');
 
     return { slug, name, sheetMd, stateMd, inventoryMd, historyMd };
@@ -410,11 +394,8 @@
       const lineagesHtml = Array.isArray(sp.lineages)
         ? `<div><label class="block text-stone-400 mb-1">Lineage</label><select id="wiz-lineage" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100 text-xs">${sp.lineages.map((l) => `<option value="${escapeHtml(l)}" ${w.lineage === l ? 'selected' : ''}>${escapeHtml(l)}</option>`).join('')}</select></div>`
         : '';
-
-      const levelOpts = Array.from({ length: 20 }, (_, i) => i + 1)
-        .map((n) => `<option value="${n}" ${Number(w.classLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
-      const multiLevelOpts = Array.from({ length: 19 }, (_, i) => i + 1)
-        .map((n) => `<option value="${n}" ${Number(w.multiClassLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
+      const levelOpts = Array.from({ length: 20 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${Number(w.classLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
+      const multiLevelOpts = Array.from({ length: 19 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${Number(w.multiClassLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
 
       bodyHtml = `
         ${hasExistingChars && w.mode !== 'companion' ? `
@@ -422,7 +403,6 @@
             <span class="text-sky-200">Already have a hero in this campaign?</span>
             <button id="wiz-use-existing-btn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold transition">Use Existing Character →</button>
           </div>` : ''}
-
         <details class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 text-xs">
           <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-amber-300 font-semibold">
             <span>Campaign Destination: ${w.targetMode === 'existing' ? escapeHtml(w.campaignFolder || 'Current Campaign') : escapeHtml(w.campaignTitle)}</span>
@@ -438,12 +418,10 @@
             <div><label class="block text-stone-400 mb-1">World Setting &amp; Tone</label><input id="wiz-setting-tone" type="text" value="${escapeHtml(w.settingTone)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
           </div>
         </details>
-
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
           <div class="sm:col-span-2"><label class="block text-stone-400 mb-1">Character Name</label><input id="wiz-char-name" type="text" placeholder="e.g. Seraphina Vale" value="${escapeHtml(w.charName)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
           <div><label class="block text-stone-400 mb-1">Alias / Title</label><input id="wiz-char-alias" type="text" placeholder="e.g. Ash" value="${escapeHtml(w.charAlias)}" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
         </div>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <div><label class="block text-stone-400 mb-1">Species / Race (Core + Expanded)</label><select id="wiz-species" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(SPECIES_2024).map((k) => `<option value="${k}" ${w.species === k ? 'selected' : ''}>${k}</option>`).join('')}</select></div>
           <div><label class="block text-stone-400 mb-1">Gender</label><select id="wiz-gender" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100"><option value="Male" ${w.gender === 'Male' ? 'selected' : ''}>Male</option><option value="Female" ${w.gender === 'Female' ? 'selected' : ''}>Female</option><option value="Non-binary" ${w.gender === 'Non-binary' ? 'selected' : ''}>Non-binary</option><option value="Unspecified" ${w.gender === 'Unspecified' ? 'selected' : ''}>Unspecified</option></select></div>
@@ -454,7 +432,6 @@
           <p>${escapeHtml(sp.traits)}</p>
           ${w.species === 'Custom' ? `<div><label class="block text-[10px] text-stone-400 mb-1">Custom Traits / Notes (saved to Sheet &amp; History)</label><input id="wiz-custom-traits" type="text" placeholder="e.g. Horns 1d6, Darkvision 60 ft, Keen Scent..." value="${escapeHtml(w.customTraits)}" class="w-full px-2 py-1.5 rounded-lg bg-surface border border-stone-700 text-stone-100 text-[11px]" /></div>` : ''}
         </div>
-
         <div class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] uppercase tracking-wider font-bold text-sky-300">Class &amp; Level (Total: Lvl ${calc.lvl})</span>
@@ -493,11 +470,9 @@
             : `<select data-assign-ab="${ab}" class="ab-assign-sel px-2 py-1 rounded bg-surfaceAlt border border-stone-700 text-stone-100 text-xs">${[15, 14, 13, 12, 10, 8].map((v) => `<option value="${v}" ${base === v ? 'selected' : ''}>${v}</option>`).join('')}</select>`;
         return `<div class="p-2 rounded-xl bg-canvas border border-stone-800 flex flex-col items-center gap-1"><span class="text-[10px] font-bold text-amber-300">${ab}</span>${ctrl}<span class="text-xs font-bold text-emerald-300">Final ${final} (${fmtMod(m)})</span></div>`;
       }).join('');
-
       const rolledSummary = (w.scoreMethod === 'roll4d6' && w.rolledSets.length === 6)
         ? `<div class="flex flex-wrap gap-1.5 text-[10px]">${w.rolledSets.map((r) => `<span class="px-2 py-0.5 rounded bg-surfaceAlt border border-stone-700 text-stone-200"><strong>${r.total}</strong> (<span class="line-through text-rose-400">${r.dropped}</span>,${r.dice.slice(1).join(',')})</span>`).join('')}</div>`
         : '';
-
       bodyHtml = `
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
           <div><label class="block text-stone-400 mb-1">2024 Background</label><select id="wiz-background" class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(BACKGROUNDS_2024).map((k) => `<option value="${k}" ${w.background === k ? 'selected' : ''}>${k} (${BACKGROUNDS_2024[k].feat})</option>`).join('')}</select></div>
@@ -505,7 +480,6 @@
         </div>
         ${w.asiMode === '2_1' ? `<div class="grid grid-cols-2 gap-2 text-xs"><div><label class="block text-stone-400 mb-1">+2 Ability</label><select id="wiz-asi-p2" class="w-full px-2 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100">${bg.stats.map((s) => `<option value="${s}" ${w.asiPlus2 === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div><div><label class="block text-stone-400 mb-1">+1 Ability</label><select id="wiz-asi-p1" class="w-full px-2 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100">${bg.stats.filter((s) => s !== w.asiPlus2).map((s) => `<option value="${s}" ${w.asiPlus1 === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div></div>` : ''}
         ${w.species === 'Human' ? `<div class="text-xs"><label class="block text-stone-400 mb-1">Human Versatile Bonus Origin Feat</label><select id="wiz-human-feat" class="w-full px-2.5 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100">${Object.keys(ORIGIN_FEATS).filter((f) => f !== bg.feat).map((f) => `<option value="${f}" ${w.humanExtraFeat === f ? 'selected' : ''}>${f}</option>`).join('')}</select></div>` : ''}
-
         <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-semibold text-amber-200">Ability Scores</span>
@@ -519,7 +493,6 @@
           ${rolledSummary}
           <div class="grid grid-cols-3 sm:grid-cols-6 gap-1.5">${scoreRows}</div>
         </div>
-
         <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
           <span class="font-semibold text-stone-200 block">Skills (${bg.skills.join(', ')} from ${w.background} + pick ${cls.numSkills} from ${w.className})</span>
           <div class="flex flex-wrap gap-1.5">
@@ -530,7 +503,6 @@
           </div>
           ${sp.extraSkill ? `<div class="pt-1"><label class="text-[11px] text-amber-300">${escapeHtml(w.species)} Bonus Skill (+1): </label><select id="wiz-extra-skill" class="px-2 py-1 rounded bg-canvas border border-stone-700 text-xs text-stone-100">${ALL_SKILLS.map((x) => x[0]).filter((s) => !bgSet.has(s) && !w.selectedClassSkills.includes(s)).map((s) => `<option value="${s}" ${w.selectedExtraSkill === s ? 'selected' : ''}>${s}</option>`).join('')}</select></div>` : ''}
         </div>
-
         <div class="p-2.5 rounded-xl bg-canvas border border-amber-500/35 flex flex-wrap items-center justify-between gap-2 text-xs">
           <span><strong class="text-emerald-300">HP:</strong> ${calc.maxHp}</span>
           <span><strong class="text-stone-200">AC:</strong> ${calc.ac}</span>
@@ -551,7 +523,6 @@
           </div>
           ${draftObj ? `<div class="rounded-lg overflow-hidden border border-stone-700 bg-canvas max-h-52 flex items-center justify-center">${draftObj.isSvg ? draftObj.svgText : `<img src="${draftObj.dataUrl}" class="max-h-52 object-contain" />`}</div>` : '<p class="text-[11px] text-stone-400">Optional — generate art after tweaking appearance &amp; personality above.</p>'}
         </div>`;
-
       bodyHtml = `
         <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
@@ -563,7 +534,6 @@
           </div>
           <textarea id="wiz-appearance" rows="2" placeholder="Describe face, hair, armor, scars, cloak, lighting..." class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${escapeHtml(w.appearance)}</textarea>
         </div>
-
         <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-stone-800 space-y-2 text-xs">
           <div class="flex items-center justify-between gap-2">
             <label class="font-semibold text-sky-200">Personality, Speech &amp; Hook</label>
@@ -574,7 +544,6 @@
           </div>
           <textarea id="wiz-personality" rows="2" placeholder="Voice, quirks, secrets, blood debts..." class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${escapeHtml(w.personality)}</textarea>
         </div>
-
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${renderDraftBox('portrait', w.portraitDraft, 'Portrait (1:1)')}
           ${renderDraftBox('character', w.fullArtDraft, 'Full Character Art')}
@@ -659,18 +628,20 @@
     renderWizard();
     try {
       let draft = null;
-      if (artMode === 'svg') {
+      if (artMode === 'svg' && typeof generateFreeSvgArt === 'function') {
         const svgText = await generateFreeSvgArt(cfg, raw, kind);
         draft = { isSvg: true, svgText, mimeType: 'image/svg+xml', promptUsed: raw };
-      } else if (artMode === 'free_raster' || !cfg.geminiKey) {
+      } else if ((artMode === 'free_raster' || !cfg.geminiKey) && typeof generateFreeRasterArt === 'function') {
         draft = await generateFreeRasterArt(cfg, raw, kind);
-      } else {
+      } else if (typeof generateGeminiRasterArt === 'function') {
         const gem = await generateGeminiRasterArt(cfg, raw, kind);
-        draft = gem.ok ? gem.draft : await generateFreeRasterArt(cfg, raw, kind);
+        draft = gem.ok ? gem.draft : (typeof generateFreeRasterArt === 'function' ? await generateFreeRasterArt(cfg, raw, kind) : null);
       }
       if (kind === 'portrait') w.portraitDraft = draft;
       else w.fullArtDraft = draft;
-    } catch (err) { appendSystemMessage(`Wizard art error: ${err.message}`, 'warn'); }
+    } catch (err) {
+      appendSystemMessage(`Wizard art error: ${err.message}`, 'warn');
+    }
     w.loadingMsg = '';
     renderWizard();
   }
@@ -701,7 +672,7 @@
         },
         required: ['missions']
       };
-      const sys = `You are a D&D 2024 Campaign Architect. Given a character sheet, species, background, and world tone, pitch 3 VERY different Opening Hooks rooted in the character's exact social standing and origin (for example: a lowly prisoner might face an auction pen, serving wine to a dangerous master, or dousing fires after a raid; a noble or priestess might face a poisoned ritual, a rival's bribe, or a covert purge).`;
+      const sys = `You are a D&D 2024 Campaign Architect. Given a character sheet, species, background, and world tone, pitch 3 VERY different Opening Hooks rooted in the character's exact social standing and origin.`;
       const res = await callLLMWithFallback(cfg, {
         systemPrompt: sys,
         contents: [{ role: 'user', parts: [{ text: `World Tone: ${w.settingTone}\n\nCharacter:\n${charMd.sheetMd}\n${charMd.historyMd}` }] }],
@@ -739,15 +710,11 @@
       const expandSchema = {
         type: 'OBJECT',
         properties: {
-          starting_location: { type: 'STRING' },
-          time_weather: { type: 'STRING' },
-          active_objective: { type: 'STRING' },
+          starting_location: { type: 'STRING' }, time_weather: { type: 'STRING' }, active_objective: { type: 'STRING' },
           opening_intro: { type: 'STRING' },
           clocks: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, max: { type: 'INTEGER' } }, required: ['name', 'max'] } },
           npcs: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, role: { type: 'STRING' }, status: { type: 'STRING' }, trust: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['name', 'role', 'notes'] } },
-          threads: { type: 'ARRAY', items: { type: 'STRING' } },
-          story_engine_notes: { type: 'STRING' },
-          visual_anchor: { type: 'STRING' }
+          threads: { type: 'ARRAY', items: { type: 'STRING' } }, story_engine_notes: { type: 'STRING' }, visual_anchor: { type: 'STRING' }
         },
         required: ['starting_location', 'time_weather', 'active_objective', 'opening_intro', 'clocks', 'npcs', 'threads']
       };
@@ -790,17 +757,15 @@
           `- **Current Location:** ${exp.starting_location || chosen.location}`,
           `- **Time / Weather:** ${exp.time_weather || 'Dusk — cool air'}`,
           `- **Active Objective:** ${exp.active_objective || chosen.hook}`, '',
-          '## Opening Scene',
-          exp.opening_intro || chosen.hook, '',
-          '## Active Threats / Presence',
-          '- None engaged in Tactical Precision yet.', ''
+          '## Opening Scene', exp.opening_intro || chosen.hook, '',
+          '## Active Threats / Presence', '- None engaged in Tactical Precision yet.', ''
         ].join('\n');
         const clocksMd = `# Clocks — ${w.campaignTitle}\n\n${(exp.clocks || []).map((c) => `- **${c.name}:** 0 / ${c.max || 6}`).join('\n') || '- **Immediate Threat:** 0 / 6'}\n`;
         const npcsMd = `# NPC Ledger\n\n| Name | Role / Faction | Status | Trust | Familiarity | Leverage | Friction | Notes |\n|---|---|---|---|---|---|---|---|\n${(exp.npcs || []).map((n) => `| ${n.name} | ${n.role} | ${n.status || 'Active'} | ${n.trust || 'Neutral'} | Low | None | Low | ${n.notes} |`).join('\n')}\n`;
         const threadsMd = `# Active Threads\n\n- [ACTIVE] ${exp.active_objective || chosen.hook}\n${(exp.threads || []).map((t) => `- [UPCOMING] ${t}`).join('\n')}\n`;
         const dmRulesMd = `# DM Instructions — ${w.campaignTitle}\n\n- Ruleset: D&D 5e (2024 PHB), Solo Hard Mode.\n- Tone: ${w.settingTone}\n- Always keep spoken dialogue vivid and respect character sheet mechanics.\n`;
         const storyEngineMd = `# Story Engine — ${w.campaignTitle}\n\n## Core Premise\n${chosen.hook}\n\n## Arc & Pacing Notes\n${exp.story_engine_notes || 'Develop 2-3 mysteries organically without rushing endings.'}\n`;
-        const styleMd = `# Art Style Guide — ${w.campaignTitle}\n\n## Global Visual Style\nGritty dark-fantasy illustration, Smoke & Steel ink-and-wash oil aesthetic, dramatic chiaroscuro lighting, weathered practical gear, no text, no watermarks.\n\n## Framing Presets (By Kind)\n- **portrait:** Tight head-and-shoulders character portrait, expressive gaze, dramatic rim lighting.\n- **character:** Full-body character illustration in natural stance, clear weapons and gear.\n- **location:** Wide 16:9 atmospheric establishing shot, cinematic depth.\n\n## Character Visual Anchors\n- **${charFiles.name}:** ${exp.visual_anchor || `${w.species} ${w.className}, ${w.appearance || 'practical adventuring gear'}`}\n`;
+        const styleMd = `# Art Style Guide — ${w.campaignTitle}\n\n## Global Visual Style\nGritty dark-fantasy illustration, Smoke & Steel ink-and-wash oil aesthetic, dramatic chiaroscuro lighting, weathered practical gear, no text, no watermarks.\n\n## Character Visual Anchors\n- **${charFiles.name}:** ${exp.visual_anchor || `${w.species} ${w.className}, ${w.appearance || 'practical adventuring gear'}`}\n`;
 
         queuePut(`${prefix}Engine/DM_INSTRUCTIONS.md`, dmRulesMd, `Init DM_INSTRUCTIONS for ${w.campaignTitle}`);
         queuePut(`${prefix}Engine/STORY_ENGINE.md`, storyEngineMd, `Init STORY_ENGINE for ${w.campaignTitle}`);
@@ -824,15 +789,15 @@
       for (const job of commits) {
         const sha = job.sha ?? await ghGetFileSha(cfg, job.path);
         if (job.isBin) {
-          if (job.draft.isSvg) await ghPutFile(cfg, job.path, job.draft.svgText, sha, job.msg);
-          else await ghPutFileBase64(cfg, job.path, job.draft.rawBase64, sha, job.msg);
+          if (job.draft?.isSvg) await ghPutFile(cfg, job.path, job.draft.svgText, sha, job.msg);
+          else if (job.draft?.rawBase64) await ghPutFileBase64(cfg, job.path, job.draft.rawBase64, sha, job.msg);
         } else {
           await ghPutFile(cfg, job.path, job.content, sha, job.msg);
         }
       }
 
       const store = loadStore();
-      let prof = store.profiles.find((p) => inferCampaignDirFromPaths(p).toLowerCase() === campDir.toLowerCase());
+      let prof = store.profiles.find((p) => safeCampaignDir(p).toLowerCase() === campDir.toLowerCase());
       if (!prof) {
         prof = makeDefaultProfile({
           name: w.targetMode === 'new' ? w.campaignTitle : titleCaseName(campDir),
@@ -874,7 +839,11 @@
     document.getElementById('wiz-use-existing-btn')?.addEventListener('click', async () => {
       closeWizard();
       if (typeof generateThreeStartPositionsInChat === 'function') {
-        await generateThreeStartPositionsInChat();
+        await generateThreeStartPositionsInChat(
+          state.files?.character?.content || '',
+          state.charFolderExtras?.historyContent || '',
+          state.characterName || ''
+        );
       } else {
         appendSystemMessage('Pick your character from the Sheet tab, then run Opening Hooks.', 'info');
       }
@@ -895,9 +864,7 @@
     document.getElementById('wiz-class')?.addEventListener('change', (e) => {
       syncVisibleInputs();
       w.className = e.target.value;
-      if (w.multiClassName === w.className) {
-        w.multiClassName = Object.keys(CLASSES_2024).find((k) => k !== w.className) || 'Rogue';
-      }
+      if (w.multiClassName === w.className) w.multiClassName = Object.keys(CLASSES_2024).find((k) => k !== w.className) || 'Rogue';
       syncBackgroundDefaults();
       renderWizard();
     });
@@ -905,7 +872,6 @@
     document.getElementById('wiz-multiclass-chk')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiclassEnabled = Boolean(e.target.checked); renderWizard(); });
     document.getElementById('wiz-multiclass-name')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiClassName = e.target.value; renderWizard(); });
     document.getElementById('wiz-multiclass-level')?.addEventListener('change', (e) => { syncVisibleInputs(); w.multiClassLevel = Number(e.target.value) || 1; renderWizard(); });
-
     document.getElementById('wiz-background')?.addEventListener('change', (e) => { w.background = e.target.value; syncBackgroundDefaults(); renderWizard(); });
     document.getElementById('wiz-asi-mode')?.addEventListener('change', (e) => { w.asiMode = e.target.value; renderWizard(); });
     document.getElementById('wiz-asi-p2')?.addEventListener('change', (e) => { w.asiPlus2 = e.target.value; if (w.asiPlus1 === w.asiPlus2) w.asiPlus1 = BACKGROUNDS_2024[w.background].stats.find((s) => s !== w.asiPlus2); renderWizard(); });
