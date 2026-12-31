@@ -193,7 +193,8 @@ function renderInitiativeWindowUI() {
   if (actPill) { actPill.textContent = `A${remActions}`; actPill.className = remActions > 1 ? 'px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/60 text-sky-200 font-bold' : (remActions === 1 ? 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold' : 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through'); }
   if (bonPill) { bonPill.textContent = econ.bonusActionUsed ? 'B0' : 'B1'; bonPill.className = econ.bonusActionUsed ? 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
   if (reactPill) { reactPill.textContent = econ.reactionUsed ? 'R0' : 'R1'; reactPill.className = econ.reactionUsed ? 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }
-  if (acPill) { const tempAc = Number(econ.tempAcBonus) || 0; if (tempAc > 0) { acPill.textContent = `AC ${getEffectiveAc()} (+${tempAc})`; acPill.classList.remove('hidden'); } else acPill.classList.add('hidden'); }
+  const movePill = document.getElementById('econ-move-pill');
+  if (movePill) { movePill.textContent = econ.movementUsed ? 'M0' : 'M1'; movePill.className = econ.movementUsed ? 'px-1.5 py-0.5 rounded bg-stone-800/80 border border-stone-700 text-stone-400 line-through' : 'px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/40 text-emerald-200 font-semibold'; }if (acPill) { const tempAc = Number(econ.tempAcBonus) || 0; if (tempAc > 0) { acPill.textContent = `AC ${getEffectiveAc()} (+${tempAc})`; acPill.classList.remove('hidden'); } else acPill.classList.add('hidden'); }
   if (surgeBtn) { const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name)); surgeBtn.classList.toggle('hidden', !Boolean(surgeRes && (Number(surgeRes.cur) || 0) > 0 && !econ.actionSurgeUsed)); }
 
   const actedSet = new Set((Array.isArray(state.combatState?.roundActorsActed) ? state.combatState.roundActorsActed : []).map((x) => String(x).toLowerCase()));
@@ -215,7 +216,9 @@ function renderInitiativeWindowUI() {
         if (isDefeated && collapseDead) { defeatedNames.push(`${item.name} (${st || 'Out'})`); return; }
         const attNote = matchedEnemy.attitude === 'fighting_enemies' ? ' · Brawl' : (matchedEnemy.attitude === 'unaware' ? ' · Unaware' : '');
         const stTag = st && !/^active|healthy|alive|defeated|dead|slain|fled$/i.test(st) ? ` (${st})` : '';
-        statusHtml = isDefeated ? `<span class="text-[10px] text-stone-500 font-semibold">${hp}/${maxHp} · ${escapeHtml(st || 'Dead')}</span>` : `<span class="text-[10px] text-rose-200">AC ${Number(matchedEnemy.ac) || '?'} · <strong class="text-emerald-300">${hp}/${maxHp}</strong>${escapeHtml(stTag + attNote)}${hasActed ? ' · Acted' : ''}</span>`;
+        const z = String(matchedEnemy.zone || 'near').toLowerCase();
+        const zTag = `<span class="px-1 rounded text-[9px] font-semibold uppercase ${z === 'engaged' ? 'bg-rose-500/20 text-rose-200' : z === 'far' ? 'bg-stone-800 text-stone-400' : 'bg-sky-500/15 text-sky-200'}">${escapeHtml(z)}</span>`;
+        statusHtml = isDefeated ? `<span class="text-[10px] text-stone-500 font-semibold">${hp}/${maxHp} · ${escapeHtml(st || 'Dead')}</span>` : `${zTag}<span class="text-[10px] text-rose-200">AC ${Number(matchedEnemy.ac) || '?'} · <strong class="text-emerald-300">${hp}/${maxHp}</strong>${escapeHtml(stTag + attNote)}${hasActed ? ' · Acted' : ''}</span>`;
       }
     }
     const badgeClass = isDefeated ? 'bg-stone-900/60 border-stone-800 text-stone-500' : (item.isPlayer ? 'bg-amber-500/20 border-amber-400/60 text-amber-200' : 'bg-rose-500/15 border-rose-500/40 text-rose-200');
@@ -228,6 +231,35 @@ function renderInitiativeWindowUI() {
   if (intentsEl) { const activeIntents = enemies.filter((en) => !isEnemyOutOfFight(en) && String(en.intent || '').trim()).map((en) => `<span class="px-1.5 py-0.5 rounded bg-black/35 border border-stone-800 text-stone-300"><strong class="text-rose-200">${escapeHtml(en.name)}:</strong> ${escapeHtml(en.intent.trim())}</span>`); intentsEl.innerHTML = activeIntents.join(''); intentsEl.classList.toggle('hidden', activeIntents.length === 0); }
   syncInitiativeCollapseUI(); win.classList.remove('hidden');
 }
+function movePlayerZone(direction) {
+  const combat = state.combatState;
+  if (!combat?.active) return;
+  combat.economy = combat.economy || {};
+  const econ = combat.economy;
+  if (econ.movementUsed) {
+    appendSystemMessage('Movement already spent (M0) this turn.', 'warn');
+    renderInitiativeWindowUI();
+    return;
+  }
+  const enemies = Array.isArray(combat.enemies) ? combat.enemies : [];
+  const target = enemies.find((e) => e && !isEnemyOutOfFight(e)) || enemies[0];
+  if (!target) return;
+
+  const current = String(target.zone || 'near').toLowerCase();
+  const nextZone =
+    direction === 'engage'
+      ? 'engaged'
+      : current === 'engaged'
+      ? 'near'
+      : 'far';
+
+  target.zone = nextZone;
+  econ.movementUsed = true;
+  saveCampaignMemory();
+  renderInitiativeWindowUI();
+  appendSystemMessage(`${target.name || 'Target'} zone set to ${nextZone.toUpperCase()} (M0).`, 'info');
+}
+
 function renderCombatTrackerUI() { renderInitiativeWindowUI(); }
 
 function renderStatusStripUI() {
@@ -1625,6 +1657,8 @@ function syncManualTurnBtnUI() {
 }
 document.getElementById('btn-toggle-manual-turn')?.addEventListener('click', () => { state.manualEndTurn = !state.manualEndTurn; localStorage.setItem(MANUAL_END_KEY, state.manualEndTurn ? '1' : '0'); syncManualTurnBtnUI(); });
 document.getElementById('btn-end-combat-turn')?.addEventListener('click', () => { if (state.turnPhase === 'IDLE' && !state.isBusy && state.combatState?.active) executePlayerActionTurn('End Turn', null); });
+document.getElementById('btn-move-engage')?.addEventListener('click', () => movePlayerZone('engage'));
+document.getElementById('btn-move-retreat')?.addEventListener('click', () => movePlayerZone('retreat'));
 document.getElementById('btn-action-surge')?.addEventListener('click', () => {
   if (state.turnPhase !== 'IDLE' || state.isBusy || !state.combatState?.active) return;
   const surgeRes = (state.parsedChar?.resources || []).find((r) => /action\s*surge/i.test(r.name));
