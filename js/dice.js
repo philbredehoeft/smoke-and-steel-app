@@ -411,7 +411,7 @@ function updateFloatingTotalUI(total, stepStatusText = '') {
       cls = hit ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
       tag = hit ? ' · HIT' : ' · MISS';
     } else {
-      const tier = getSkillRollTier(total, state.dc, state.lastRoll, state.dieSides);
+      const tier = resolveSkillRollTierSafe(total, state.dc, state.lastRoll, state.dieSides);
       cls = (tier.key === 'crit' || tier.key === 'clean') ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100'
         : tier.key === 'costly' ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-amber-500/25 border-amber-400 text-amber-100'
         : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
@@ -419,6 +419,16 @@ function updateFloatingTotalUI(total, stepStatusText = '') {
     }
   }
   floatEl.className = cls; floatEl.textContent = `Final Total: ${total}${tag}`;
+}
+
+function resolveSkillRollTierSafe(total, dc, rawDie, sides) {
+  if (typeof getSkillRollTier === 'function') return getSkillRollTier(total, dc, rawDie, sides);
+  const t = Number(total) || 0, target = Number(dc) || 0;
+  if (Number(sides) === 20 && Number(rawDie) === 20) return { key: 'crit', short: 'NAT 20!', banner: 'CRITICAL SUCCESS!' };
+  if (Number(sides) === 20 && Number(rawDie) === 1) return { key: 'fail', short: 'NAT 1!', banner: 'CRITICAL FAILURE' };
+  if (t >= target) return { key: 'clean', short: 'PASS', banner: 'SUCCESS!' };
+  if (target > 0 && t >= target - 2) return { key: 'costly', short: 'CLOSE', banner: 'COSTLY / NARROW MISS' };
+  return { key: 'fail', short: 'FAIL', banner: 'FAILURE' };
 }
 
 function updateRollOutcomeBanner(total) {
@@ -429,7 +439,7 @@ function updateRollOutcomeBanner(total) {
     banner.textContent = hit ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`;
     banner.className = hit ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
   } else {
-    const tier = getSkillRollTier(total, state.dc, state.lastRoll, state.dieSides);
+    const tier = resolveSkillRollTierSafe(total, state.dc, state.lastRoll, state.dieSides);
     banner.textContent = `${tier.banner} (${total} vs DC ${state.dc})`;
     banner.className = (tier.key === 'crit' || tier.key === 'clean') ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
       : tier.key === 'costly' ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-amber-500/20 border-amber-400/70 text-amber-200'
@@ -524,7 +534,7 @@ function updateRollReadout() {
 }
 
 function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skill Check', mod = 0, dc = 0, sides = 20, diceCount = 1, mode = 'normal', modeReason = '', toolName = '', purpose = 'other', isAttack = false, actionText = '', dmgSpec = null, chainedAttack = null, isCritDamage = false } = {}) {
-  stopDieIdleLoop(); cancelRollTransitionTimer();
+  isRollingAnim = false; stopDieIdleLoop(); cancelRollTransitionTimer();
   state.lastCompletedStep = null; state.justFilledStepKey = '';
   const isDmgLabel = !isAttack && (isDamageRollLabel(label, purpose, isAttack) || Boolean(chainedAttack));
   state.dieSides = sides; state.diceCount = Math.max(1, Math.min(8, Number(diceCount) || 1)); state.modifier = mod; state.dc = isDmgLabel ? 0 : dc;
@@ -540,7 +550,7 @@ function openRollModal({ label = 'd20 Check', displayName = '', subtitle = 'Skil
 }
 
 function closeRollModal() {
-  stopDieIdleLoop(); cancelRollTransitionTimer();
+  isRollingAnim = false; stopDieIdleLoop(); cancelRollTransitionTimer();
   if (state.fastRollTimer) { clearTimeout(state.fastRollTimer); state.fastRollTimer = null; }
   document.getElementById('roll-overlay').classList.add('hidden');
   if (state.turnPhase === 'AWAITING_ROLLS') syncTurnPhaseUI();
@@ -621,7 +631,8 @@ function runDiceSpinAnimation({ sides, statusText, duration, turnsY, onComplete 
       document.getElementById('die-sub').textContent = statusText;
       requestAnimationFrame(frame); return;
     }
-    onComplete(); isRollingAnim = false;
+    isRollingAnim = false;
+    try { onComplete(); } catch (err) { console.error('Dice roll completion error:', err); }
     const dieBtn = document.getElementById('die-btn');
     if (dieBtn) { dieBtn.classList.remove('animate-bonus-pop'); void dieBtn.offsetWidth; dieBtn.classList.add('animate-bonus-pop'); }
   };
