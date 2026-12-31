@@ -204,8 +204,7 @@ RULES:
 function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
   const recentTurns = state.turnHistory.slice(-MAX_GEMINI_TURNS), maxNotes = recentTurns.length <= 2 ? 12 : 6;
   const combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
-  const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
-  const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
+  const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
   const compSummary = (state.companions || []).length > 0 ? state.companions.map((c) => `${c.name} (HP ${c.hp}/${c.maxHp}, AC ${c.ac}, Status: ${c.status || 'Active'}, Items: ${(c.items || []).join(', ') || 'None'})`).join(' | ') : 'None';
   const invSummary = (state.parsedChar?.inventory || []).map((i) => `${i.name} x${i.count}`).join(', ') || 'None';
 
@@ -217,10 +216,14 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
         const ca = r.chainedAttack, caAc = ca.targetAc || ca.dc || getPrimaryEnemyAC();
         rollLines.push(`Step ${idx + 1}: ${ca.label} = ${ca.total} vs AC ${caAc} [${ca.isCrit ? 'CRIT HIT' : 'HIT'}] -> Damage: ${r.total}${riderNote}`);
       } else {
-        const isDmg = isDamageRollLabel(r.label, qr.purpose, r.isAttack);
-        const passTag = !isDmg && qr.passed === true ? ' [PASSED]' : (!isDmg && qr.passed === false ? ' [FAILED]' : '');
-        rollLines.push(`Step ${idx + 1} (${qr.purpose || 'check'}): ${r.label || 'Roll'} = ${r.total}${riderNote}${passTag} (raw: ${r.raw ?? r.total}, mod: ${r.mod >= 0 ? `+${r.mod}` : r.mod}${!isDmg && Number(qr.dcOrAc) > 0 ? `, target: ${qr.dcOrAc}` : ''})`);
-      }
+   const isDmg = isDamageRollLabel(r.label, qr.purpose, r.isAttack);
+   let outcomeTag = '';
+   if (!isDmg && Number(qr.dcOrAc) > 0) {
+     if (qr.purpose === 'attack' || r.isAttack) outcomeTag = qr.passed ? ' [HIT]' : ' [MISS]';
+     else outcomeTag = ` [${getSkillRollTier(r.total, qr.dcOrAc, r.raw, r.sides).aiTag}]`;
+   }
+   rollLines.push(`Step ${idx + 1} (${qr.purpose || 'check'}): ${r.label || 'Roll'} = ${r.total}${riderNote}${outcomeTag} (raw: ${r.raw ?? r.total}, mod: ${r.mod >= 0 ? `+${r.mod}` : r.mod}${!isDmg && Number(qr.dcOrAc) > 0 ? `, target: ${qr.dcOrAc}` : ''})`);
+ }
     });
   } else if (rollObj) {
     rollLines.push(`${rollObj.label} = ${rollObj.total} (raw: ${rollObj.raw}, mod: ${rollObj.mod >= 0 ? `+${rollObj.mod}` : rollObj.mod}, mode: ${rollObj.mode || 'normal'})`);
