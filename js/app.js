@@ -775,7 +775,7 @@ function renderSuggestedOptions(containerEl, list) {
 function scrollToLatestDmCard(smooth = false) {
   const log = document.getElementById('story-log'); if (!log) return;
   const cards = log.querySelectorAll('article.dm-card'), target = cards.length > 0 ? cards[cards.length - 1] : null;
-  if (target) log.scrollTo({ top: Math.max(0, target.offsetTop - log.offsetTop - 8), behavior: smooth ? 'smooth' : 'auto' });
+  if (target) target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
   else log.scrollTop = log.scrollHeight;
 }
 
@@ -814,6 +814,7 @@ function renderStoryLogFromState() {
 function pushStoryEntry(entry, scrollToTopOfCard = false) {
   if (entry.type !== 'system' && entry.type !== 'ooc_art' && !state.storyEntries.some((e) => e.type === 'dm')) document.getElementById('story-log').innerHTML = '';
   if (entry.type === 'dm' && !entry.id) entry.id = `dm_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+  const prevEntry = state.storyEntries[state.storyEntries.length - 1];
   state.storyEntries.push(entry); if (state.storyEntries.length > MAX_LOG_ENTRIES) state.storyEntries = state.storyEntries.slice(-MAX_LOG_ENTRIES);
   if (entry.type === 'player' || entry.type === 'dm') state.logUpdatedAt = Date.now();
   saveCampaignMemory();
@@ -821,7 +822,13 @@ function pushStoryEntry(entry, scrollToTopOfCard = false) {
   const log = document.getElementById('story-log'), cardEl = buildEntryElement(entry, true);
   if (entry.type === 'dm') cardEl.classList.add('dm-card');
   log.appendChild(cardEl); syncTurnPhaseUI();
-  if (scrollToTopOfCard) log.scrollTo({ top: Math.max(0, cardEl.offsetTop - log.offsetTop - 8), behavior: 'smooth' }); else log.scrollTop = log.scrollHeight;
+  if (scrollToTopOfCard) {
+    requestAnimationFrame(() => cardEl.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  } else if (entry.type === 'system' && prevEntry?.type === 'dm' && entry.tone !== 'error') {
+    requestAnimationFrame(() => scrollToLatestDmCard(true));
+  } else {
+    log.scrollTop = log.scrollHeight;
+  }
 }
 
 function appendSystemMessage(text, tone = 'info', canRetry = false) { pushStoryEntry({ type: 'system', text, tone, canRetry }); }
