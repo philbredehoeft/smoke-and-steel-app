@@ -140,8 +140,11 @@ function syncOocModeUI() {
     banner.classList.toggle('hidden', !on);
     banner.classList.toggle('flex', on);
   }
-  if (artBtn) {
-    artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF';
+  if (state.oocArtMode) {
+    const kind = document.getElementById('ooc-art-kind')?.value || 'location';
+    await handleOocArtPrompt(q, (!cfg.geminiKey && !cfg.openrouterKey) ? 'free_raster' : 'raster', kind);
+    return;
+  }
     artBtn.className = artOn
       ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition'
       : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition';
@@ -312,7 +315,12 @@ function renderCompanionsUI() {
   if (list.length === 0) { box.innerHTML = '<p class="text-stone-400">No active companions tracked.</p>'; return; }
   box.innerHTML = list.map((c, idx) => {
     const itemsHtml = Array.isArray(c.items) && c.items.length > 0 ? c.items.map((it, iIdx) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-[10px] text-stone-200">${escapeHtml(it)}<button type="button" data-ally-idx="${idx}" data-item-rm="${iIdx}" class="text-stone-400 hover:text-rose-300">&times;</button></span>`).join('') : '<span class="text-[10px] text-stone-500">No items</span>';
-    return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5"><div class="flex items-center justify-between gap-2"><span class="font-semibold text-sky-200 truncate">${escapeHtml(c.name)}</span><div class="flex items-center gap-1.5 shrink-0"><span class="text-[11px] text-stone-300">AC ${Number(c.ac) || 10}</span><button type="button" data-ally-idx="${idx}" data-hp-d="-1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">-</button><span class="text-[11px] font-bold text-emerald-300">${c.hp}/${c.maxHp}</span><button type="button" data-ally-idx="${idx}" data-hp-d="1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">+</button><button type="button" data-ally-rm="${idx}" class="text-stone-400 hover:text-rose-300 ml-1">&times;</button></div></div>${c.status ? `<p class="text-[11px] text-amber-200/90">${escapeHtml(c.status)}</p>` : ''}<div class="flex flex-wrap items-center gap-1">${itemsHtml}</div></div>`;
+    const profHit = (state.companionProfiles || []).find((p) => p.name.toLowerCase() === String(c.name || '').toLowerCase());
+    const sheetPath = c.sheetPath || profHit?.sheetPath || '';
+    const nameHtml = sheetPath
+      ? `<button type="button" data-ally-sheet="${escapeHtml(sheetPath)}" class="font-semibold text-sky-200 hover:text-amber-200 underline decoration-sky-400/40 truncate text-left">${escapeHtml(c.name)}</button>`
+      : `<span class="font-semibold text-sky-200 truncate">${escapeHtml(c.name)}</span>`;
+    return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5"><div class="flex items-center justify-between gap-2">${nameHtml}<div class="flex items-center gap-1.5 shrink-0"><span class="text-[11px] text-stone-300">AC ${Number(c.ac) || 10}</span><button type="button" data-ally-idx="${idx}" data-hp-d="-1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">-</button><span class="text-[11px] font-bold text-emerald-300">${c.hp}/${c.maxHp}</span><button type="button" data-ally-idx="${idx}" data-hp-d="1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">+</button><button type="button" data-ally-rm="${idx}" class="text-stone-400 hover:text-rose-300 ml-1">&times;</button></div></div>${c.status ? `<p class="text-[11px] text-amber-200/90">${escapeHtml(c.status)}</p>` : ''}<div class="flex flex-wrap items-center gap-1">${itemsHtml}</div></div>`;
   }).join('');
 }
 
@@ -1269,7 +1277,7 @@ function resetLoadedFilesState() {
     recaps: { path: '', content: '', sha: null }, sessionLog: { path: '', content: '', sha: null }, notes: { path: '', content: '', sha: null },
     assetIndex: { path: '', content: '', sha: null, data: null }, styleGuide: { path: '', content: '', sha: null }
   };
-  state.pacingGear = 'NOVEL'; state.pendingWorldPatches = []; state.cardArtDrafts = {};
+  state.pacingGear = 'NOVEL'; state.pendingWorldPatches = []; state.cardArtDrafts = {}; state.companionProfiles = [];
   state.repoTree = []; state.repoCharacters = []; state.repoAssets = []; state.repoImageFiles = []; state.assetCache = {}; state.activePortraitKey = ''; state.activePortraitAsset = null; state.charFolderExtras = { dir: '', historyFile: null, historyContent: '', images: [] };
   state.enemyCardsLoadedFor = ''; state.enemyCardsMarkdown = ''; state.combatState = null; state.initiativeBoard = []; state.concentrationSpell = ''; state.activeConditions = []; state.heroicInspiration = false; state.shieldEquipped = false; state.equippedWeapon = { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }; state.equippedWeaponNames = []; state._handsTouched = false; state.companions = []; state.deathSaves = { successes: 0, failures: 0 };
   state.notes = []; state.includeNotesInAI = true; if (state.notesSyncTimer) { clearTimeout(state.notesSyncTimer); state.notesSyncTimer = null; } setNotesSyncBadge('Local', 'muted');
@@ -1508,6 +1516,13 @@ document.getElementById('btn-save-new-ally')?.addEventListener('click', () => {
   document.getElementById('add-ally-form')?.classList.add('hidden'); renderCompanionsUI(); saveCampaignMemory();
 });
 document.getElementById('companions-box')?.addEventListener('click', (e) => {
+  const sheetBtn = e.target.closest('[data-ally-sheet]');
+  if (sheetBtn) {
+    const p = sheetBtn.dataset.allySheet;
+    const item = (state.repoTree || []).find((i) => i.type === 'blob' && i.path === p);
+    if (item) openAssetModal(item);
+    return;
+  }
   const hpBtn = e.target.closest('.ally-hp-btn'), rmAlly = e.target.closest('[data-ally-rm]'), rmItem = e.target.closest('[data-item-rm]');
   if (hpBtn) { const c = state.companions[Number(hpBtn.dataset.allyIdx)]; if (!c) return; c.hp = Math.max(0, Math.min(c.maxHp, (Number(c.hp) || 0) + Number(hpBtn.dataset.hpD))); renderCompanionsUI(); saveCampaignMemory(); return; }
   if (rmAlly) { state.companions.splice(Number(rmAlly.dataset.allyRm), 1); renderCompanionsUI(); saveCampaignMemory(); return; }
@@ -1579,7 +1594,7 @@ document.getElementById('story-log').addEventListener('click', async (e) => {
   if (e.target.closest('.rewrite-dm-btn')) { rewriteLastDmTurn(); return; }
   const sceneArtBtn = e.target.closest('.scene-art-btn'); if (sceneArtBtn) { const imgItem = (state.repoImageFiles || []).find((f) => f.path.toLowerCase() === String(sceneArtBtn.dataset.sceneArt || '').toLowerCase()); if (imgItem) openAssetModal(imgItem); return; }
   const presetBtn = e.target.closest('.ooc-art-preset'); if (presetBtn) { const inp = presetBtn.closest('article')?.querySelector('.ooc-art-path-input'); if (inp) inp.value = presetBtn.dataset.fillPath || ''; return; }
-  const svgBtn = e.target.closest('.ooc-svg-fallback-btn'); if (svgBtn && state.turnPhase === 'IDLE' && !state.isBusy) { handleOocArtPrompt(svgBtn.dataset.svgPrompt || 'Dungeon scene', svgBtn.dataset.artMode || 'svg'); return; }
+  const svgBtn = e.target.closest('.ooc-svg-fallback-btn'); if (svgBtn && state.turnPhase === 'IDLE' && !state.isBusy) { handleOocArtPrompt(svgBtn.dataset.svgPrompt || 'Dungeon scene', svgBtn.dataset.artMode || 'svg', document.getElementById('ooc-art-kind')?.value || 'location'); return; }
   const discardBtn = e.target.closest('.ooc-art-discard-btn'); if (discardBtn) { const did = discardBtn.dataset.draftId; delete state.oocArtDrafts[did]; state.storyEntries = state.storyEntries.filter((x) => !(x.type === 'ooc_art' && x.draftId === did)); saveCampaignMemory(); renderStoryLogFromState(); return; }
   const saveArtBtn = e.target.closest('.ooc-art-save-btn');
   if (saveArtBtn) {
@@ -1588,7 +1603,12 @@ document.getElementById('story-log').addEventListener('click', async (e) => {
     if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings before saving art.', 'error'); return; }
     await beginBusyState('Saving Art to GitHub...', targetPath, 'story');
     try {
-      const savedPath = await saveArtDraftToGitHub(cfg, targetPath, draft, { kind: draft.kind || (/characters?\//i.test(targetPath) ? 'character' : 'location'), prompt: draft.promptUsed });
+      const artKind = draft.kind || (/characters?\//i.test(targetPath) ? 'character' : 'location');
+      const savedPath = await saveArtDraftToGitHub(cfg, targetPath, draft, { kind: artKind, prompt: draft.promptUsed });
+      if ((artKind === 'portrait' || artKind === 'character') && typeof upsertStyleGuideAnchor === 'function') {
+        const anchorName = entry?.prompt?.split(/[,.\-–:]/)[0]?.trim() || state.characterName;
+        if (anchorName) upsertStyleGuideAnchor(cfg, anchorName, draft.promptUsed || entry?.prompt || '');
+      }
       const entry = state.storyEntries.find((x) => x.type === 'ooc_art' && x.draftId === did); if (entry) entry.savedPath = savedPath;
       saveCampaignMemory(); renderStoryLogFromState(); await endBusyState(); appendSystemMessage(`Saved art to ${savedPath} and updated INDEX.json!`, 'success');
     } catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
