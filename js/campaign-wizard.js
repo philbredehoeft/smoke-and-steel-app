@@ -403,12 +403,23 @@
       const multiLevelOpts = Array.from({ length: 19 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${Number(w.multiClassLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
 
       bodyHtml = `
+        const trackedAllyNames = (state.companions || []).map((c) => c.name).filter(Boolean);
+      bodyHtml = `
+        ${w.mode === 'companion' ? `
+          <div class="p-3 rounded-xl bg-violet-950/25 border border-violet-400/45 space-y-2 text-xs">
+            <p class="font-semibold text-violet-200">Auto-Fill Companion from Active Story</p>
+            ${trackedAllyNames.length > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-[10px] text-stone-400">In Party:</span>${trackedAllyNames.map((n) => `<button type="button" data-import-npc="${escapeHtml(n)}" class="wiz-npc-chip px-2 py-0.5 rounded-lg bg-surfaceAlt hover:bg-stone-700 border border-violet-400/40 text-violet-100 text-[11px] font-medium">&#10024; ${escapeHtml(n)}</button>`).join('')}</div>` : ''}
+            <div class="flex items-center gap-2">
+              <input id="wiz-import-npc-name" type="text" placeholder="Type NPC name from story (e.g. Vrakor, Whisperer)..." value="${escapeHtml(w.charName)}" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100" />
+              <button id="wiz-import-npc-btn" type="button" class="shrink-0 px-3 py-1.5 rounded-xl bg-violet-500 hover:bg-violet-400 text-stone-950 font-bold">&#10024; Auto-Fill</button>
+            </div>
+          </div>` : ''}
         ${hasExistingChars && w.mode !== 'companion' ? `
           <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/35 text-xs">
             <span class="text-sky-200">Already have a hero in this campaign?</span>
             <button id="wiz-use-existing-btn" type="button" class="px-3 py-1.5 rounded-lg bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold transition">Use Existing Character →</button>
           </div>` : ''}
-        <details class="p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 text-xs">
+        <details class="${w.mode === 'companion' ? 'hidden ' : ''}p-3 rounded-xl bg-surfaceAlt/50 border border-stone-800 text-xs">
           <summary class="cursor-pointer select-none flex items-center justify-between gap-2 text-amber-300 font-semibold">
             <span>Campaign Destination: ${w.targetMode === 'existing' ? escapeHtml(w.campaignFolder || 'Current Campaign') : escapeHtml(w.campaignTitle)}</span>
             <span class="text-[10px] text-stone-400 font-normal">Click to change</span>
@@ -848,8 +859,76 @@
     }
   }
 
+  async function importCompanionFromStory(npcName) {
+    const cfg = getConfig();
+    if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings to auto-fill from story.', 'warn'); return; }
+    w.loadingMsg = `Reading story to build ${npcName}...`;
+    renderWizard();
+    try {
+      const recentProse = (state.storyEntries || []).filter((e) => e.type === 'dm' || e.type === 'player').slice(-6)
+        .map((e) => e.type === 'dm' ? `[DM] ${e.narrative || ''}`.slice(0, 850) : `[Player] ${e.text || ''}`).join('\n---\n');
+      const pcLvl = typeof getCharacterLevel === 'function' ? getCharacterLevel() : 1;
+      const schema = {
+        type: 'OBJECT',
+        properties: {
+          charName: { type: 'STRING' }, charAlias: { type: 'STRING' }, gender: { type: 'STRING', enum: ['Male', 'Female', 'Non-binary', 'Unspecified'] },
+          species: { type: 'STRING', enum: Object.keys(SPECIES_2024) }, lineage: { type: 'STRING' },
+          className: { type: 'STRING', enum: Object.keys(CLASSES_2024) }, classLevel: { type: 'INTEGER' },
+          background: { type: 'STRING', enum: Object.keys(BACKGROUNDS_2024) },
+          statPriority: { type: 'ARRAY', items: { type: 'STRING', enum: ABILITIES } },
+          appearance: { type: 'STRING' }, personality: { type: 'STRING' }, loyalty: { type: 'STRING' }, combatRole: { type: 'STRING' }
+        },
+        required: ['charName', 'gender', 'species', 'className', 'classLevel', 'background', 'statPriority', 'appearance', 'personality', 'loyalty', 'combatRole']
+      };
+      const res = await callLLMWithFallback(cfg, {
+        systemPrompt: `You are extracting an existing story NPC ("${npcName}") into a D&D 2024 companion build. Match every detail already established in the story (species, gear, demeanor, relationship/leverage with ${state.characterName || 'the hero'}). Keep classLevel close to ${pcLvl} unless clearly stronger/weaker.`,
+        contents: [{ role: 'user', parts: [{ text: `Target NPC: ${npcName}\n\nRecent Story:\n${recentProse}\n\nNPC Ledger:\n${(state.files?.npcs?.content || '').slice(0, 1200)}` }] }],
+        schema, jsonMode: true,
+        jsonHint: '\nReturn ONLY valid JSON with keys: charName, charAlias, gender, species, lineage, className, classLevel, background, statPriority, appearance, personality, loyalty, combatRole.',
+        temperature: 0.45, timeoutMs: 35000
+      });
+      const d = JSON.parse(res.text || '{}');
+      w.charName = d.charName || npcName;
+      w.charAlias = d.charAlias || '';
+      w.gender = d.gender || 'Unspecified';
+      if (SPECIES_2024[d.species]) w.species = d.species;
+      const validLineages = SPECIES_2024[w.species]?.lineages || [];
+      w.lineage = validLineages.find((l) => d.lineage && l.toLowerCase().includes(d.lineage.toLowerCase())) || validLineages[0] || '';
+      if (CLASSES_2024[d.className]) w.className = d.className;
+      w.classLevel = Math.max(1, Math.min(20, Number(d.classLevel) || pcLvl));
+      if (BACKGROUNDS_2024[d.background]) w.background = d.background;
+      w.appearance = d.appearance || '';
+      w.personality = d.personality || '';
+      w.companionLoyalty = d.loyalty || '';
+      w.companionCombatRole = d.combatRole || '';
+      syncBackgroundDefaults();
+      const prio = Array.isArray(d.statPriority) ? [...new Set(d.statPriority.filter((a) => ABILITIES.includes(a)))] : [];
+      ABILITIES.forEach((a) => { if (!prio.includes(a)) prio.push(a); });
+      const pool = (w.rolledSets.length === 6 ? w.rolledSets.map((r) => r.total) : [15, 14, 13, 12, 10, 8]).sort((a, b) => b - a);
+      prio.forEach((ab, i) => { w.assignedBase[ab] = pool[i]; });
+      const bgStats = BACKGROUNDS_2024[w.background]?.stats || ['STR', 'CON'];
+      const topBg = prio.filter((a) => bgStats.includes(a));
+      w.asiPlus2 = topBg[0] || bgStats[0];
+      w.asiPlus1 = topBg[1] || bgStats.find((s) => s !== w.asiPlus2) || bgStats[1];
+    } catch (err) {
+      appendSystemMessage(`Auto-fill failed: ${err.message}`, 'warn');
+    }
+    w.loadingMsg = '';
+    renderWizard();
+  }
+
   function bindWizardEvents() {
     document.getElementById('wiz-close-btn')?.addEventListener('click', closeWizard);
+    document.querySelectorAll('.wiz-npc-chip').forEach((b) => b.addEventListener('click', () => importCompanionFromStory(b.dataset.importNpc)));
+    document.getElementById('wiz-import-npc-btn')?.addEventListener('click', () => {
+      const n = (document.getElementById('wiz-import-npc-name')?.value || document.getElementById('wiz-char-name')?.value || '').trim();
+      if (n) importCompanionFromStory(n);
+    });
+    document.querySelectorAll('.wiz-npc-chip').forEach((b) => b.addEventListener('click', () => importCompanionFromStory(b.dataset.importNpc)));
+    document.getElementById('wiz-import-npc-btn')?.addEventListener('click', () => {
+      const n = (document.getElementById('wiz-import-npc-name')?.value || document.getElementById('wiz-char-name')?.value || '').trim();
+      if (n) importCompanionFromStory(n);
+    });
     document.querySelectorAll('[data-wiz-step]').forEach((b) => b.addEventListener('click', () => { syncVisibleInputs(); w.step = Number(b.dataset.wizStep) || 1; renderWizard(); }));
     document.getElementById('wiz-prev-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.max(1, w.step - 1); renderWizard(); });
     document.getElementById('wiz-next-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.min(4, w.step + 1); renderWizard(); });
