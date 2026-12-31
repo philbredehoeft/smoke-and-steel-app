@@ -204,9 +204,18 @@ RULES:
 function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
   const recentTurns = state.turnHistory.slice(-MAX_GEMINI_TURNS), maxNotes = recentTurns.length <= 2 ? 12 : 6;
   const combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
-  const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
+  const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
+  const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, MoveUsed: ${Boolean(econ.movementUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
   const compSummary = (state.companions || []).length > 0 ? state.companions.map((c) => `${c.name} (HP ${c.hp}/${c.maxHp}, AC ${c.ac}, Status: ${c.status || 'Active'}, Items: ${(c.items || []).join(', ') || 'None'})`).join(' | ') : 'None';
   const invSummary = (state.parsedChar?.inventory || []).map((i) => `${i.name} x${i.count}`).join(', ') || 'None';
+
+  const tierFn = typeof getSkillRollTier === 'function'
+    ? getSkillRollTier
+    : (t, dc, raw, sides) => (Number(sides) === 20 && Number(raw) === 20) || t >= dc + 5
+      ? { aiTag: 'CRITICAL SUCCESS (+5 over DC)' }
+      : t >= dc ? { aiTag: 'CLEAN SUCCESS' }
+      : (!(Number(sides) === 20 && Number(raw) === 1) && t >= dc - 4) ? { aiTag: `COSTLY SUCCESS (missed DC ${dc} by ${dc - t}; partial progress + clock/complication)` }
+      : { aiTag: 'HARD FAILURE' };
 
   const rollLines = [];
   if (Array.isArray(allQueueResults) && allQueueResults.length > 0) {
@@ -216,14 +225,14 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
         const ca = r.chainedAttack, caAc = ca.targetAc || ca.dc || getPrimaryEnemyAC();
         rollLines.push(`Step ${idx + 1}: ${ca.label} = ${ca.total} vs AC ${caAc} [${ca.isCrit ? 'CRIT HIT' : 'HIT'}] -> Damage: ${r.total}${riderNote}`);
       } else {
-   const isDmg = isDamageRollLabel(r.label, qr.purpose, r.isAttack);
-   let outcomeTag = '';
-   if (!isDmg && Number(qr.dcOrAc) > 0) {
-     if (qr.purpose === 'attack' || r.isAttack) outcomeTag = qr.passed ? ' [HIT]' : ' [MISS]';
-     else outcomeTag = ` [${getSkillRollTier(r.total, qr.dcOrAc, r.raw, r.sides).aiTag}]`;
-   }
-   rollLines.push(`Step ${idx + 1} (${qr.purpose || 'check'}): ${r.label || 'Roll'} = ${r.total}${riderNote}${outcomeTag} (raw: ${r.raw ?? r.total}, mod: ${r.mod >= 0 ? `+${r.mod}` : r.mod}${!isDmg && Number(qr.dcOrAc) > 0 ? `, target: ${qr.dcOrAc}` : ''})`);
- }
+        const isDmg = isDamageRollLabel(r.label, qr.purpose, r.isAttack);
+        let outcomeTag = '';
+        if (!isDmg && Number(qr.dcOrAc) > 0) {
+          if (qr.purpose === 'attack' || r.isAttack) outcomeTag = qr.passed ? ' [HIT]' : ' [MISS]';
+          else outcomeTag = ` [${tierFn(r.total, qr.dcOrAc, r.raw, r.sides).aiTag}]`;
+        }
+        rollLines.push(`Step ${idx + 1} (${qr.purpose || 'check'}): ${r.label || 'Roll'} = ${r.total}${riderNote}${outcomeTag} (raw: ${r.raw ?? r.total}, mod: ${r.mod >= 0 ? `+${r.mod}` : r.mod}${!isDmg && Number(qr.dcOrAc) > 0 ? `, target: ${qr.dcOrAc}` : ''})`);
+      }
     });
   } else if (rollObj) {
     rollLines.push(`${rollObj.label} = ${rollObj.total} (raw: ${rollObj.raw}, mod: ${rollObj.mod >= 0 ? `+${rollObj.mod}` : rollObj.mod}, mode: ${rollObj.mode || 'normal'})`);
@@ -235,6 +244,7 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
   const histExcerpt = (!inCombat && state.charFolderExtras?.historyContent) ? `\n=== CHARACTER HISTORY EXCERPT ===\n${state.charFolderExtras.historyContent.slice(0, 700)}` : '';
   const manifestTags = Array.isArray(state.files?.assetIndex?.data?.assets) ? state.files.assetIndex.data.assets.map((a) => `${a.id} (${a.kind}: ${(a.tags || []).join(', ')})`).join('; ') : '';
   const charMd = getCombinedCharacterMarkdown();
+  const aiNotes = typeof getNotesForAI === 'function' ? getNotesForAI() : [];
 
   return {
     recentTurns,
@@ -251,6 +261,7 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
       `Turn Economy: ${econSummary}`,
       `Active Enemies: ${enemySummary}`,
       (inCombat && state.enemyCardsMarkdown) ? `\n=== ENEMY / MONSTER CARDS ===\n${state.enemyCardsMarkdown}` : '',
+      aiNotes.length > 0 ? `\n=== PLAYER NOTES (OPT-IN CONTEXT) ===\n${aiNotes.map((n) => `- ${n}`).join('\n')}` : '',
       `\n=== PLAYER ACTION ===\n${actionText || 'Act on the roll.'}`,
       setupBeat ? `\n=== ACTION BUILDUP ===\n${setupBeat}` : '',
       `\n=== DICE ROLL RESULT ===\n${rollBlock}`,
@@ -283,6 +294,8 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 2. NOVEL-STYLE SPOKEN DIALOGUE: Whenever ${activeFirst} speaks with, questions, threatens, or interacts with NPCs/allies or enemies, write **live spoken dialogue in quotation marks** for BOTH ${activeFirst} and the NPCs! Match ${activeFirst}'s personality and speech style from the character sheet—never summarize conversations indirectly when actual back-and-forth dialogue fits.
 3. ENGINE AUTHORITY: Never invent or alter dice numbers, HP math, or kills—treat [ENGINE COMBAT & ROLL LOG] as final fact! Outside combat, use \`state_delta\` for exact \`hp_delta\`, \`gold_delta\`, \`inventory_add\`/\`inventory_remove\`, \`shield_equipped\`, \`equipped_weapon\`, \`add_conditions\`/\`remove_conditions\` (including \`"Inspired"\` or \`"Hidden"\`), and \`companion_updates\`. NEVER re-award gold or items already listed in \`Current Inventory\` / previous turns!
 4. COMBAT EVENTS & FACTIONS: If NPCs/traps damage an enemy in narration, record exact damage in \`combat_events.damage_enemies\`. If enemies are unaware of a Hidden player or fighting other creatures, set \`attitude\` to \`"unaware"\` or \`"fighting_enemies"\`. If enemies surrender, are bound unconscious, or are left behind, update \`combat_events.apply_statuses\` or \`remove_enemies\` and set \`combat.active: false\` when no hostile threats remain.
+4b. 4-TIER SKILL OUTCOMES: On skill/save rolls tagged [CRITICAL SUCCESS], grant an extra edge (bonus clue, advantage, or clean reposition). On [COSTLY SUCCESS], allow partial progress or a hard bargain while advancing a threat clock (+1 in \`clock_updates\`) or adding a complication—never stonewall! On [HARD FAILURE], impose a real setback.
+4c. ZONES (engaged / near / far): Track enemy distance using Zone tags ("engaged" = melee 5 ft, "near" = 30 ft, "far" = 60+ ft). Report enemy movement in \`combat_events.move_enemies\`.
 5. STRICT CANON & ANTI-HALLUCINATION: Follow \`STORY_ENGINE.md\` and \`CAMPAIGN_STATE.md\` strictly. Never invent unscripted trapdoors, secret tunnels, or hidden rooms, and NEVER relocate canonical NPCs, bosses, or quest objectives to match where ${activeFirst} happens to look.
 6. SCENE ART PROMPT: When entering a distinct new location or dramatic visual set-piece, provide a concise 20–30 word visual \`scene_art_prompt\` (framing, lighting, environment, characters—no UI text). Leave empty string \`""\` for minor routine turns in the same spot.
 7. PACING BRAKE: ${inCombatNow ? 'COMBAT MODE: Keep prose kinetic (2-3 crisp paragraphs, or richer on Crits/Kills).' : `STORY MODE: Write like an immersive fantasy novel (3-4 rich paragraphs) weaving in ${activeFirst}'s dialogue, internal voice, and sensory detail.`} Resolve ONLY ${activeFirst}'s immediate action—never fast-forward travel or skip rooms. Do NOT include a "What does ... do next?" sign-off inside \`narrative\`.
@@ -312,8 +325,8 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
       campaign_note: { type: 'STRING' }, story_note: { type: 'STRING' }, character_note: { type: 'STRING' }, recap_note: { type: 'STRING' },
       review_required: { type: 'OBJECT', properties: { subplots: { type: 'ARRAY', items: { type: 'STRING' } }, npc_axes: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, role: { type: 'STRING' }, status: { type: 'STRING' }, trust: { type: 'STRING' }, familiarity: { type: 'STRING' }, leverage: { type: 'STRING' }, friction: { type: 'STRING' }, notes: { type: 'STRING' } }, required: ['name'] } }, retcons: { type: 'ARRAY', items: { type: 'STRING' } } } },
       asset_requests: { type: 'ARRAY', items: { type: 'OBJECT', properties: { kind: { type: 'STRING' }, id: { type: 'STRING' }, tags: { type: 'ARRAY', items: { type: 'STRING' } }, prompt: { type: 'STRING' } } } },
-      combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] },
-      combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } } } },
+      combat: { type: 'OBJECT', properties: { active: { type: 'BOOLEAN' }, round: { type: 'INTEGER' }, current_turn: { type: 'STRING' }, turn_order: { type: 'ARRAY', items: { type: 'STRING' } }, enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING', enum: ['hostile', 'fighting_enemies', 'unaware', 'surrendered'] }, zone: { type: 'STRING', enum: ['engaged', 'near', 'far'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } } }, required: ['active', 'round', 'current_turn', 'enemies'] },
+      combat_events: { type: 'OBJECT', properties: { spawn_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { name: { type: 'STRING' }, ac: { type: 'INTEGER' }, hp: { type: 'INTEGER' }, max_hp: { type: 'INTEGER' }, init_mod: { type: 'INTEGER' }, atk_mod: { type: 'INTEGER' }, dmg_dice: { type: 'STRING' }, xp: { type: 'INTEGER' }, status: { type: 'STRING' }, attitude: { type: 'STRING' }, zone: { type: 'STRING', enum: ['engaged', 'near', 'far'] }, intent: { type: 'STRING' } }, required: ['name', 'ac', 'hp', 'max_hp', 'status'] } }, damage_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, damage: { type: 'INTEGER' } }, required: ['target', 'damage'] } }, remove_enemies: { type: 'ARRAY', items: { type: 'STRING' } }, apply_statuses: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, status: { type: 'STRING' } }, required: ['target', 'status'] } }, move_enemies: { type: 'ARRAY', items: { type: 'OBJECT', properties: { target: { type: 'STRING' }, zone: { type: 'STRING', enum: ['engaged', 'near', 'far'] } }, required: ['target', 'zone'] } } } },
       suggested_options: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, action: { type: 'STRING' } }, required: ['label', 'action'] } }
     },
     required: ['location', 'scene_summary', 'narrative', 'hp_delta', 'gold_delta', 'xp_delta', 'state_delta', 'combat', 'suggested_options']
@@ -348,11 +361,12 @@ async function callGeminiOOC(cfg, questionText) {
   const activeChar = state.characterName || 'the player character', inCombatNow = Boolean(state.combatState?.active);
   const recentTurns = state.storyEntries.slice(-3).map((e) => e.type === 'dm' ? `[DM] ${e.narrative || ''}`.slice(0, 600) : e.type === 'player' ? `[Player] ${e.text} (${e.rollBadge || ''})` : '').filter(Boolean).join('\n---\n') || 'None';
   const compSummary = (state.companions || []).map((c) => `${c.name} (${c.hp}/${c.maxHp} HP, ${c.status}, Items: ${(c.items || []).join(', ')})`).join('; ') || 'None';
+  const aiNotes = typeof getNotesForAI === 'function' ? getNotesForAI() : [];
   const sysPrompt = `You are a rules-accurate D&D 5e DM answering an OOC question. Do NOT advance the story.
 Character: ${activeChar} (${state.parsedChar?.subtitle || 'Unknown'}) | HP: ${state.parsedChar?.hp ?? '?'}/${state.parsedChar?.maxHp ?? '?'} · Effective AC: ${getEffectiveAc()} (Shield: ${state.shieldEquipped ? 'ON' : 'OFF'}) · Weapon: ${getActiveWeaponProfile().name} · Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'}
 Conditions: ${(state.activeConditions || []).join(', ') || 'None'} | Conc: ${state.concentrationSpell || 'None'} | Companions: ${compSummary}
-Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name} (AC ${e.ac}, HP ${e.hp}/${e.max_hp}, ${e.status})`).join('; ') : 'None'}
-=== RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(getCombinedCharacterMarkdown(), 6)}`;
+Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, ${e.status})`).join('; ') : 'None'}
+${aiNotes.length > 0 ? `=== PLAYER NOTES ===\n${aiNotes.map((n) => `- ${n}`).join('\n')}\n` : ''}=== RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(getCombinedCharacterMarkdown(), 6)}`;
 
   const contents = [], orMessages = [];
   (state.oocHistory || []).slice(-4).forEach((h) => {
