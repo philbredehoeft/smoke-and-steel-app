@@ -140,11 +140,9 @@ function syncOocModeUI() {
     banner.classList.toggle('hidden', !on);
     banner.classList.toggle('flex', on);
   }
-  if (state.oocArtMode) {
-    const kind = document.getElementById('ooc-art-kind')?.value || 'location';
-    await handleOocArtPrompt(q, (!cfg.geminiKey && !cfg.openrouterKey) ? 'free_raster' : 'raster', kind);
-    return;
-  }
+  document.getElementById('ooc-art-kind')?.classList.toggle('hidden', !artOn);
+  if (artBtn) {
+    artBtn.innerHTML = artOn ? '&#127912; Art: ON' : '&#127912; Art: OFF';
     artBtn.className = artOn
       ? 'px-2 py-0.5 rounded bg-violet-500/30 hover:bg-violet-500/40 border border-violet-300/70 text-violet-100 font-semibold transition'
       : 'px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition';
@@ -903,7 +901,11 @@ async function retryLastFailedTurn() {
 
 async function handleOocQuestion(questionText) {
   const cfg = getConfig(), q = String(questionText || '').trim(), low = q.toLowerCase();
-  if (state.oocArtMode) { await handleOocArtPrompt(q, (!cfg.geminiKey && !cfg.openrouterKey) ? 'free_raster' : 'raster'); return; }
+  if (state.oocArtMode) {
+    const kind = document.getElementById('ooc-art-kind')?.value || 'location';
+    await handleOocArtPrompt(q, (!cfg.geminiKey && !cfg.openrouterKey) ? 'free_raster' : 'raster', kind);
+    return;
+  }
   if (/^(?:undo|undo\s+last(?:\s+turn)?|revert\s+last(?:\s+turn)?)$/i.test(low)) { if (state.undoStack?.length > 0) { await performUndoTurn(); setOocMode(false); } else appendSystemMessage('No recent turn snapshot left to undo.', 'warn'); return; }
   if (/^(?:retry|retry\s+last(?:\s+turn)?|rewrite)$/i.test(low)) { setOocMode(false); if (!(await retryLastFailedTurn())) appendSystemMessage('Nothing to retry or rewrite yet.', 'warn'); return; }
   const saveM = q.match(/^(?:save\s+checkpoint|bookmark(?:\s+section)?)\s*(.*)$/i);
