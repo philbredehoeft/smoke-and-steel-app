@@ -45,20 +45,89 @@ async function hydrateSceneArtEl(el, imgPath) {
   } catch (_) {}
 }
 
+const DEFAULT_ART_PRESETS = {
+  location: 'Atmospheric wide environmental shot, clear spatial depth and focal landmarks, moody chiaroscuro lighting',
+  map: "Elevated 3/4 isometric or painted bird's-eye fantasy cartography illustration showing room layout, exits, elevation, hazards, and environmental landmarks, hand-painted ink-and-wash style, NO grid lines, NO text labels, NO numbers",
+  portrait: 'Close-up head-and-shoulders character portrait, expressive face, dramatic rim lighting, painterly fantasy oil detail',
+  character: 'Full-body character illustration in dynamic grounded stance, practical weathered gear, atmospheric background'
+};
+
 function buildStyledArtPrompt(rawScenePrompt, kind = 'location') {
   const sg = parseStyleGuideMarkdown(state.files?.styleGuide?.content || '');
   const parts = [String(rawScenePrompt || '').trim()];
-  if (sg.presets?.[kind]) parts.push(sg.presets[kind]);
+  const presetText = sg.presets?.[kind] || DEFAULT_ART_PRESETS[kind] || '';
+  if (presetText) parts.push(presetText);
+
   const fullName = String(state.characterName || '').toLowerCase(), firstName = fullName.split(/\s+/)[0];
   const promptLower = String(rawScenePrompt || '').toLowerCase();
+  const activeCompNames = (state.companions || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean);
+
   sg.anchors.forEach((a) => {
     const matchesPrompt = a.keys.some((k) => promptLower.includes(k));
     const matchesActive = a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
-    if (matchesPrompt || ((kind === 'portrait' || kind === 'character') && matchesActive)) parts.push(`Character visual anchor: ${a.text}`);
+    const matchesComp = a.keys.some((k) => activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]) && (cn.includes(k) || k.includes(cn.split(/\s+/)[0]))));
+    if (matchesPrompt || matchesComp || ((kind === 'portrait' || kind === 'character') && matchesActive)) {
+      parts.push(`Character visual anchor: ${a.text}`);
+    }
   });
   if (sg.globalStyle) parts.push(`Visual style: ${sg.globalStyle}`);
   else parts.push('Dark fantasy tabletop RPG illustration, atmospheric chiaroscuro lighting, no text, no watermarks.');
   return parts.filter(Boolean).join('. ');
+}
+
+async function compressDraftToWebp(draft, kind = 'location') {
+  if (!draft || draft.isSvg || !draft.dataUrl || !draft.rawBase64) return draft;
+  const maxDim = kind === 'portrait' ? 768 : 1280;
+  try {
+    const img = await new Promise((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = reject;
+      i.src = draft.dataUrl;
+    });
+    const scale = Math.min(1, maxDim / Math.max(img.width || maxDim, img.height || maxDim));
+    const w = Math.max(1, Math.round((img.width || maxDim) * scale));
+    const h = Math.max(1, Math.round((img.height || maxDim) * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w; canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return draft;
+    ctx.drawImage(img, 0, 0, w, h);
+    const webpUrl = canvas.toDataURL('image/webp', 0.84);
+    if (!webpUrl.startsWith('data:image/webp')) return draft;
+    return { ...draft, mimeType: 'image/webp', dataUrl: webpUrl, rawBase64: webpUrl.split(',')[1] || draft.rawBase64 };
+  } catch (_) {
+    return draft;
+  }
+}
+
+async function upsertStyleGuideAnchor(cfg, name, visualText) {
+  if (!cfg?.ghToken || !cfg?.ghOwner || !cfg?.ghRepo || !name || !visualText) return;
+  const prefix = cfg.campaignDir ? `${cfg.campaignDir}/` : '';
+  const sgPath = state.files?.styleGuide?.path || `${(cfg.assetsDir || `${prefix}Assets`).replace(/\/+$/, '')}/STYLE_GUIDE.md`;
+  let content = state.files?.styleGuide?.content || '';
+  let sha = state.files?.styleGuide?.sha || null;
+  if (!content) {
+    try { const f = await ghGetFile(cfg, sgPath); content = f.content || ''; sha = f.sha; } catch (_) {}
+  }
+  if (!content.trim()) {
+    content = `# Art Style Guide\n\n## Global Visual Style\nGritty dark-fantasy illustration, Smoke & Steel ink-and-wash oil aesthetic, dramatic chiaroscuro lighting, weathered practical gear, no text, no watermarks.\n\n## Character Visual Anchors\n`;
+  }
+  const cleanName = String(name).trim();
+  const cleanText = String(visualText).replace(/\n+/g, ' ').trim();
+  const entryLine = `- **${cleanName}:** ${cleanText}`;
+  const lineRx = new RegExp(`^\\s*[-*]\\s*(?:\\*\\*|__)?${escapeRegex(cleanName)}(?:\\*\\*|__)?\\s*:.*$`, 'im');
+  if (lineRx.test(content)) {
+    content = content.replace(lineRx, entryLine);
+  } else if (/##\s*Character\s*Visual\s*Anchors/i.test(content)) {
+    content = content.replace(/(##\s*Character\s*Visual\s*Anchors[^\n]*\n)/i, `$1${entryLine}\n`);
+  } else {
+    content = `${content.trim()}\n\n## Character Visual Anchors\n${entryLine}\n`;
+  }
+  try {
+    const newSha = await ghPutFile(cfg, sgPath, content, sha, `Update STYLE_GUIDE anchor (${cleanName})`);
+    state.files.styleGuide = { path: sgPath, content, sha: newSha };
+  } catch (_) {}
 }
 
 function getRecentSceneSnippetForArt() {
@@ -85,9 +154,9 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
     try {
       visualPrompt = (await callFastTextHelper(
         cfg,
-        'Condense this RPG art brief into ONE vivid 30-word image generation prompt (no quotes, no explanation, preserve all character appearance and style cues).',
+        'Condense this RPG art brief into ONE vivid 40-word image generation prompt (no quotes, no explanation; preserve exact medium, lighting, map vs scene framing, and character appearance cues).',
         buildStyledArtPrompt(promptText, kind),
-        140
+        160
       )).replace(/["\n]+/g, ' ').trim();
     } catch (_) {}
   }
@@ -99,7 +168,7 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
       const blob = await res.blob();
       const dataUrl = await new Promise((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(r.result); r.onerror = reject; r.readAsDataURL(blob); });
       const rawBase64 = String(dataUrl).split(',')[1] || '';
-      if (rawBase64) return { isSvg: false, rawBase64, mimeType: blob.type || 'image/jpeg', dataUrl, promptUsed: visualPrompt };
+      if (rawBase64) return await compressDraftToWebp({ isSvg: false, rawBase64, mimeType: blob.type || 'image/jpeg', dataUrl, promptUsed: visualPrompt }, kind);
     }
   } catch (_) {}
   return { isSvg: false, rawBase64: '', mimeType: 'image/jpeg', dataUrl: imgUrl, externalUrl: imgUrl, promptUsed: visualPrompt };
@@ -128,14 +197,15 @@ async function generateGeminiRasterArt(cfg, promptText, kind = 'location') {
   const imgPart = (data.candidates?.[0]?.content?.parts || []).find((p) => p.inlineData?.data);
   if (!imgPart) return { ok: false, reason: 'No image bytes returned.' };
   const mimeType = imgPart.inlineData.mimeType || 'image/png', rawBase64 = imgPart.inlineData.data;
-  return { ok: true, draft: { isSvg: false, rawBase64, mimeType, dataUrl: `data:${mimeType};base64,${rawBase64}`, promptUsed: styledPrompt } };
+  const webpDraft = await compressDraftToWebp({ isSvg: false, rawBase64, mimeType, dataUrl: `data:${mimeType};base64,${rawBase64}`, promptUsed: styledPrompt }, kind);
+  return { ok: true, draft: webpDraft };
 }
 
 function getDefaultAssetPathForKind(promptText, kind = 'location', isSvg = false) {
   const cfg = getConfig(), prefix = cfg.campaignDir ? `${cfg.campaignDir}/` : '';
   const baseAssets = (cfg.assetsDir || `${prefix}Assets`).replace(/\/+$/, '');
   const slug = String(promptText || 'scene_art').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 32) || 'scene_art';
-  const ext = isSvg ? 'svg' : 'png';
+  const ext = isSvg ? 'svg' : 'webp';
   if (kind === 'portrait' || kind === 'character') {
     const charSlug = getCharStem(state.files.character.path || state.characterName || 'hero') || 'hero';
     return `${baseAssets}/characters/${charSlug}/${slug}.${ext}`;
