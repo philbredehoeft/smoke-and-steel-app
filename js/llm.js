@@ -207,7 +207,9 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
   const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
   const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, MoveUsed: ${Boolean(econ.movementUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
   const compSummary = (state.companions || []).length > 0 ? state.companions.map((c) => `${c.name} (HP ${c.hp}/${c.maxHp}, AC ${c.ac}, Status: ${c.status || 'Active'}, Items: ${(c.items || []).join(', ') || 'None'})`).join(' | ') : 'None';
-  const invSummary = (state.parsedChar?.inventory || []).map((i) => `${i.name} x${i.count}`).join(', ') || 'None';
+  const compAiProfiles = (Array.isArray(state.companionProfiles) ? state.companionProfiles : [])
+    .map((cp) => `- ${cp.name} (${cp.subtitle}): ${[cp.weaponsStr ? `Weapons: ${cp.weaponsStr}` : '', cp.spellsStr ? `Spells: ${cp.spellsStr}` : '', cp.voiceBlock || ''].filter(Boolean).join(' · ')}`)
+    .join('\n');
 
   const tierFn = typeof getSkillRollTier === 'function'
     ? getSkillRollTier
@@ -253,6 +255,7 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
       `Active Character: ${state.characterName || 'Player'} (Level ${getCharacterLevel()}) | Weapon: ${getActiveWeaponProfile().name}`,
       `Effective AC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, Physical Shield: ${state.shieldEquipped ? 'Equipped' : 'Stowed'}) | Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'} | Current Inventory: ${invSummary}`,
       `Companions / Allies: ${compSummary}`,
+      compAiProfiles ? `\n=== AI COMPANION PROFILES (ROLEPLAY VOICE & TACTICS) ===\n${compAiProfiles}` : '',
       `Spell Save DC: ${getSpellSaveDC(charMd)} | Spell Attack: +${getSpellAttackMod(charMd)} | Concentration: ${state.concentrationSpell || 'None'} | Conditions: ${(state.activeConditions || []).join(', ') || 'None'}`,
       `Current Location: ${document.getElementById('scene-location').textContent.trim()} | Pacing Gear: ${state.pacingGear || 'NOVEL'}`,
       assetArt.length > 0 ? `Available Scene Art Files: ${assetArt.map((p) => p.split('/').pop()).join(', ')}` : '',
@@ -362,11 +365,12 @@ CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
 async function callGeminiOOC(cfg, questionText) {
   const activeChar = state.characterName || 'the player character', inCombatNow = Boolean(state.combatState?.active);
   const recentTurns = state.storyEntries.slice(-3).map((e) => e.type === 'dm' ? `[DM] ${e.narrative || ''}`.slice(0, 600) : e.type === 'player' ? `[Player] ${e.text} (${e.rollBadge || ''})` : '').filter(Boolean).join('\n---\n') || 'None';
+  const compProfilesText = (state.companionProfiles || []).map((cp) => `${cp.name}: ${cp.voiceBlock || cp.subtitle}`).join(' | ');
   const compSummary = (state.companions || []).map((c) => `${c.name} (${c.hp}/${c.maxHp} HP, ${c.status}, Items: ${(c.items || []).join(', ')})`).join('; ') || 'None';
   const aiNotes = typeof getNotesForAI === 'function' ? getNotesForAI() : [];
   const sysPrompt = `You are a rules-accurate D&D 5e DM answering an OOC question. Do NOT advance the story.
 Character: ${activeChar} (${state.parsedChar?.subtitle || 'Unknown'}) | HP: ${state.parsedChar?.hp ?? '?'}/${state.parsedChar?.maxHp ?? '?'} · Effective AC: ${getEffectiveAc()} (Shield: ${state.shieldEquipped ? 'ON' : 'OFF'}) · Weapon: ${getActiveWeaponProfile().name} · Gold: ${state.parsedChar?.gold ?? 0} ${state.parsedChar?.currencyUnit || 'gp'}
-Conditions: ${(state.activeConditions || []).join(', ') || 'None'} | Conc: ${state.concentrationSpell || 'None'} | Companions: ${compSummary}
+Conditions: ${(state.activeConditions || []).join(', ') || 'None'} | Conc: ${state.concentrationSpell || 'None'} | Companions: ${compSummary}${compProfilesText ? `\nCompanion Voices/Profiles: ${compProfilesText}` : ''}
 Combat: ${inCombatNow ? `Yes (Round ${state.combatState.round || 1})` : 'No'} | Enemies: ${inCombatNow ? (state.combatState.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, ${e.status})`).join('; ') : 'None'}
 ${aiNotes.length > 0 ? `=== PLAYER NOTES ===\n${aiNotes.map((n) => `- ${n}`).join('\n')}\n` : ''}=== RECENT TURNS ===\n${recentTurns}\n=== CHARACTER SHEET ===\n${trimMarkdownNotes(getCombinedCharacterMarkdown(), 6)}`;
 
