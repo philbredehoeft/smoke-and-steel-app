@@ -402,8 +402,7 @@
       const levelOpts = Array.from({ length: 20 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${Number(w.classLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
       const multiLevelOpts = Array.from({ length: 19 }, (_, i) => i + 1).map((n) => `<option value="${n}" ${Number(w.multiClassLevel) === n ? 'selected' : ''}>Lvl ${n}</option>`).join('');
 
-      bodyHtml = `
-        const trackedAllyNames = (state.companions || []).map((c) => c.name).filter(Boolean);
+      const trackedAllyNames = (state.companions || []).map((c) => c.name).filter(Boolean);
       bodyHtml = `
         ${w.mode === 'companion' ? `
           <div class="p-3 rounded-xl bg-violet-950/25 border border-violet-400/45 space-y-2 text-xs">
