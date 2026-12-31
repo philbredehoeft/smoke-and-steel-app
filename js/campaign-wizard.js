@@ -132,6 +132,8 @@
     gender: 'Male',
     appearance: '',
     personality: '',
+    companionLoyalty: '',
+    companionCombatRole: '',
     appearanceSamples: pickThree(APPEARANCE_SAMPLES),
     personalitySamples: pickThree(PERSONALITY_SAMPLES),
     species: 'Human',
@@ -313,8 +315,10 @@
       w.species === 'Custom' && w.customTraits.trim() && calc.sp.traits !== w.customTraits.trim() ? `- **Custom Notes:** ${calc.sp.traits}` : '',
       ...calc.feats.map((f) => `- **${f} (Origin Feat):** ${ORIGIN_FEATS[f] || '2024 Origin Feat'}`), '',
       calc.cls.spells.length > 0 ? '## Spells\n\n' + calc.cls.spells.map((sp) => `- **${sp}**`).join('\n') + '\n' : '',
-      '## Tactics & DM Guidance', '',
+      '## AI Personality & Tactics', '',
       `- **Personality / Voice:** ${w.personality || 'Resourceful, observant, speaks with sharp clarity under pressure.'}`,
+      w.companionLoyalty ? `- **Loyalty & Moral Lines:** ${w.companionLoyalty}` : '',
+      w.companionCombatRole ? `- **Combat Instincts:** ${w.companionCombatRole}` : '',
       `- **Appearance:** ${w.appearance || `${w.gender} ${spLine} ${classLabelStr()}`}`
     ].filter(Boolean).join('\n') + '\n';
 
@@ -381,8 +385,9 @@
     const existingFolders = (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean);
     const hasExistingChars = Array.isArray(state.repoCharacters) && state.repoCharacters.length > 0;
 
-    const stepPills = [1, 2, 3, 4].map((n) => {
-      const lbls = { 1: '1. Identity & Class', 2: '2. Background & Stats', 3: '3. Portraits & Art', 4: '4. Opening Hooks' };
+    const maxStep = w.mode === 'companion' ? 3 : 4;
+    const stepPills = (w.mode === 'companion' ? [1, 2, 3] : [1, 2, 3, 4]).map((n) => {
+      const lbls = { 1: '1. Identity & Class', 2: '2. Background & Stats', 3: w.mode === 'companion' ? '3. AI Personality & Portrait' : '3. Portraits & Art', 4: '4. Opening Hooks' };
       const act = w.step === n;
       return `<button type="button" data-wiz-step="${n}" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${act ? 'bg-amber-500/20 border-amber-400 text-amber-200' : 'bg-canvas border-stone-800 text-stone-400 hover:text-stone-200'}">${lbls[n]}</button>`;
     }).join('');
@@ -544,6 +549,12 @@
           </div>
           <textarea id="wiz-personality" rows="2" placeholder="Voice, quirks, secrets, blood debts..." class="w-full px-2.5 py-2 rounded-xl bg-canvas border border-stone-700 text-stone-100">${escapeHtml(w.personality)}</textarea>
         </div>
+        ${w.mode === 'companion' ? `
+        <div class="p-3 rounded-xl bg-surfaceAlt/60 border border-sky-400/35 space-y-2 text-xs">
+          <p class="font-semibold text-sky-200">AI Companion Behavior (Strictly Followed by DM)</p>
+          <div><label class="block text-stone-400 mb-1">Loyalty, Relationship to Hero &amp; Boundaries</label><input id="wiz-comp-loyalty" type="text" placeholder="e.g. Owes hero a life debt; never harms innocents, distrusts mages" value="${escapeHtml(w.companionLoyalty)}" class="w-full px-2.5 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+          <div><label class="block text-stone-400 mb-1">Combat Instincts</label><input id="wiz-comp-combat" type="text" placeholder="e.g. Flanks with shortbow, saves Healing Word for downed allies" value="${escapeHtml(w.companionCombatRole)}" class="w-full px-2.5 py-1.5 rounded-xl bg-canvas border border-stone-700 text-stone-100" /></div>
+        </div>` : ''}
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
           ${renderDraftBox('portrait', w.portraitDraft, 'Portrait (1:1)')}
           ${renderDraftBox('character', w.fullArtDraft, 'Full Character Art')}
@@ -572,8 +583,11 @@
       <div class="flex items-center justify-between gap-2 pt-3 border-t border-stone-800 shrink-0">
         <button id="wiz-prev-btn" type="button" ${w.step <= 1 ? 'disabled' : ''} class="px-3 py-2 rounded-xl bg-surfaceAlt border border-stone-700 text-stone-300 disabled:opacity-40 text-xs font-medium">← Back</button>
         <div class="flex items-center gap-2">
-          ${w.step < 4 ? `<button id="wiz-next-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold">Next →</button>`
-            : `<button id="wiz-finish-btn" type="button" ${w.missions.length === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-stone-950 text-xs font-bold">Build Campaign &amp; Start Play →</button>`}
+          ${w.mode === 'companion' && w.step >= 3
+            ? `<button id="wiz-save-companion-btn" type="button" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-stone-950 text-xs font-bold">Save Companion to Party →</button>`
+            : (w.step < maxStep
+              ? `<button id="wiz-next-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold">Next →</button>`
+              : `<button id="wiz-finish-btn" type="button" ${w.missions.length === 0 ? 'disabled' : ''} class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-stone-950 text-xs font-bold">Build Campaign &amp; Start Play →</button>`)}
         </div>
       </div>`;
 
@@ -614,6 +628,10 @@
     } else if (w.step === 3) {
       w.appearance = document.getElementById('wiz-appearance')?.value ?? w.appearance;
       w.personality = document.getElementById('wiz-personality')?.value ?? w.personality;
+      if (w.mode === 'companion') {
+        w.companionLoyalty = document.getElementById('wiz-comp-loyalty')?.value ?? w.companionLoyalty;
+        w.companionCombatRole = document.getElementById('wiz-comp-combat')?.value ?? w.companionCombatRole;
+      }
     } else if (w.step === 4) {
       w.missionTweak = document.getElementById('wiz-mission-tweak')?.value ?? w.missionTweak;
     }
@@ -739,12 +757,12 @@
       const newAssets = [];
       const today = new Date().toISOString().slice(0, 10);
       if (w.portraitDraft && (w.portraitDraft.rawBase64 || w.portraitDraft.isSvg)) {
-        const ext = w.portraitDraft.isSvg ? 'svg' : 'png', pPath = `${artDir}/${charFiles.slug}_prt.${ext}`;
+        const ext = w.portraitDraft.isSvg ? 'svg' : (w.portraitDraft.mimeType === 'image/webp' ? 'webp' : 'png'), pPath = `${artDir}/${charFiles.slug}_prt.${ext}`;
         commits.push({ path: pPath, draft: w.portraitDraft, isBin: true, msg: `Add portrait for ${charFiles.name}` });
         newAssets.push({ id: `pc_${charFiles.slug}_prt`, kind: 'portrait', tags: [charFiles.slug, w.species.toLowerCase(), w.className.toLowerCase()], path: pPath, prompt: w.portraitDraft.promptUsed || '', updated_at: today });
       }
       if (w.fullArtDraft && (w.fullArtDraft.rawBase64 || w.fullArtDraft.isSvg)) {
-        const ext = w.fullArtDraft.isSvg ? 'svg' : 'png', cPath = `${artDir}/${charFiles.slug}_chr.${ext}`;
+        const ext = w.fullArtDraft.isSvg ? 'svg' : (w.fullArtDraft.mimeType === 'image/webp' ? 'webp' : 'png'), cPath = `${artDir}/${charFiles.slug}_chr.${ext}`;
         commits.push({ path: cPath, draft: w.fullArtDraft, isBin: true, msg: `Add character art for ${charFiles.name}` });
         newAssets.push({ id: `pc_${charFiles.slug}_chr`, kind: 'character', tags: [charFiles.slug, w.species.toLowerCase(), w.className.toLowerCase()], path: cPath, prompt: w.fullArtDraft.promptUsed || '', updated_at: today });
       }
@@ -942,6 +960,55 @@
     document.getElementById('wiz-gen-missions-btn')?.addEventListener('click', generateThreeMissions);
     document.querySelectorAll('.wiz-miss-btn').forEach((b) => b.addEventListener('click', () => { w.selectedMissionIdx = Number(b.dataset.missIdx) || 0; renderWizard(); }));
     document.getElementById('wiz-finish-btn')?.addEventListener('click', finalizeAndBuildCampaign);
+    document.getElementById('wiz-save-companion-btn')?.addEventListener('click', finalizeCompanionBuild);
+  }
+
+  async function finalizeCompanionBuild() {
+    syncVisibleInputs();
+    const cfg = getConfig();
+    if (!cfg.ghToken || !cfg.ghOwner || !cfg.ghRepo) { appendSystemMessage('Connect GitHub in Settings before saving a companion.', 'error'); return; }
+    const calc = computeCharacterStats();
+    const charFiles = buildWizardCharMarkdowns(calc, { title: 'Party Companion', hook: w.companionLoyalty || 'Travels alongside the hero.' });
+    const campDir = w.campaignFolder || cfg.campaignDir || '';
+    const prefix = campDir ? `${campDir}/` : '';
+    const compDir = `${prefix}Character/Companions/${titleCaseName(charFiles.slug).replace(/\s+/g, '_')}`;
+    const artDir = `${prefix}Assets/characters/${charFiles.slug}`;
+    w.loadingMsg = `Saving ${charFiles.name} to Character/Companions/...`;
+    renderWizard();
+    try {
+      const commits = [
+        { path: `${compDir}/sheet.md`, content: charFiles.sheetMd, msg: `Add companion ${charFiles.name} sheet` },
+        { path: `${compDir}/state.md`, content: charFiles.stateMd, msg: `Add companion ${charFiles.name} state` },
+        { path: `${compDir}/inventory.md`, content: charFiles.inventoryMd, msg: `Add companion ${charFiles.name} inventory` },
+        { path: `${compDir}/history.md`, content: charFiles.historyMd, msg: `Add companion ${charFiles.name} history` }
+      ];
+      for (const job of commits) {
+        const sha = await ghGetFileSha(cfg, job.path);
+        const newSha = await ghPutFile(cfg, job.path, job.content, sha, job.msg);
+        if (!state.repoTree.some((i) => i.path === job.path)) state.repoTree.push({ path: job.path, sha: newSha, type: 'blob' });
+      }
+      if (w.portraitDraft && (w.portraitDraft.rawBase64 || w.portraitDraft.isSvg)) {
+        const ext = w.portraitDraft.isSvg ? 'svg' : 'webp';
+        await saveArtDraftToGitHub(cfg, `${artDir}/${charFiles.slug}_prt.${ext}`, w.portraitDraft, { kind: 'portrait', tags: [charFiles.slug, 'companion', w.species.toLowerCase()], prompt: w.portraitDraft.promptUsed });
+      }
+      if (w.fullArtDraft && (w.fullArtDraft.rawBase64 || w.fullArtDraft.isSvg)) {
+        const ext = w.fullArtDraft.isSvg ? 'svg' : 'webp';
+        await saveArtDraftToGitHub(cfg, `${artDir}/${charFiles.slug}_chr.${ext}`, w.fullArtDraft, { kind: 'character', tags: [charFiles.slug, 'companion', w.species.toLowerCase()], prompt: w.fullArtDraft.promptUsed });
+      }
+      if (typeof upsertStyleGuideAnchor === 'function' && (w.appearance || w.species)) {
+        await upsertStyleGuideAnchor(cfg, charFiles.name, `${w.gender} ${w.lineage || w.species} ${classLabelStr()}, ${w.appearance || 'practical adventuring gear'}`);
+      }
+      state.companions = [...(state.companions || []).filter((c) => c.name.toLowerCase() !== charFiles.name.toLowerCase()), {
+        name: charFiles.name, hp: calc.maxHp, maxHp: calc.maxHp, ac: calc.ac, status: classLabelStr(), items: calc.cls.gear.slice(0, 4), sheetPath: `${compDir}/sheet.md`
+      }];
+      if (typeof loadCompanionProfilesFromRepo === 'function') await loadCompanionProfilesFromRepo(cfg, state.repoTree, prefix);
+      renderCompanionsUI(); saveCampaignMemory();
+      closeWizard();
+      appendSystemMessage(`Added companion ${charFiles.name} (${compDir}/sheet.md) with AI Personality & Portrait!`, 'success');
+    } catch (err) {
+      w.loadingMsg = ''; renderWizard();
+      appendSystemMessage(`Companion save failed: ${err.message}`, 'error');
+    }
   }
 
   window.openCampaignWizard = function (opts = {}) {
