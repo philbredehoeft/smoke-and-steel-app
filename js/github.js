@@ -399,6 +399,7 @@ async function loadCampaignFromGitHub(forcePullNotes = false) {
     (snap.inventory || []).forEach((li) => mutateCharFile('inventory', (md) => upsertInventoryItemInMarkdown(md, li.name, li.count)));
   }
 
+  await loadCompanionProfilesFromRepo(cfg, tree, prefix);
   const combinedCharMd = getCombinedCharacterMarkdown(), parsedChar = parseCharacterMarkdown(combinedCharMd);
   if (!state.equippedWeapon?.name) state.equippedWeapon = extractPrimaryWeaponProfile(combinedCharMd);
   ensureCharacterBaseline(cfg.profileId, state.files.character.path, state.files.character.content);
@@ -481,4 +482,71 @@ async function restartCampaignFromCheckpoint() {
     }
   }
   if (cfg.geminiKey || cfg.openrouterKey) await generateOpeningSceneFromDM();
+}
+async function loadCompanionProfilesFromRepo(cfg, tree, prefix = '') {
+  const blobs = (Array.isArray(tree) ? tree : []).filter((i) => i.type === 'blob');
+  const compRx = new RegExp(`^${escapeRegex(prefix)}characters?\\/companions?\\/([^/]+)(?:\\/([^/]+))?$`, 'i');
+  const groups = new Map();
+  blobs.forEach((b) => {
+    const m = b.path.match(compRx);
+    if (!m || !/\.md$/i.test(b.path) || /_(?:base|hist|history)\.md$/i.test(b.path)) return;
+    const slug = m[1].replace(/\.md$/i, '').toLowerCase();
+    if (!groups.has(slug)) groups.set(slug, { sheetPath: '', statePath: '', files: [] });
+    const g = groups.get(slug);
+    g.files.push(b.path);
+    if (!m[2] || /(?:^|\/)sheet\.md$/i.test(b.path)) g.sheetPath = b.path;
+    else if (/(?:^|\/)state\.md$/i.test(b.path)) g.statePath = b.path;
+  });
+
+  const profiles = [];
+  for (const [slug, g] of groups.entries()) {
+    const mainPath = g.sheetPath || g.files[0];
+    if (!mainPath) continue;
+    try {
+      const [mainF, stateF] = await Promise.all([
+        ghGetFile(cfg, mainPath),
+        g.statePath ? ghGetFile(cfg, g.statePath) : Promise.resolve({ content: '' })
+      ]);
+      const combined = [mainF.content, stateF.content].filter(Boolean).join('\n\n');
+      const parsed = parseCharacterMarkdown(combined);
+      const persM = combined.match(/#{2,3}\s*[^\n]*(?:AI\s*Personality|Tactics\s*&\s*DM\s*Guidance|Personality|Voice)[^\n]*\n([\s\S]*?)(?=\n#{1,3}\s|$)/i);
+      const voiceBlock = persM ? persM[1].replace(/^\s*[-*]\s*/gm, '').replace(/[*_`]/g, '').replace(/\n+/g, ' | ').trim().slice(0, 320) : '';
+      const weaponsStr = (parsed.weapons || []).slice(0, 2).map((w) => `${w.name} (${w.atkMod >= 0 ? `+${w.atkMod}` : w.atkMod}, ${w.count}d${w.sides}${w.dmgMod >= 0 ? `+${w.dmgMod}` : w.dmgMod})`).join(', ');
+      const spellsStr = (parsed.spells || []).slice(0, 4).map((s) => s.name).join(', ');
+      profiles.push({
+        slug,
+        name: parsed.name || titleCaseName(slug),
+        subtitle: parsed.subtitle || '',
+        hp: parsed.hp ?? 10,
+        maxHp: parsed.maxHp ?? 10,
+        ac: parsed.ac ?? 12,
+        sheetPath: mainPath,
+        weaponsStr,
+        spellsStr,
+        voiceBlock
+      });
+    } catch (_) {}
+  }
+
+  state.companionProfiles = profiles;
+  if (profiles.length > 0) {
+    state.companions = Array.isArray(state.companions) ? state.companions : [];
+    profiles.forEach((cp) => {
+      const ex = state.companions.find((c) => c.name.toLowerCase() === cp.name.toLowerCase());
+      if (ex) {
+        ex.sheetPath = cp.sheetPath;
+      } else {
+        state.companions.push({
+          name: cp.name,
+          hp: cp.hp,
+          maxHp: cp.maxHp,
+          ac: cp.ac,
+          status: cp.subtitle || 'Active',
+          items: [],
+          sheetPath: cp.sheetPath
+        });
+      }
+    });
+    if (typeof renderCompanionsUI === 'function') renderCompanionsUI();
+  }
 }
