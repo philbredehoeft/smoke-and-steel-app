@@ -281,7 +281,9 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
 }
 
 function buildCompactHistoryModel(dmParsed) {
-  return JSON.stringify({ location: dmParsed.location || '', scene_summary: dmParsed.scene_summary || '', narrative: String(dmParsed.narrative || '').slice(0, 1300), combat_active: Boolean(dmParsed.combat?.active) });
+  const raw = String(dmParsed.narrative || '').trim();
+  const clipped = raw.length <= 1500 ? raw : `${raw.slice(0, 350)}\n...\n${raw.slice(-1150)}`;
+  return JSON.stringify({ location: dmParsed.location || '', scene_summary: dmParsed.scene_summary || '', narrative: clipped, combat_active: Boolean(dmParsed.combat?.active) });
 }
 
 async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engineLogs = [], setupBeat = '', preDmRollLines = []) {
@@ -290,7 +292,7 @@ async function callGeminiDM(cfg, actionText, rollObj, allQueueResults = [], engi
 
   const systemInstruction = `You are the Dungeon Master for a solo D&D 5e (2024 PHB Rules) campaign (Hard Mode). Keep ${activeChar} (${activeFirst}) as the active character.
 CRITICAL RULES FOR NARRATIVE, DIALOGUE, & STATE:
-1. SINGLE CONTINUOUS STREAM: Write the entire turn as ONE seamless, chronological \`narrative\` stream—do NOT repeat or recap the opening paragraph. Never write dice numbers/math yourself; whenever \`=== ROLL LINES TO PLACE INLINE ===\` gives tokens like \`[[ROLL_1]]\`, place each token on its own line right where that check, strike, or enemy attack occurs.
+1. MOVE FORWARD — ZERO RECAP: Everything in the prior conversation turns and \`Turn Update\` notes has ALREADY happened. NEVER re-describe the room entrance, re-introduce NPCs already speaking, or re-narrate discoveries from earlier turns (even if still written in \`CAMPAIGN_STATE.md\` Opening Scene). Pick up mid-beat immediately after the previous turn's final sentence as ONE chronological stream. Never write dice numbers/math yourself; whenever \`=== ROLL LINES TO PLACE INLINE ===\` gives tokens like \`[[ROLL_1]]\`, place each token on its own line right where that action occurs.
 2. NOVEL-STYLE SPOKEN DIALOGUE: Whenever ${activeFirst} speaks with, questions, threatens, or interacts with NPCs/allies or enemies, write **live spoken dialogue in quotation marks** for BOTH ${activeFirst} and the NPCs! Match ${activeFirst}'s personality and speech style from the character sheet—never summarize conversations indirectly when actual back-and-forth dialogue fits.
 3. ENGINE AUTHORITY: Never invent or alter dice numbers, HP math, or kills—treat [ENGINE COMBAT & ROLL LOG] as final fact! Outside combat, use \`state_delta\` for exact \`hp_delta\`, \`gold_delta\`, \`inventory_add\`/\`inventory_remove\`, \`shield_equipped\`, \`equipped_weapon\`, \`add_conditions\`/\`remove_conditions\` (including \`"Inspired"\` or \`"Hidden"\`), and \`companion_updates\`. NEVER re-award gold or items already listed in \`Current Inventory\` / previous turns!
 4. COMBAT EVENTS & FACTIONS: If NPCs/traps damage an enemy in narration, record exact damage in \`combat_events.damage_enemies\`. If enemies are unaware of a Hidden player or fighting other creatures, set \`attitude\` to \`"unaware"\` or \`"fighting_enemies"\`. If enemies surrender, are bound unconscious, or are left behind, update \`combat_events.apply_statuses\` or \`remove_enemies\` and set \`combat.active: false\` when no hostile threats remain.
