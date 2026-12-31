@@ -919,15 +919,10 @@
   function bindWizardEvents() {
     document.getElementById('wiz-close-btn')?.addEventListener('click', closeWizard);
     document.querySelectorAll('.wiz-npc-chip').forEach((b) => b.addEventListener('click', () => importCompanionFromStory(b.dataset.importNpc)));
-    document.getElementById('wiz-import-npc-btn')?.addEventListener('click', () => {
-      const n = (document.getElementById('wiz-import-npc-name')?.value || document.getElementById('wiz-char-name')?.value || '').trim();
-      if (n) importCompanionFromStory(n);
-    });
-    document.querySelectorAll('.wiz-npc-chip').forEach((b) => b.addEventListener('click', () => importCompanionFromStory(b.dataset.importNpc)));
-    document.getElementById('wiz-import-npc-btn')?.addEventListener('click', () => {
-      const n = (document.getElementById('wiz-import-npc-name')?.value || document.getElementById('wiz-char-name')?.value || '').trim();
-      if (n) importCompanionFromStory(n);
-    });
+ document.getElementById('wiz-import-npc-btn')?.addEventListener('click', () => {
+   const n = (document.getElementById('wiz-import-npc-name')?.value || document.getElementById('wiz-char-name')?.value || '').trim();
+   if (n) importCompanionFromStory(n);
+ });
     document.querySelectorAll('[data-wiz-step]').forEach((b) => b.addEventListener('click', () => { syncVisibleInputs(); w.step = Number(b.dataset.wizStep) || 1; renderWizard(); }));
     document.getElementById('wiz-prev-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.max(1, w.step - 1); renderWizard(); });
     document.getElementById('wiz-next-btn')?.addEventListener('click', () => { syncVisibleInputs(); w.step = Math.min(4, w.step + 1); renderWizard(); });
