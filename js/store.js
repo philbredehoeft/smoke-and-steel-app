@@ -148,7 +148,7 @@ const state = {
   characterName: 'Player', concentrationSpell: '', activeConditions: [], heroicInspiration: false, shieldEquipped: false,
   equippedWeapon: { name: '', atkMod: 3, count: 1, sides: 8, dmgMod: 0 }, equippedWeaponNames: [], _handsTouched: false,
   weaponsMinimized: false, spellsCollapsed: false, inventoryCollapsed: false,
-  companions: [], undoStack: [], checkpoints: [], deathSaves: { successes: 0, failures: 0 },
+  companions: [], companionProfiles: [], undoStack: [], checkpoints: [], deathSaves: { successes: 0, failures: 0 },
   notes: [], notesSyncTimer: null, notesSyncStatus: 'Local',
   storyEntries: [], turnHistory: [], combatState: null, initiativeBoard: [], initiativeCollapsed: false,
   logUpdatedAt: 0, logClearedAt: 0, charSyncTimer: null, enemyCardsLoadedFor: '', enemyCardsMarkdown: '',
