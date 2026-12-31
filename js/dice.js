@@ -228,6 +228,8 @@ function getCenterCanvasDisplayState() {
   if (state.rollStepReveal) return { sides: state.rollStepReveal.sides, text: String(state.rollStepReveal.value), settled: true, tone: state.rollStepReveal.tone || 'normal' };
   const nextStep = getNextPendingDieStep();
   if (nextStep) return { sides: nextStep.sides, text: `d${nextStep.sides}`, settled: false, tone: 'normal' };
+  const effTotal = computeEffectiveTotal();
+  if (effTotal !== null) return { sides: state.dieSides, text: String(effTotal), settled: true, tone: getRawDieTone() };
   if (state.lastCompletedStep) return { sides: state.lastCompletedStep.sides, text: String(state.lastCompletedStep.value), settled: true, tone: state.lastCompletedStep.tone || 'normal' };
   return { sides: state.dieSides, text: state.lastRoll !== null ? String(state.lastRoll) : `d${state.dieSides}`, settled: state.lastRoll !== null, tone: getRawDieTone() };
 }
