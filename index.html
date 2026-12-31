@@ -152,6 +152,12 @@
             <div class="flex items-center justify-between gap-2">
               <span id="ooc-mode-label" class="truncate"><strong>OOC Mode</strong> — Rules, rewind, or art.</span>
               <div class="flex items-center gap-1.5 shrink-0">
+                <select id="ooc-art-kind" aria-label="Art type" class="hidden px-1.5 py-0.5 rounded bg-canvas border border-violet-400/45 text-violet-200 text-[11px] font-medium">
+                  <option value="location">Location Scene</option>
+                  <option value="map">Mind Map (No Grid)</option>
+                  <option value="portrait">NPC / Hero Portrait</option>
+                  <option value="character">Full Character</option>
+                </select>
                 <button id="btn-ooc-art-toggle" type="button" class="px-2 py-0.5 rounded bg-surfaceAlt hover:bg-stone-700 border border-sky-400/45 text-sky-200 font-semibold transition">&#127912; Art: OFF</button>
                 <button id="btn-exit-ooc" type="button" class="px-2 py-0.5 rounded bg-sky-500/25 hover:bg-sky-500/40 border border-sky-400/60 text-sky-100 font-semibold">Return</button>
               </div>
