@@ -95,10 +95,7 @@ function renderNotesUI() {
   syncNotesAiToggleUI();
   const list = Array.isArray(state.notes) ? state.notes : [];
   if (stripBadge) {
-    stripBadge.textContent = `Notes (${list.length})`;
-    stripBadge.className = list.length > 0
-      ? 'px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/50 text-sky-200 font-semibold'
-      : 'px-2 py-0.5 rounded-md bg-surfaceAlt border border-stone-700 text-stone-300 font-medium';
+    stripBadge.textContent = String(list.length);
   }
   if (!listEl) return;
   if (clearBtn) { clearBtn.classList.toggle('hidden', list.length === 0); delete clearBtn.dataset.confirmClear; clearBtn.textContent = 'Clear All'; }
@@ -939,7 +936,10 @@ async function startFreshCampaignFlow() {
   renderStoryLogFromState();
 }
 
-async function generateThreeStartPositionsInChat(charSheetMd, charHistoryMd, charName) {
+async function generateThreeStartPositionsInChat(charSheetMd = '', charHistoryMd = '', charName = '') {
+  const sheetText = charSheetMd || getCombinedCharacterMarkdown();
+  const histText = charHistoryMd || state.charFolderExtras?.historyContent || '';
+  const heroName = charName || state.characterName || 'Your Hero';
   const cfg = getConfig(), world = getCampaignWorldPrologue();
   if (!cfg.geminiKey && !cfg.openrouterKey) { appendSystemMessage('Add a Gemini or OpenRouter key in Settings to generate starting positions.', 'warn'); return; }
   await beginBusyState('Preparing 3 Starting Positions...', 'Attuning openings to your race, class & world rules', 'story');
