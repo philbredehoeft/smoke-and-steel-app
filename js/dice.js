@@ -406,9 +406,17 @@ function updateFloatingTotalUI(total, stepStatusText = '') {
   if (tone === 'crit') { cls = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/25 border-emerald-300 text-emerald-100'; tag = ' · NAT 20!'; }
   else if (tone === 'fumble') { cls = 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/25 border-rose-400 text-rose-100'; tag = ' · NAT 1!'; }
   else if (state.dc > 0) {
-    const success = Number(total) >= Number(state.dc);
-    cls = success ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
-    tag = state.isAttackRoll ? (success ? ' · HIT' : ' · MISS') : (success ? ' · PASS' : ' · FAIL');
+    if (state.isAttackRoll) {
+      const hit = Number(total) >= Number(state.dc);
+      cls = hit ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100' : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
+      tag = hit ? ' · HIT' : ' · MISS';
+    } else {
+      const tier = getSkillRollTier(total, state.dc, state.lastRoll, state.dieSides);
+      cls = (tier.key === 'crit' || tier.key === 'clean') ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-emerald-500/20 border-emerald-400/75 text-emerald-100'
+        : tier.key === 'costly' ? 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-amber-500/25 border-amber-400 text-amber-100'
+        : 'mb-0.5 min-h-[26px] flex items-center justify-center px-3.5 py-0.5 rounded-full border shadow-lg font-display text-xs font-bold tracking-wide bg-rose-500/20 border-rose-400/75 text-rose-100';
+      tag = ` · ${tier.short}`;
+    }
   }
   floatEl.className = cls; floatEl.textContent = `Final Total: ${total}${tag}`;
 }
@@ -416,9 +424,17 @@ function updateFloatingTotalUI(total, stepStatusText = '') {
 function updateRollOutcomeBanner(total) {
   const banner = document.getElementById('roll-outcome-banner'); if (!banner) return;
   if (total === null || total === undefined || state.dc <= 0) { banner.classList.add('hidden'); banner.textContent = ''; return; }
-  const success = Number(total) >= Number(state.dc);
-  banner.textContent = state.isAttackRoll ? (success ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`) : (success ? `SUCCESS! (${total} vs DC ${state.dc})` : `FAILURE (${total} vs DC ${state.dc})`);
-  banner.className = success ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
+  if (state.isAttackRoll) {
+    const hit = Number(total) >= Number(state.dc);
+    banner.textContent = hit ? `HIT! (${total} vs AC ${state.dc})` : `MISS (${total} vs AC ${state.dc})`;
+    banner.className = hit ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200' : 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
+  } else {
+    const tier = getSkillRollTier(total, state.dc, state.lastRoll, state.dieSides);
+    banner.textContent = `${tier.banner} (${total} vs DC ${state.dc})`;
+    banner.className = (tier.key === 'crit' || tier.key === 'clean') ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-emerald-500/20 border-emerald-400/60 text-emerald-200'
+      : tier.key === 'costly' ? 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-amber-500/20 border-amber-400/70 text-amber-200'
+      : 'mt-2 px-3 py-1 rounded-lg border text-xs font-semibold tracking-wide bg-rose-500/20 border-rose-400/60 text-rose-200';
+  }
   banner.classList.remove('hidden');
 }
 
