@@ -169,6 +169,8 @@ async function generateFreeSvgArt(cfg, promptText, kind = 'location') {
   return svgM[0];
 }
 
+const CLOUDFLARE_ART_WORKER_URL = 'https://YOUR-WORKER-URL.workers.dev';
+
 async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
   let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 650);
   if (cfg.geminiKey || cfg.openrouterKey) {
@@ -181,6 +183,32 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
       )).replace(/["\n]+/g, ' ').trim();
     } catch (_) {}
   }
+
+  if (CLOUDFLARE_ART_WORKER_URL && !CLOUDFLARE_ART_WORKER_URL.includes('YOUR-WORKER-URL')) {
+    const cfW = kind === 'portrait' ? 768 : kind === 'character' ? 768 : 1024;
+    const cfH = kind === 'portrait' ? 768 : kind === 'character' ? 1024 : 576;
+    try {
+      const cfRes = await fetchWithTimeout(CLOUDFLARE_ART_WORKER_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: visualPrompt, width: cfW, height: cfH })
+      }, 60000);
+      if (cfRes.ok) {
+        const cfData = await cfRes.json();
+        if (cfData?.image) {
+          const mime = cfData.mimeType || 'image/png';
+          return await compressDraftToWebp({
+            isSvg: false,
+            rawBase64: cfData.image,
+            mimeType: mime,
+            dataUrl: `data:${mime};base64,${cfData.image}`,
+            promptUsed: visualPrompt
+          }, kind);
+        }
+      }
+    } catch (_) {}
+  }
+
   const dims = kind === 'portrait' ? 'width=512&height=512' : kind === 'character' ? 'width=576&height=768' : 'width=768&height=432';
   const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(visualPrompt)}?${dims}&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
   try {
