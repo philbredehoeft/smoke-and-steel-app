@@ -1095,6 +1095,10 @@
 
   window.openCampaignWizard = function (opts = {}) {
     w.mode = opts.mode || 'new';
+    w.charName = ''; w.charAlias = ''; w.appearance = ''; w.personality = '';
+    w.companionLoyalty = ''; w.companionCombatRole = ''; w.customTraits = '';
+    w.portraitDraft = null; w.fullArtDraft = null; w.artError = '';
+    w.missions = []; w.missionTweak = '';
     const activeDir = (typeof getConfig === 'function' ? getConfig().campaignDir : '') || (state.discoveredCampaigns || []).map((d) => d.dir).filter(Boolean)[0] || '';
     if (activeDir && (w.mode === 'create_for_campaign' || w.mode === 'companion' || (state.discoveredCampaigns || []).length > 0)) {
       w.targetMode = 'existing';
