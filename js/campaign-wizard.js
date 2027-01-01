@@ -651,8 +651,10 @@
     syncVisibleInputs();
     const cfg = getConfig();
     const spDesc = w.lineage ? `${w.species} (${w.lineage})` : w.species;
+    const genderNoun = w.gender === 'Female' ? 'woman' : w.gender === 'Male' ? 'man' : 'person';
     const earCue = /\b(elf|drow|gnome|goblin|tiefling|kobold|shadar)/i.test(spDesc) ? 'pointed ears clearly visible past hair, ' : '';
-    const raw = `${kind === 'portrait' ? 'Chest-up character portrait' : 'Full-body standing character illustration'} of ${w.charName || 'an adventurer'}, ${w.gender} ${spDesc} ${classLabelStr()}, ${earCue}${w.appearance || 'weathered practical gear'}.`;
+    const casterCue = (/\b(wizard|sorcerer|warlock)\b/i.test(classLabelStr()) && !/\barmor|plate|chain\b/i.test(w.appearance || '')) ? 'wearing weathered arcane robes and carrying a gnarled spellcasting staff (no heavy armor), ' : '';
+    const raw = `${kind === 'portrait' ? 'Chest-up character portrait' : 'Full-body standing character illustration'} of ${w.charName || 'an adventurer'}, a ${w.gender} ${spDesc} ${classLabelStr()} ${genderNoun}, ${earCue}${casterCue}${w.appearance || 'weathered practical gear'}.`;
     w.loadingMsg = `Generating ${kind} (${artMode})...`;
     renderWizard();
     try {
