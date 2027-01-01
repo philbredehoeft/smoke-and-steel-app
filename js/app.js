@@ -307,6 +307,65 @@ function renderDeathSavesUI() {
   w.classList.remove('hidden');
 }
 
+function findCompanionPortraitAsset(c, profHit = null) {
+  const rawName = String(c?.name || '').trim();
+  if (!rawName) return null;
+  const norm = (s) => String(s || '').toLowerCase().replace(/[\s'_-]+/g, '');
+  const fullNorm = norm(rawName), firstNorm = norm(rawName.split(/\s+/)[0]);
+  const imgs = Array.isArray(state.repoImageFiles) ? state.repoImageFiles : [];
+  const treeImgs = (state.repoTree || []).filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path));
+  const pool = [], seen = new Set();
+  [...imgs, ...treeImgs].forEach((f) => {
+    if (f?.path && !seen.has(f.path.toLowerCase())) { seen.add(f.path.toLowerCase()); pool.push(f); }
+  });
+  if (pool.length === 0) return null;
+
+  const explicit = String(c?.portrait || c?.portraitPath || profHit?.portrait || '').trim().toLowerCase();
+  if (explicit) {
+    const hit = pool.find((f) => f.path.toLowerCase() === explicit || f.path.toLowerCase().endsWith('/' + explicit));
+    if (hit) return hit;
+  }
+
+  const manifest = Array.isArray(state.files?.assetIndex?.data?.assets) ? state.files.assetIndex.data.assets : [];
+  const bestManifest = manifest
+    .map((a) => {
+      const idNorm = norm(a?.id || ''), tags = Array.isArray(a?.tags) ? a.tags.map(norm) : [];
+      const matched = idNorm.includes(fullNorm) || (firstNorm.length >= 3 && (idNorm.includes(firstNorm) || tags.includes(firstNorm) || tags.includes(fullNorm)));
+      const sc = !matched ? 0 : (/portrait/i.test(a?.kind || '') ? 2 : (/character/i.test(a?.kind || '') ? 1 : 0));
+      return { a, sc };
+    })
+    .filter((x) => x.sc > 0)
+    .sort((x, y) => y.sc - x.sc)[0]?.a;
+  if (bestManifest?.path) {
+    const hit = pool.find((f) => f.path.toLowerCase() === String(bestManifest.path).toLowerCase());
+    if (hit) return hit;
+  }
+
+  return pool
+    .map((f) => {
+      const p = f.path.toLowerCase(), file = p.split('/').pop(), stem = norm(file.replace(/\.[^.]+$/, '').replace(/_(prt|chr)$/i, ''));
+      const dirNorm = norm(p.split('/').slice(0, -1).join('/'));
+      const matched = stem === fullNorm || (firstNorm.length >= 3 && (stem === firstNorm || stem.startsWith(firstNorm))) || (firstNorm.length >= 3 && dirNorm.includes(firstNorm) && /_(prt|chr)\./i.test(file));
+      const sc = !matched ? 0 : (/_prt\./i.test(file) ? 3 : (/_chr\./i.test(file) ? 2 : 1));
+      return { f, sc };
+    })
+    .filter((x) => x.sc > 0)
+    .sort((x, y) => y.sc - x.sc)[0]?.f || null;
+}
+
+function hydrateCompanionPortraits() {
+  const cfg = getConfig();
+  document.querySelectorAll('#companions-box img[data-ally-portrait-sha]').forEach(async (img) => {
+    const sha = img.dataset.allyPortraitSha, path = img.dataset.allyPortraitPath || '';
+    if (!sha) return;
+    try {
+      let b64 = state.assetCache[sha];
+      if (!b64 && cfg.ghToken) { b64 = await ghGetBlobBase64(cfg, sha); state.assetCache[sha] = b64; }
+      if (b64) img.src = `data:${getMimeTypeFromPath(path)};base64,${b64}`;
+    } catch (_) {}
+  });
+}
+
 function renderCompanionsUI() {
   const box = document.getElementById('companions-box'); if (!box) return;
   const list = Array.isArray(state.companions) ? state.companions : [];
@@ -315,11 +374,48 @@ function renderCompanionsUI() {
     const itemsHtml = Array.isArray(c.items) && c.items.length > 0 ? c.items.map((it, iIdx) => `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-canvas border border-stone-700 text-[10px] text-stone-200">${escapeHtml(it)}<button type="button" data-ally-idx="${idx}" data-item-rm="${iIdx}" class="text-stone-400 hover:text-rose-300">&times;</button></span>`).join('') : '<span class="text-[10px] text-stone-500">No items</span>';
     const profHit = (state.companionProfiles || []).find((p) => p.name.toLowerCase() === String(c.name || '').toLowerCase());
     const sheetPath = c.sheetPath || profHit?.sheetPath || '';
+    const portraitAsset = findCompanionPortraitAsset(c, profHit);
+    const cachedB64 = portraitAsset?.sha ? state.assetCache[portraitAsset.sha] : '';
+    const portraitSrcAttr = cachedB64 ? `src="data:${getMimeTypeFromPath(portraitAsset.path)};base64,${cachedB64}"` : '';
+    const portraitHtml = portraitAsset
+      ? `<button type="button" data-ally-portrait-path="${escapeHtml(portraitAsset.path)}" title="View ${escapeHtml(c.name)} portrait" class="w-11 h-11 rounded-xl overflow-hidden border border-stone-700/80 hover:border-amber-400/70 bg-canvas shrink-0 transition"><img ${portraitSrcAttr} data-ally-portrait-sha="${escapeHtml(portraitAsset.sha)}" data-ally-portrait-path="${escapeHtml(portraitAsset.path)}" alt="${escapeHtml(c.name)}" class="w-full h-full object-cover" /></button>`
+      : `<button type="button" data-ally-gen-art="${idx}" title="Draw portrait for ${escapeHtml(c.name)}" class="w-11 h-11 rounded-xl border border-dashed border-stone-700 hover:border-violet-400/70 bg-canvas/70 text-stone-400 hover:text-violet-200 text-sm flex items-center justify-center shrink-0 transition">&#127912;</button>`;
     const nameHtml = sheetPath
-      ? `<button type="button" data-ally-sheet="${escapeHtml(sheetPath)}" class="font-semibold text-sky-200 hover:text-amber-200 underline decoration-sky-400/40 truncate text-left">${escapeHtml(c.name)}</button>`
-      : `<span class="font-semibold text-sky-200 truncate">${escapeHtml(c.name)}</span>`;
-    return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-1.5"><div class="flex items-center justify-between gap-2">${nameHtml}<div class="flex items-center gap-1.5 shrink-0"><span class="text-[11px] text-stone-300">AC ${Number(c.ac) || 10}</span><button type="button" data-ally-idx="${idx}" data-hp-d="-1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">-</button><span class="text-[11px] font-bold text-emerald-300">${c.hp}/${c.maxHp}</span><button type="button" data-ally-idx="${idx}" data-hp-d="1" class="ally-hp-btn w-4 h-4 rounded bg-canvas border border-stone-700 text-[10px] leading-none">+</button><button type="button" data-ally-rm="${idx}" class="text-stone-400 hover:text-rose-300 ml-1">&times;</button></div></div>${c.status ? `<p class="text-[11px] text-amber-200/90">${escapeHtml(c.status)}</p>` : ''}<div class="flex flex-wrap items-center gap-1">${itemsHtml}</div></div>`;
+      ? `<button type="button" data-ally-sheet="${escapeHtml(sheetPath)}" class="font-display text-sm font-bold text-sky-200 hover:text-amber-200 underline decoration-sky-400/40 truncate text-left block w-full">${escapeHtml(c.name)}</button>`
+      : `<span class="font-display text-sm font-bold text-sky-200 truncate block">${escapeHtml(c.name)}</span>`;
+    const subText = c.status || profHit?.subtitle || '';
+    const hpRatio = (Number(c.maxHp) || 1) > 0 ? (Number(c.hp) || 0) / (Number(c.maxHp) || 1) : 1;
+    const hpTone = hpRatio <= 0.25 ? 'text-rose-400' : hpRatio <= 0.5 ? 'text-amber-300' : 'text-emerald-400';
+
+    return `<div class="p-2.5 rounded-xl bg-surfaceAlt border border-stone-800 space-y-2">
+      <div class="flex items-start justify-between gap-2.5">
+        <div class="flex items-center gap-2.5 min-w-0 flex-1">
+          ${portraitHtml}
+          <div class="min-w-0 flex-1">
+            ${nameHtml}
+            ${subText ? `<p class="text-[11px] text-amber-200/85 truncate mt-0.5">${escapeHtml(subText)}</p>` : ''}
+          </div>
+        </div>
+        <button type="button" data-ally-rm="${idx}" title="Remove companion" class="text-stone-400 hover:text-rose-300 text-sm leading-none shrink-0 px-1">&times;</button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5 text-xs">
+        <div class="px-2 py-1 rounded-lg bg-canvas/85 border border-stone-800 flex items-center justify-between gap-1">
+          <span class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">HP</span>
+          <div class="flex items-center gap-1">
+            <button type="button" data-ally-idx="${idx}" data-hp-d="-1" class="ally-hp-btn w-4 h-4 rounded bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-[10px] leading-none">-</button>
+            <span class="font-bold ${hpTone}">${c.hp}/${c.maxHp}</span>
+            <button type="button" data-ally-idx="${idx}" data-hp-d="1" class="ally-hp-btn w-4 h-4 rounded bg-surfaceAlt hover:bg-stone-700 border border-stone-700 text-[10px] leading-none">+</button>
+          </div>
+        </div>
+        <div class="px-2 py-1 rounded-lg bg-canvas/85 border border-stone-800 flex items-center justify-between gap-1">
+          <span class="text-[10px] uppercase tracking-wider text-stone-400 font-semibold">AC</span>
+          <span class="font-bold text-stone-100">${Number(c.ac) || 10}</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-1">${itemsHtml}</div>
+    </div>`;
   }).join('');
+  hydrateCompanionPortraits();
 }
 
 function renderWorldPatchReviewUI() {
@@ -1518,6 +1614,23 @@ document.getElementById('btn-save-new-ally')?.addEventListener('click', () => {
   document.getElementById('add-ally-form')?.classList.add('hidden'); renderCompanionsUI(); saveCampaignMemory();
 });
 document.getElementById('companions-box')?.addEventListener('click', (e) => {
+  const portBtn = e.target.closest('[data-ally-portrait-path]');
+  if (portBtn) {
+    const p = portBtn.dataset.allyPortraitPath;
+    const item = [...(state.repoImageFiles || []), ...(state.repoTree || [])].find((i) => i.type === 'blob' && i.path === p);
+    if (item) openAssetModal(item);
+    return;
+  }
+  const genBtn = e.target.closest('[data-ally-gen-art]');
+  if (genBtn) {
+    const c = state.companions?.[Number(genBtn.dataset.allyGenArt)];
+    if (!c) return;
+    setOpenDrawer(null); setOocMode(true); state.oocArtMode = true; syncOocModeUI();
+    const kindSel = document.getElementById('ooc-art-kind'); if (kindSel) kindSel.value = 'portrait';
+    const inp = document.getElementById('action-input');
+    if (inp) { inp.value = `${c.name}${c.status ? `, ${c.status}` : ''}`; inp.focus(); }
+    return;
+  }
   const sheetBtn = e.target.closest('[data-ally-sheet]');
   if (sheetBtn) {
     const p = sheetBtn.dataset.allySheet;
