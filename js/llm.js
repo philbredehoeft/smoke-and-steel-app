@@ -206,6 +206,9 @@ function buildTurnContextPacket(cfg, actionText, rollObj, allQueueResults = [], 
   const combat = state.combatState, inCombat = Boolean(combat && combat.active), econ = ensureCombatEconomy();
   const enemySummary = inCombat ? (combat.enemies || []).map((e) => `${e.name} (Zone: ${e.zone || 'near'}, AC ${e.ac}, HP ${e.hp}/${e.max_hp}, InitMod ${e.init_mod >= 0 ? `+${e.init_mod}` : e.init_mod}, Atk ${e.atk_mod >= 0 ? `+${e.atk_mod}` : e.atk_mod}, Dmg ${e.dmg_dice}, Status: ${e.status || 'Active'}, Attitude: ${e.attitude || 'hostile'}${e.intent ? `, Intent: ${e.intent}` : ''})`).join(' | ') : 'None';
   const econSummary = inCombat ? `Round ${combat.round || 1}, Phase: ${econ.phase}, ActionsLeft: ${econ.actionsRemaining ?? 1}, BonusUsed: ${Boolean(econ.bonusActionUsed)}, ReactionUsed: ${Boolean(econ.reactionUsed)}, MoveUsed: ${Boolean(econ.movementUsed)}, EffectiveAC: ${getEffectiveAc()} (Base ${state.parsedChar?.ac ?? '?'}, ShieldEquipped: ${Boolean(state.shieldEquipped)}), LastRoll: ${econ.lastRollType || 'none'}` : 'Out of combat';
+  const invSummary = (Array.isArray(state.parsedChar?.inventory) && state.parsedChar.inventory.length > 0)
+    ? state.parsedChar.inventory.map((i) => `${i.name}${i.count > 1 ? ` x${i.count}` : ''}`).join(', ')
+    : 'None';
   const compSummary = (state.companions || []).length > 0 ? state.companions.map((c) => `${c.name} (HP ${c.hp}/${c.maxHp}, AC ${c.ac}, Status: ${c.status || 'Active'}, Items: ${(c.items || []).join(', ') || 'None'})`).join(' | ') : 'None';
   const compAiProfiles = (Array.isArray(state.companionProfiles) ? state.companionProfiles : [])
     .map((cp) => `- ${cp.name} (${cp.subtitle}): ${[cp.weaponsStr ? `Weapons: ${cp.weaponsStr}` : '', cp.spellsStr ? `Spells: ${cp.spellsStr}` : '', cp.voiceBlock || ''].filter(Boolean).join(' · ')}`)
