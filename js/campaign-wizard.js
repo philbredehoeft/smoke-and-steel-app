@@ -651,7 +651,8 @@
     syncVisibleInputs();
     const cfg = getConfig();
     const spDesc = w.lineage ? `${w.species} (${w.lineage})` : w.species;
-    const raw = `${kind === 'portrait' ? 'Close-up head-and-shoulders character portrait' : 'Full-body character illustration'} of ${w.charName || 'an adventurer'}, ${w.gender} ${spDesc} ${classLabelStr()}, ${w.appearance || 'weathered practical gear'}. Setting: ${w.settingTone}`;
+    const earCue = /\b(elf|drow|gnome|goblin|tiefling|kobold|shadar)/i.test(spDesc) ? 'pointed ears clearly visible past hair, ' : '';
+    const raw = `${kind === 'portrait' ? 'Chest-up character portrait' : 'Full-body standing character illustration'} of ${w.charName || 'an adventurer'}, ${w.gender} ${spDesc} ${classLabelStr()}, ${earCue}${w.appearance || 'weathered practical gear'}.`;
     w.loadingMsg = `Generating ${kind} (${artMode})...`;
     renderWizard();
     try {
