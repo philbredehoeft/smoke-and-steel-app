@@ -170,14 +170,14 @@ async function generateFreeSvgArt(cfg, promptText, kind = 'location') {
 }
 
 async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
-  let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 320);
+  let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 650);
   if (cfg.geminiKey || cfg.openrouterKey) {
     try {
       visualPrompt = (await callFastTextHelper(
         cfg,
-        'Condense this RPG art brief into ONE vivid 40-word image generation prompt (no quotes, no explanation; preserve exact medium, lighting, map vs scene framing, and character appearance cues).',
+        'Condense this RPG art brief into ONE vivid 75-word image generation prompt (no quotes, no explanation). MUST preserve exact art medium and brushwork (e.g. rough canvas, dry-brush oil, unfinished edges), species anatomy (charcoal-obsidian skin, pointed elf ears clearly visible, horns), lighting, and framing.',
         buildStyledArtPrompt(promptText, kind),
-        160
+        240
       )).replace(/["\n]+/g, ' ').trim();
     } catch (_) {}
   }
