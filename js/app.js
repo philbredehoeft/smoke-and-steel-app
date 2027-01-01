@@ -311,6 +311,8 @@ function findCompanionPortraitAsset(c, profHit = null) {
   const rawName = String(c?.name || '').trim();
   if (!rawName) return null;
   const norm = (s) => String(s || '').toLowerCase().replace(/[\s'_-]+/g, '');
+  const sheetPathStr = String(c?.sheetPath || profHit?.sheetPath || '');
+  const sheetDirNorm = sheetPathStr.includes('/') ? norm(sheetPathStr.split('/').slice(-2, -1)[0] || '') : '';
   const fullNorm = norm(rawName), firstNorm = norm(rawName.split(/\s+/)[0]);
   const imgs = Array.isArray(state.repoImageFiles) ? state.repoImageFiles : [];
   const treeImgs = (state.repoTree || []).filter((i) => i.type === 'blob' && /\.(png|jpe?g|webp|gif|svg)$/i.test(i.path));
@@ -330,7 +332,7 @@ function findCompanionPortraitAsset(c, profHit = null) {
   const bestManifest = manifest
     .map((a) => {
       const idNorm = norm(a?.id || ''), tags = Array.isArray(a?.tags) ? a.tags.map(norm) : [];
-      const matched = idNorm.includes(fullNorm) || (firstNorm.length >= 3 && (idNorm.includes(firstNorm) || tags.includes(firstNorm) || tags.includes(fullNorm)));
+      const matched = idNorm.includes(fullNorm) || (sheetDirNorm.length >= 3 && (idNorm.includes(sheetDirNorm) || tags.includes(sheetDirNorm))) || (firstNorm.length >= 3 && (idNorm.includes(firstNorm) || tags.includes(firstNorm) || tags.includes(fullNorm)));
       const sc = !matched ? 0 : (/portrait/i.test(a?.kind || '') ? 2 : (/character/i.test(a?.kind || '') ? 1 : 0));
       return { a, sc };
     })
@@ -345,7 +347,7 @@ function findCompanionPortraitAsset(c, profHit = null) {
     .map((f) => {
       const p = f.path.toLowerCase(), file = p.split('/').pop(), stem = norm(file.replace(/\.[^.]+$/, '').replace(/_(prt|chr)$/i, ''));
       const dirNorm = norm(p.split('/').slice(0, -1).join('/'));
-      const matched = stem === fullNorm || (firstNorm.length >= 3 && (stem === firstNorm || stem.startsWith(firstNorm))) || (firstNorm.length >= 3 && dirNorm.includes(firstNorm) && /_(prt|chr)\./i.test(file));
+      const matched = stem === fullNorm || (sheetDirNorm.length >= 3 && (stem === sheetDirNorm || stem.startsWith(sheetDirNorm))) || (firstNorm.length >= 3 && (stem === firstNorm || stem.startsWith(firstNorm))) || (firstNorm.length >= 3 && dirNorm.includes(firstNorm) && /_(prt|chr)\./i.test(file));
       const sc = !matched ? 0 : (/_prt\./i.test(file) ? 3 : (/_chr\./i.test(file) ? 2 : 1));
       return { f, sc };
     })
