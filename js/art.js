@@ -46,32 +46,53 @@ async function hydrateSceneArtEl(el, imgPath) {
 }
 
 const DEFAULT_ART_PRESETS = {
-  location: 'Atmospheric wide environmental shot, clear spatial depth and focal landmarks, moody chiaroscuro lighting',
+  location: 'Atmospheric wide environmental shot, clear spatial depth and focal landmarks, balanced cinematic lighting with visible details',
   map: "Elevated 3/4 isometric or painted bird's-eye fantasy cartography illustration showing room layout, exits, elevation, hazards, and environmental landmarks, hand-painted ink-and-wash style, NO grid lines, NO text labels, NO numbers",
-  portrait: 'Close-up head-and-shoulders character portrait, expressive face, dramatic rim lighting, painterly fantasy oil detail',
-  character: 'Full-body character illustration in dynamic grounded stance, practical weathered gear, atmospheric background'
+  portrait: 'Chest-up fantasy character portrait, full head, ears, horns, and shoulders framed cleanly in center with margin around head, expressive face, clear key lighting on face, painterly fantasy oil detail',
+  character: 'Full-body standing fantasy character illustration head-to-toe with full boots and head visible inside frame, clear rim and key lighting so anatomy and gear are sharp and readable, atmospheric background'
 };
+
+function expandFantasyRaceVisuals(text) {
+  let out = String(text || '');
+  if (/\bdrow\b/i.test(out) && !/\b(?:obsidian|ebony|charcoal|ash-grey|blue-grey)\s+skin\b/i.test(out)) {
+    out += ', Drow dark elf with deep charcoal-obsidian skin, sharp pointed elf ears, silver-white hair, and glowing eyes';
+  }
+  if (/\bminotaur\b/i.test(out) && !/\bbovine\b|\bbull-headed\b/i.test(out)) {
+    out += ', massive anthropomorphic bull-headed Minotaur with broad horned skull, bovine snout, furred muscular frame';
+  }
+  return out;
+}
 
 function buildStyledArtPrompt(rawScenePrompt, kind = 'location') {
   const sg = parseStyleGuideMarkdown(state.files?.styleGuide?.content || '');
-  const parts = [String(rawScenePrompt || '').trim()];
+  const parts = [expandFantasyRaceVisuals(String(rawScenePrompt || '').trim())];
   const presetText = sg.presets?.[kind] || DEFAULT_ART_PRESETS[kind] || '';
   if (presetText) parts.push(presetText);
 
   const fullName = String(state.characterName || '').toLowerCase(), firstName = fullName.split(/\s+/)[0];
   const promptLower = String(rawScenePrompt || '').toLowerCase();
   const activeCompNames = (state.companions || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean);
+  const mentionsComp = activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]));
+
+  // Pull active character's Race/Appearance from sheet when drawing the active character (not a companion)
+  if ((kind === 'portrait' || kind === 'character' || (firstName && promptLower.includes(firstName))) && !mentionsComp) {
+    const charMd = typeof getCombinedCharacterMarkdown === 'function' ? getCombinedCharacterMarkdown() : '';
+    const appM = charMd.match(/^\s*[-*]\s*\*\*Appearance:\*\*\s*(.+)$/im);
+    const sub = String(state.parsedChar?.subtitle || '').trim();
+    const sheetVisual = [sub, appM ? appM[1].trim() : ''].filter(Boolean).join(', ');
+    if (sheetVisual) parts.push(expandFantasyRaceVisuals(`Subject appearance: ${sheetVisual.slice(0, 260)}`));
+  }
 
   sg.anchors.forEach((a) => {
     const matchesPrompt = a.keys.some((k) => promptLower.includes(k));
-    const matchesActive = a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
+    const matchesActive = !mentionsComp && a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
     const matchesComp = a.keys.some((k) => activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]) && (cn.includes(k) || k.includes(cn.split(/\s+/)[0]))));
     if (matchesPrompt || matchesComp || ((kind === 'portrait' || kind === 'character') && matchesActive)) {
-      parts.push(`Character visual anchor: ${a.text}`);
+      parts.push(expandFantasyRaceVisuals(`Character visual anchor: ${a.text}`));
     }
   });
   if (sg.globalStyle) parts.push(`Visual style: ${sg.globalStyle}`);
-  else parts.push('Dark fantasy tabletop RPG illustration, atmospheric chiaroscuro lighting, no text, no watermarks.');
+  else parts.push('Dark fantasy tabletop RPG digital oil painting, crisp readable facial features and armor, balanced rim and key lighting (never pitch-black silhouettes), no text, no watermarks.');
   return parts.filter(Boolean).join('. ');
 }
 
@@ -160,7 +181,7 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
       )).replace(/["\n]+/g, ' ').trim();
     } catch (_) {}
   }
-  const dims = kind === 'portrait' ? 'width=512&height=512' : 'width=768&height=432';
+  const dims = kind === 'portrait' ? 'width=512&height=512' : kind === 'character' ? 'width=576&height=768' : 'width=768&height=432';
   const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(visualPrompt)}?${dims}&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
   try {
     const res = await fetchWithTimeout(imgUrl, { mode: 'cors' }, 60000);
@@ -179,14 +200,14 @@ async function generateGeminiRasterArt(cfg, promptText, kind = 'location') {
   const styledPrompt = buildStyledArtPrompt(promptText, kind);
   const parts = [{ text: styledPrompt }];
   const firstName = String(state.characterName || '').split(/\s+/)[0].toLowerCase();
-  if ((kind === 'portrait' || kind === 'character' || (firstName && promptText.toLowerCase().includes(firstName))) && state.activePortraitAsset?.sha) {
+if (firstName && promptText.toLowerCase().includes(firstName) && state.activePortraitAsset?.sha) {
     try {
       let refB64 = state.assetCache[state.activePortraitAsset.sha];
       if (!refB64 && cfg.ghToken) { refB64 = await ghGetBlobBase64(cfg, state.activePortraitAsset.sha); state.assetCache[state.activePortraitAsset.sha] = refB64; }
       if (refB64) parts.push({ inlineData: { mimeType: getMimeTypeFromPath(state.activePortraitAsset.path), data: refB64 } });
     } catch (_) {}
   }
-  const aspectRatio = kind === 'portrait' ? '1:1' : '16:9';
+  const aspectRatio = kind === 'portrait' ? '1:1' : kind === 'character' ? '3:4' : '16:9';
   const res = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${encodeURIComponent(cfg.geminiKey)}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
