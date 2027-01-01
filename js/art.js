@@ -49,7 +49,7 @@ const DEFAULT_ART_PRESETS = {
   location: 'Atmospheric wide environmental shot, clear spatial depth and focal landmarks, balanced cinematic lighting with visible details',
   map: "Elevated 3/4 isometric or painted bird's-eye fantasy cartography illustration showing room layout, exits, elevation, hazards, and environmental landmarks, hand-painted ink-and-wash style, NO grid lines, NO text labels, NO numbers",
   portrait: 'Chest-up fantasy character portrait, full head, ears, horns, and shoulders framed cleanly in center with margin around head, expressive face, clear key lighting on face, painterly fantasy oil detail',
-  character: 'Full-body standing fantasy character illustration head-to-toe with full boots and head visible inside frame, clear rim and key lighting so anatomy and gear are sharp and readable, atmospheric background'
+  character: 'Full-body standing character concept art head-to-toe inside frame, rough textured canvas vignette background dissolving into loose unfinished paint streaks, clear key lighting on face and clothing'
 };
 
 function expandFantasyRaceVisuals(text) {
@@ -174,17 +174,12 @@ async function generateFreeSvgArt(cfg, promptText, kind = 'location') {
 const CLOUDFLARE_ART_WORKER_URL = 'https://smoke-and-steel-art.philbredehoeft.workers.dev';
 
 async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
-  let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 1000);
-  if (cfg.geminiKey || cfg.openrouterKey) {
-    try {
-      visualPrompt = (await callFastTextHelper(
-        cfg,
-        'Condense this RPG art brief into ONE vivid 100-word image generation prompt (no quotes, no explanation). MUST preserve exact character gender (woman/man), class outfit (keep robes/staff for casters—do NOT turn robes into plate armor), species anatomy (charcoal-obsidian skin, pointed elf ears clearly visible, horns), art medium/brushwork (rough canvas, dry-brush oil, unfinished paint streaks), lighting, and framing.',
-        buildStyledArtPrompt(promptText, kind),
-        320
-      )).replace(/["\n]+/g, ' ').trim();
-    } catch (_) {}
-  }
+  const rawStyled = buildStyledArtPrompt(promptText, kind);
+  const fluxPrompt = rawStyled
+    .replace(/\b(?:no|never)\s+(?:heavy\s+armor|plate\s+armor|pitch-black\s+silhouettes|clean\s+comic\s+lineart|smooth\s+storybook\s+watercolor|text|ui\s+borders|watermarks)\b[,.]?/gi, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 1400);
 
   if (CLOUDFLARE_ART_WORKER_URL && !CLOUDFLARE_ART_WORKER_URL.includes('YOUR-WORKER-URL')) {
     const cfW = kind === 'portrait' ? 768 : kind === 'character' ? 768 : 1024;
@@ -193,7 +188,7 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
       const cfRes = await fetchWithTimeout(CLOUDFLARE_ART_WORKER_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ prompt: visualPrompt, width: cfW, height: cfH })
+        body: JSON.stringify({ prompt: fluxPrompt, width: cfW, height: cfH })
       }, 60000);
       if (cfRes.ok) {
         const cfData = await cfRes.json();
