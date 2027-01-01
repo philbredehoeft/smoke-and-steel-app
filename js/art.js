@@ -169,7 +169,7 @@ async function generateFreeSvgArt(cfg, promptText, kind = 'location') {
   return svgM[0];
 }
 
-const CLOUDFLARE_ART_WORKER_URL = 'https://YOUR-WORKER-URL.workers.dev';
+const CLOUDFLARE_ART_WORKER_URL = 'https://smoke-and-steel-art.philbredehoeft.workers.dev';
 
 async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
   let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 650);
