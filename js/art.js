@@ -199,18 +199,21 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
             rawBase64: cfData.image,
             mimeType: mime,
             dataUrl: `data:${mime};base64,${cfData.image}`,
-            promptUsed: visualPrompt
+            promptUsed: fluxPrompt
           }, kind);
         }
       } else {
         const errTxt = await cfRes.text().catch(() => '');
+        console.warn(`Cloudflare Art (${cfRes.status}):`, errTxt);
         if (typeof appendSystemMessage === 'function') appendSystemMessage(`Cloudflare Art (${cfRes.status}): ${errTxt.slice(0, 160)} — fell back to Pollinations.`, 'warn');
       }
     } catch (cfErr) {
+      console.warn('Cloudflare Art error:', cfErr);
       if (typeof appendSystemMessage === 'function') appendSystemMessage(`Cloudflare Art error: ${cfErr.message} — fell back to Pollinations.`, 'warn');
     }
   }
 
+  const visualPrompt = fluxPrompt.slice(0, 650);
   const dims = kind === 'portrait' ? 'width=512&height=512' : kind === 'character' ? 'width=576&height=768' : 'width=768&height=432';
   const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(visualPrompt)}?${dims}&nologo=true&seed=${Math.floor(Math.random() * 99999)}`;
   try {
