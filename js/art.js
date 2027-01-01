@@ -74,8 +74,10 @@ function buildStyledArtPrompt(rawScenePrompt, kind = 'location') {
   const activeCompNames = (state.companions || []).map((c) => String(c.name || '').toLowerCase()).filter(Boolean);
   const mentionsComp = activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]));
 
-  // Pull active character's Race/Appearance from sheet when drawing the active character (not a companion)
-  if ((kind === 'portrait' || kind === 'character' || (firstName && promptLower.includes(firstName))) && !mentionsComp) {
+  const isActiveHeroPrompt = Boolean(firstName && promptLower.includes(firstName)) && !mentionsComp;
+
+  // Pull active character's Race/Appearance ONLY when prompt is actually for the active hero
+  if (isActiveHeroPrompt) {
     const charMd = typeof getCombinedCharacterMarkdown === 'function' ? getCombinedCharacterMarkdown() : '';
     const appM = charMd.match(/^\s*[-*]\s*\*\*Appearance:\*\*\s*(.+)$/im);
     const sub = String(state.parsedChar?.subtitle || '').trim();
@@ -85,9 +87,9 @@ function buildStyledArtPrompt(rawScenePrompt, kind = 'location') {
 
   sg.anchors.forEach((a) => {
     const matchesPrompt = a.keys.some((k) => promptLower.includes(k));
-    const matchesActive = !mentionsComp && a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
+    const matchesActive = isActiveHeroPrompt && a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
     const matchesComp = a.keys.some((k) => activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]) && (cn.includes(k) || k.includes(cn.split(/\s+/)[0]))));
-    if (matchesPrompt || matchesComp || ((kind === 'portrait' || kind === 'character') && matchesActive)) {
+    if (matchesPrompt || matchesComp || matchesActive) {
       parts.push(expandFantasyRaceVisuals(`Character visual anchor: ${a.text}`));
     }
   });
@@ -172,14 +174,14 @@ async function generateFreeSvgArt(cfg, promptText, kind = 'location') {
 const CLOUDFLARE_ART_WORKER_URL = 'https://smoke-and-steel-art.philbredehoeft.workers.dev';
 
 async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
-  let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 650);
+  let visualPrompt = buildStyledArtPrompt(promptText, kind).slice(0, 1000);
   if (cfg.geminiKey || cfg.openrouterKey) {
     try {
       visualPrompt = (await callFastTextHelper(
         cfg,
-        'Condense this RPG art brief into ONE vivid 75-word image generation prompt (no quotes, no explanation). MUST preserve exact art medium and brushwork (e.g. rough canvas, dry-brush oil, unfinished edges), species anatomy (charcoal-obsidian skin, pointed elf ears clearly visible, horns), lighting, and framing.',
+        'Condense this RPG art brief into ONE vivid 100-word image generation prompt (no quotes, no explanation). MUST preserve exact character gender (woman/man), class outfit (keep robes/staff for casters—do NOT turn robes into plate armor), species anatomy (charcoal-obsidian skin, pointed elf ears clearly visible, horns), art medium/brushwork (rough canvas, dry-brush oil, unfinished paint streaks), lighting, and framing.',
         buildStyledArtPrompt(promptText, kind),
-        240
+        320
       )).replace(/["\n]+/g, ' ').trim();
     } catch (_) {}
   }
