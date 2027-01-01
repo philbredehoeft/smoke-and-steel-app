@@ -1607,11 +1607,12 @@ document.getElementById('story-log').addEventListener('click', async (e) => {
     try {
       const artKind = draft.kind || (/characters?\//i.test(targetPath) ? 'character' : 'location');
       const savedPath = await saveArtDraftToGitHub(cfg, targetPath, draft, { kind: artKind, prompt: draft.promptUsed });
+      const entry = state.storyEntries.find((x) => x.type === 'ooc_art' && x.draftId === did);
+      if (entry) entry.savedPath = savedPath;
       if ((artKind === 'portrait' || artKind === 'character') && typeof upsertStyleGuideAnchor === 'function') {
         const anchorName = entry?.prompt?.split(/[,.\-–:]/)[0]?.trim() || state.characterName;
         if (anchorName) upsertStyleGuideAnchor(cfg, anchorName, draft.promptUsed || entry?.prompt || '');
       }
-      const entry = state.storyEntries.find((x) => x.type === 'ooc_art' && x.draftId === did); if (entry) entry.savedPath = savedPath;
       saveCampaignMemory(); renderStoryLogFromState(); await endBusyState(); appendSystemMessage(`Saved art to ${savedPath} and updated INDEX.json!`, 'success');
     } catch (err) { await endBusyState(); appendSystemMessage(err.message, 'error'); }
     return;
