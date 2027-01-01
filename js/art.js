@@ -48,8 +48,8 @@ async function hydrateSceneArtEl(el, imgPath) {
 const DEFAULT_ART_PRESETS = {
   location: 'Atmospheric wide environmental shot, clear spatial depth and focal landmarks, balanced cinematic lighting with visible details',
   map: "Elevated 3/4 isometric or painted bird's-eye fantasy cartography illustration showing room layout, exits, elevation, hazards, and environmental landmarks, hand-painted ink-and-wash style, NO grid lines, NO text labels, NO numbers",
-  portrait: 'Chest-up fantasy character portrait, full head, ears, horns, and shoulders framed cleanly in center with margin around head, expressive face, clear key lighting on face, painterly fantasy oil detail',
-  character: 'Full-body standing character concept art head-to-toe inside frame, rough textured canvas vignette background dissolving into loose unfinished paint streaks, clear key lighting on face and clothing'
+  portrait: 'Single solo character alone in frame, one chest-up fantasy portrait, full head, ears, horns, and shoulders centered with margin around head, expressive face, clear key lighting on face, painterly fantasy oil detail',
+  character: 'Single solo character alone in frame, one standing figure head-to-toe centered on a rough textured canvas vignette background dissolving into loose unfinished paint streaks, clear key lighting on face and clothing'
 };
 
 function expandFantasyRaceVisuals(text) {
@@ -85,14 +85,21 @@ function buildStyledArtPrompt(rawScenePrompt, kind = 'location') {
     if (sheetVisual) parts.push(expandFantasyRaceVisuals(`Subject appearance: ${sheetVisual.slice(0, 260)}`));
   }
 
+  let addedAnchors = 0;
+  const isSoloArt = kind === 'portrait' || kind === 'character';
+  const subjectHead = promptLower.slice(0, 90);
   sg.anchors.forEach((a) => {
-    const matchesPrompt = a.keys.some((k) => promptLower.includes(k));
+    if (isSoloArt && addedAnchors >= 1) return;
+    const targetTxt = isSoloArt ? subjectHead : promptLower;
+    const matchesPrompt = a.keys.some((k) => k.length >= 3 && new RegExp(`\\b${escapeRegex(k)}\\b`, 'i').test(targetTxt));
     const matchesActive = isActiveHeroPrompt && a.keys.some((k) => fullName.includes(k) || (firstName && k.includes(firstName)));
-    const matchesComp = a.keys.some((k) => activeCompNames.some((cn) => promptLower.includes(cn.split(/\s+/)[0]) && (cn.includes(k) || k.includes(cn.split(/\s+/)[0]))));
+    const matchesComp = a.keys.some((k) => activeCompNames.some((cn) => targetTxt.includes(cn.split(/\s+/)[0]) && (cn.includes(k) || k.includes(cn.split(/\s+/)[0]))));
     if (matchesPrompt || matchesComp || matchesActive) {
-      parts.push(expandFantasyRaceVisuals(`Character visual anchor: ${a.text}`));
+      addedAnchors++;
+      parts.push(expandFantasyRaceVisuals(`Subject visual anchor: ${a.text}`));
     }
   });
+  
   if (sg.globalStyle) parts.push(`Visual style: ${sg.globalStyle}`);
   else parts.push('Dark fantasy tabletop RPG digital oil painting, crisp readable facial features and armor, balanced rim and key lighting (never pitch-black silhouettes), no text, no watermarks.');
   return parts.filter(Boolean).join('. ');
