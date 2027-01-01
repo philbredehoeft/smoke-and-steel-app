@@ -899,6 +899,9 @@
       if (CLASSES_2024[d.className]) w.className = d.className;
       w.classLevel = Math.max(1, Math.min(20, Number(d.classLevel) || pcLvl));
       if (BACKGROUNDS_2024[d.background]) w.background = d.background;
+      w.portraitDraft = null;
+      w.fullArtDraft = null;
+      w.artError = '';
       w.appearance = d.appearance || '';
       w.personality = d.personality || '';
       w.companionLoyalty = d.loyalty || '';
@@ -1063,13 +1066,16 @@
         const newSha = await ghPutFile(cfg, job.path, job.content, sha, job.msg);
         if (!state.repoTree.some((i) => i.path === job.path)) state.repoTree.push({ path: job.path, sha: newSha, type: 'blob' });
       }
+      const artTags = [...new Set([charFiles.slug, slugify(charFiles.name), 'companion', w.species.toLowerCase()])];
+      let savedPrtPath = '';
       if (w.portraitDraft && (w.portraitDraft.rawBase64 || w.portraitDraft.isSvg)) {
         const ext = w.portraitDraft.isSvg ? 'svg' : 'webp';
-        await saveArtDraftToGitHub(cfg, `${artDir}/${charFiles.slug}_prt.${ext}`, w.portraitDraft, { kind: 'portrait', tags: [charFiles.slug, 'companion', w.species.toLowerCase()], prompt: w.portraitDraft.promptUsed });
+        savedPrtPath = `${artDir}/${charFiles.slug}_prt.${ext}`;
+        await saveArtDraftToGitHub(cfg, savedPrtPath, w.portraitDraft, { kind: 'portrait', tags: artTags, prompt: w.portraitDraft.promptUsed });
       }
       if (w.fullArtDraft && (w.fullArtDraft.rawBase64 || w.fullArtDraft.isSvg)) {
         const ext = w.fullArtDraft.isSvg ? 'svg' : 'webp';
-        await saveArtDraftToGitHub(cfg, `${artDir}/${charFiles.slug}_chr.${ext}`, w.fullArtDraft, { kind: 'character', tags: [charFiles.slug, 'companion', w.species.toLowerCase()], prompt: w.fullArtDraft.promptUsed });
+        await saveArtDraftToGitHub(cfg, `${artDir}/${charFiles.slug}_chr.${ext}`, w.fullArtDraft, { kind: 'character', tags: artTags, prompt: w.fullArtDraft.promptUsed });
       }
       if (typeof upsertStyleGuideAnchor === 'function' && (w.appearance || w.species)) {
         await upsertStyleGuideAnchor(cfg, charFiles.name, `${w.gender} ${w.lineage || w.species} ${classLabelStr()}, ${w.appearance || 'practical adventuring gear'}`);
