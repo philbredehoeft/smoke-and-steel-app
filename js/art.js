@@ -380,7 +380,15 @@ async function handleOocArtPrompt(promptText, mode = 'raster', kind = 'location'
       return;
     }
     const gem = await generateGeminiRasterArt(cfg, promptText, kind);
-    if (!gem.ok) { await endBusyState(); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Google raster image requires billing (${gem.reason}). Tap either free option below!`, offerFreeSvg: true }, true); return; }
+    if (!gem.ok) {
+      if (CLOUDFLARE_ART_WORKER_URL && !CLOUDFLARE_ART_WORKER_URL.includes('YOUR-WORKER-URL')) {
+        const draft = await generateFreeRasterArt(cfg, promptText, kind), draftId = `art_${Date.now().toString(36)}`;
+        state.oocArtDrafts[draftId] = { ...draft, kind };
+        await endBusyState(); pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true);
+        return;
+      }
+      await endBusyState(); pushStoryEntry({ type: 'ooc', question: promptText, answer: `Google raster image requires billing (${gem.reason}). Tap either free option below!`, offerFreeSvg: true }, true); return;
+    }
     const draftId = `art_${Date.now().toString(36)}`;
     state.oocArtDrafts[draftId] = { ...gem.draft, kind };
     await endBusyState(); pushStoryEntry({ type: 'ooc_art', draftId, prompt: promptText, savedPath: '' }, true);
