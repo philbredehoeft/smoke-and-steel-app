@@ -205,8 +205,13 @@ async function generateFreeRasterArt(cfg, promptText, kind = 'location') {
             promptUsed: visualPrompt
           }, kind);
         }
+      } else {
+        const errTxt = await cfRes.text().catch(() => '');
+        if (typeof appendSystemMessage === 'function') appendSystemMessage(`Cloudflare Art (${cfRes.status}): ${errTxt.slice(0, 160)} — fell back to Pollinations.`, 'warn');
       }
-    } catch (_) {}
+    } catch (cfErr) {
+      if (typeof appendSystemMessage === 'function') appendSystemMessage(`Cloudflare Art error: ${cfErr.message} — fell back to Pollinations.`, 'warn');
+    }
   }
 
   const dims = kind === 'portrait' ? 'width=512&height=512' : kind === 'character' ? 'width=576&height=768' : 'width=768&height=432';
